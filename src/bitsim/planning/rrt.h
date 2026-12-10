@@ -2,6 +2,7 @@
 #define BITSIM_PLANNING_RRT_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 
 #include <array>
 #include <functional>
@@ -30,7 +31,7 @@ namespace planning
 class RRT
 {
   public:
-    using Point = std::array<real_t, 2>;
+    using Point = geometry::GeomPoint<2>;
 
     ///
     /// @brief Whether a point is free of obstacles

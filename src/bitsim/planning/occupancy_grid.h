@@ -37,6 +37,8 @@ using GridCell = mesh::CellIndex;
 class OccupancyGrid
 {
   public:
+    using Point = mesh::Point; ///< x and y [m]
+
     ///
     /// @param n_cols The number of columns, along x
     /// @param n_rows The number of rows, along y
@@ -82,7 +84,7 @@ class OccupancyGrid
     ///
     /// @brief The centre of a cell [m]
     ///
-    std::array<real_t, 2> to_world(const GridCell &c) const noexcept;
+    Point to_world(const GridCell &c) const noexcept;
 
     ///
     /// @brief The free cells next to c: the four that share a side, and with diagonal the four

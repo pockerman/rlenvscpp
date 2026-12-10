@@ -25,6 +25,7 @@
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 #include "bitsim/geometry/path.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/sensors/backends/mjpeg_http_camera_backend.h"
@@ -65,7 +66,7 @@ using bitsim::sensors::DownwardCamera;
 using bitsim::sensors::FloorImage;
 using bitsim::sensors::backends::CameraFrame;
 using bitsim::sensors::backends::MJPEG_HTTPCameraBackend;
-using Point = std::array<real_t, 2>;
+using Point = bitsim::geometry::GeomPoint<2>;
 
 const std::string DEFAULT_SERVER = "http://alex-rpi-5.local:8000";
 const std::string SQUARE_PATH_ENDPOINT = "/odysseus/camera/square-path";

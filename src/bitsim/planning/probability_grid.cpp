@@ -52,7 +52,7 @@ GridCell ProbabilityGrid::to_cell(real_t x, real_t y) const noexcept
     return mesh_.root_index({x, y});
 }
 
-std::array<real_t, 2> ProbabilityGrid::to_world(const GridCell &c) const noexcept
+ProbabilityGrid::Point ProbabilityGrid::to_world(const GridCell &c) const noexcept
 {
     return mesh_.root_centre(c);
 }

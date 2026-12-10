@@ -2,6 +2,7 @@
 #define BITSIM_PLANNING_BOX_WORLD_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
 #include "bitsim/planning/occupancy_grid.h"
 
@@ -30,7 +31,7 @@ namespace planning
 class BoxWorld
 {
   public:
-    using Point = std::array<real_t, 2>;
+    using Point = geometry::GeomPoint<2>;
 
     /// An axis-aligned box [x0, x1] x [y0, y1] [m]
     struct Box
