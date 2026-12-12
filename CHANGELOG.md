@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.0.1](https://github.com/pockerman/bitsim/compare/v12.0.0...v12.0.1) (2026-12-12)
+
+
+### Refactoring
+
+* a file includes Eigen only if it uses Eigen ([#372](https://github.com/pockerman/bitsim/issues/372)) ([88b2562](https://github.com/pockerman/bitsim/commit/88b25621721b6da83d442eb86c02b9f1f8da95cb))
+
 ## [12.0.0](https://github.com/pockerman/bitsim/compare/v11.2.0...v12.0.0) (2026-12-12)
 
 
