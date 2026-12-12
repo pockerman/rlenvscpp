@@ -2,6 +2,9 @@
 // answers
 #include "bitsim/control/lqr.h"
 
+#include <Eigen/Eigenvalues>
+#include <Eigen/LU>
+
 #include <gtest/gtest.h>
 
 #include <cmath>

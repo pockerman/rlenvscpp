@@ -10,8 +10,6 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/fixed_wing_dynamics.h"
 
-#include <Eigen/Dense>
-
 #include <complex>
 #include <string>
 #include <vector>

@@ -1,6 +1,8 @@
 #include "bitsim/estimation/ekf_slam.h"
 #include "bitsim/maths/math_utils.h"
 
+#include <Eigen/Cholesky>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>

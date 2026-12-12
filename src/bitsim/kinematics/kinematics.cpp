@@ -10,7 +10,8 @@
 #include "bitsim/kinematics/spatial_arm.h"
 #include "bitsim/maths/math_utils.h"
 
-#include <Eigen/Dense>
+#include <Eigen/Cholesky>
+#include <Eigen/LU>
 
 #include <algorithm>
 #include <cmath>

@@ -3,8 +3,6 @@
 
 #include "bitsim/bitsim_types.h"
 
-#include <Eigen/Dense>
-
 #include <array>
 #include <vector>
 

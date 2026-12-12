@@ -4,8 +4,6 @@
 #include "bitsim/bitsim_export.h"
 #include "bitsim/bitsim_types.h"
 
-#include <Eigen/Dense>
-
 #include <memory>
 #include <vector>
 

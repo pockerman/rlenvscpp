@@ -4,6 +4,8 @@
 #include "bitsim/kinematics/planar_arm.h"
 #include "bitsim/kinematics/spatial_arm.h"
 
+#include <Eigen/LU>
+
 #include <gtest/gtest.h>
 
 #include <cmath>

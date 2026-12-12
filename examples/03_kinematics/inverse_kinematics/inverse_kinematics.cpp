@@ -20,12 +20,13 @@
 #ifdef BITSIM_IRRLICHT
 #include "bitsim/utils/render/irrlicht_scene.h"
 #include "bitsim/utils/render/irrlicht_utils.h"
+
 #include <chrono/core/ChRealtimeStep.h>
 #include <chrono_irrlicht/ChIrrTools.h>
 #include <chrono_irrlicht/ChVisualSystemIrrlicht.h>
 #endif
 
-#include <Eigen/Dense>
+#include <Eigen/LU>
 
 #include <algorithm>
 #include <array>

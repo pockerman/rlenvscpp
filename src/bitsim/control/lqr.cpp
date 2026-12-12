@@ -1,5 +1,8 @@
 #include "bitsim/control/lqr.h"
 
+#include <Eigen/Cholesky>
+#include <Eigen/LU>
+#include <Eigen/QR>
 #include <unsupported/Eigen/MatrixFunctions>
 
 #include <cmath>

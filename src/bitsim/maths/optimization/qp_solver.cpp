@@ -1,6 +1,7 @@
 #include "bitsim/maths/optimization/qp_solver.h"
 
-#include <Eigen/Sparse>
+#include <Eigen/SparseCholesky>
+#include <Eigen/SparseCore>
 
 #include <algorithm>
 #include <cmath>

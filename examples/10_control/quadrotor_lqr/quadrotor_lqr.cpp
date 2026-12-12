@@ -21,6 +21,8 @@
 #include "bitsim/utils/render/quadrotor_view.h"
 #endif
 
+#include <Eigen/Eigenvalues>
+
 #include <algorithm>
 #include <array>
 #include <chrono>

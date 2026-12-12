@@ -1,8 +1,9 @@
 #ifndef BITSIM_ESTIMATION_EXTENDED_KALMAN_FILTER_H
 #define BITSIM_ESTIMATION_EXTENDED_KALMAN_FILTER_H
 
-#include "Eigen/Dense"
 #include "bitsim/bitsim_types.h"
+
+#include <Eigen/Cholesky>
 
 #include <boost/noncopyable.hpp>
 
