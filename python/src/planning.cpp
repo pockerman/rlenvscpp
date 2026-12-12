@@ -3,9 +3,9 @@
 
 #include "bitsim/bitsim_config.h"
 
-#include "bitsim/planning/a_star_search.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
 #include "bitsim/planning/box_world.h"
+#include "bitsim/planning/graph_search.h"
 #include "bitsim/planning/grid_search.h"
 #ifdef BITSIM_FEM
 #include "bitsim/planning/harmonic_potential.h"

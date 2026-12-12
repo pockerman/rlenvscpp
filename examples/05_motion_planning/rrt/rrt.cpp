@@ -9,8 +9,8 @@
 
 #include "bitsim/planning/rrt.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/planning/a_star_search.h"
 #include "bitsim/planning/box_world.h"
+#include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/utils/io/print_utils.h"
 

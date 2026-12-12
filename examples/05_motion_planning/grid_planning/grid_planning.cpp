@@ -9,7 +9,6 @@
 // Usage: grid_planning
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/planning/a_star_search.h"
 #include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"

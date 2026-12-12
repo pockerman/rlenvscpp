@@ -1,13 +1,9 @@
 #include "bitsim/planning/mesh_search.h"
 
-#include "bitsim/planning/a_star_search.h"
+#include "bitsim/planning/graph_search.h"
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
-#include <queue>
-#include <unordered_map>
-#include <unordered_set>
 
 namespace bitsim
 {
@@ -58,21 +54,18 @@ MeshPath make_path(const AdaptiveOccupancyMap &map, const Point &start, const Po
     return path;
 }
 
-// The elements from start to goal, following came_from back from the goal
-std::vector<uint_t> trace(const std::unordered_map<uint_t, uint_t> &came_from, uint_t start,
-                          uint_t goal)
+// The path from what the search found: none, with the count of elements expanded, if it found
+// nothing
+MeshPath to_mesh_path(const AdaptiveOccupancyMap &map, const Point &start, const Point &goal,
+                      const SearchResult<uint_t> &result)
 {
-    std::vector<uint_t> elements;
-    for (uint_t e = goal;; e = came_from.at(e))
+    if (!result.found)
     {
-        elements.push_back(e);
-        if (e == start)
-        {
-            break;
-        }
+        MeshPath path;
+        path.n_expanded = result.n_expanded;
+        return path;
     }
-    std::reverse(elements.begin(), elements.end());
-    return elements;
+    return make_path(map, start, goal, result.path, result.n_expanded);
 }
 } // namespace
 
@@ -86,18 +79,12 @@ MeshPath a_star_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &start,
         return {};
     }
     const mesh::QuadMesh &mesh = map.mesh();
-    const auto result = a_star<uint_t>(
-        s, g, [&map](uint_t e) { return map.neighbours(e); },
-        [&mesh](uint_t a, uint_t b) { return distance(mesh.centre(a), mesh.centre(b)); },
-        [&mesh](uint_t e, uint_t target) { return distance(mesh.centre(e), mesh.centre(target)); },
-        weight);
-    if (!result.found)
-    {
-        MeshPath path;
-        path.n_expanded = result.n_expanded;
-        return path;
-    }
-    return make_path(map, start, goal, result.path, result.n_expanded);
+    const auto centre_distance = [&mesh](uint_t a, uint_t b)
+    { return distance(mesh.centre(a), mesh.centre(b)); };
+    return to_mesh_path(map, start, goal,
+                        a_star<uint_t>(
+                            s, g, [&map](uint_t e) { return map.neighbours(e); }, centre_distance,
+                            centre_distance, weight));
 }
 
 MeshPath bfs_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &start,
@@ -109,31 +96,12 @@ MeshPath bfs_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &start,
     {
         return {};
     }
-    std::queue<uint_t> frontier;
-    std::unordered_map<uint_t, uint_t> came_from;
-    frontier.push(s);
-    came_from[s] = s;
-    uint_t n_expanded = 0;
-    while (!frontier.empty())
-    {
-        const uint_t current = frontier.front();
-        frontier.pop();
-        ++n_expanded;
-        if (current == g)
-        {
-            return make_path(map, start, goal, trace(came_from, s, g), n_expanded);
-        }
-        for (const uint_t next : map.neighbours(current))
-        {
-            if (came_from.emplace(next, current).second)
-            {
-                frontier.push(next);
-            }
-        }
-    }
-    MeshPath path;
-    path.n_expanded = n_expanded;
-    return path;
+    const mesh::QuadMesh &mesh = map.mesh();
+    return to_mesh_path(map, start, goal,
+                        bfs<uint_t>(
+                            s, g, [&map](uint_t e) { return map.neighbours(e); },
+                            [&mesh](uint_t a, uint_t b)
+                            { return distance(mesh.centre(a), mesh.centre(b)); }));
 }
 
 MeshPath theta_star_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &start,
@@ -148,63 +116,12 @@ MeshPath theta_star_mesh(const AdaptiveOccupancyMap &map, const mesh::Point &sta
     const mesh::QuadMesh &mesh = map.mesh();
     const auto centre_distance = [&mesh](uint_t a, uint_t b)
     { return distance(mesh.centre(a), mesh.centre(b)); };
-
-    struct Open
-    {
-        real_t f;
-        real_t g;
-        uint_t element;
-        bool operator>(const Open &other) const { return f > other.f; }
-    };
-    std::priority_queue<Open, std::vector<Open>, std::greater<Open>> open;
-    std::unordered_map<uint_t, real_t> cost;
-    std::unordered_map<uint_t, uint_t> parent;
-    std::unordered_set<uint_t> closed;
-    cost[s] = 0.0;
-    parent[s] = s;
-    open.push({centre_distance(s, g), 0.0, s});
-    uint_t n_expanded = 0;
-
-    while (!open.empty())
-    {
-        const Open current = open.top();
-        open.pop();
-        if (closed.count(current.element) || current.g > cost[current.element])
-        {
-            continue;
-        }
-        closed.insert(current.element);
-        ++n_expanded;
-        if (current.element == g)
-        {
-            return make_path(map, start, goal, trace(parent, s, g), n_expanded);
-        }
-        const uint_t grandparent = parent.at(current.element);
-        for (const uint_t next : map.neighbours(current.element))
-        {
-            if (closed.count(next))
-            {
-                continue;
-            }
-            // straight from the grandparent if it is in sight, else from this element
-            uint_t from = current.element;
-            if (map.line_of_sight(mesh.centre(grandparent), mesh.centre(next)))
-            {
-                from = grandparent;
-            }
-            const real_t tentative = cost.at(from) + centre_distance(from, next);
-            const auto known = cost.find(next);
-            if (known == cost.end() || tentative < known->second)
-            {
-                cost[next] = tentative;
-                parent.insert_or_assign(next, from);
-                open.push({tentative + centre_distance(next, g), tentative, next});
-            }
-        }
-    }
-    MeshPath path;
-    path.n_expanded = n_expanded;
-    return path;
+    return to_mesh_path(map, start, goal,
+                        theta_star<uint_t>(
+                            s, g, [&map](uint_t e) { return map.neighbours(e); }, centre_distance,
+                            centre_distance,
+                            [&map, &mesh](uint_t a, uint_t b)
+                            { return map.line_of_sight(mesh.centre(a), mesh.centre(b)); }));
 }
 
 } // namespace planning
