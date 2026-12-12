@@ -6,8 +6,12 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <initializer_list>
 #include <ostream>
+#include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace bitsim
@@ -16,319 +20,200 @@ namespace geometry
 {
 
 ///
-/// \brief A class that describes a point with spacedim spatial dimension space.
+/// @brief A point in spacedim dimensions: its coordinates, and the arithmetic of points.
+///
+/// It is a value, the size of its coordinates, that copies as plain data. It reads like an array,
+/// `p[0]`, `p.x()`, a range-for over the coordinates or `auto [x, y] = p`, and is made from a
+/// braced list of exactly spacedim values, `GeomPoint<2> p{1.0, 2.0}`, or from a
+/// `std::array<T, spacedim>`.
 ///
 template <int spacedim, typename T = real_t> class GeomPoint
 {
+    static_assert(spacedim > 0, "A point has at least one coordinate");
 
   public:
-    ///
-    /// \brief value_type. The type of the coordinates
-    ///
     using value_type = T;
+    using iterator = typename std::array<T, spacedim>::iterator;
+    using const_iterator = typename std::array<T, spacedim>::const_iterator;
 
     ///
-    /// \brief dimension. Spatial dimension of the point
+    /// @brief The number of coordinates
     ///
-    static const int dimension = spacedim;
+    static constexpr int dimension = spacedim;
 
     ///
-    /// \brief ctor all dim data are assigned the given value
+    /// @brief Every coordinate the given value, zero by default
     ///
-    explicit GeomPoint(T val = T());
+    constexpr explicit GeomPoint(T val = T()) { data_.fill(val); }
 
     ///
-    /// \brief Create by passing a vector of data
+    /// @brief The coordinates of an array
+    ///
+    constexpr GeomPoint(const std::array<T, spacedim> &data) : data_(data) {}
+
+    ///
+    /// @brief The first spacedim values of a container that has operator[]
     ///
     template <typename Container> explicit GeomPoint(const Container &data);
 
     ///
-    /// \brief Construct given an initializer_list
+    /// @brief Exactly spacedim values. Throws std::logic_error for another number
     ///
-    GeomPoint(const std::initializer_list<T> &list);
+    GeomPoint(std::initializer_list<T> list) { assign_(list); }
 
-    /// \brief copy ctor
-    GeomPoint(const GeomPoint &t);
+    GeomPoint &operator=(std::initializer_list<T> list)
+    {
+        assign_(list);
+        return *this;
+    }
 
-    /// \brief copy assignement operator
-    GeomPoint &operator=(const GeomPoint &t);
-
-    /// \brief dtor
-    virtual ~GeomPoint() {}
-
-    /// \brief Add another vector, i.e. move
-    /// this point by the given
-    /// offset.
-    GeomPoint &operator+=(const GeomPoint &);
-
-    /// \details Subtract another tensor.
-    GeomPoint &operator-=(const GeomPoint &);
-
-    /// \brief Scale the point by factor
+    GeomPoint &operator+=(const GeomPoint &other);
+    GeomPoint &operator-=(const GeomPoint &other);
     GeomPoint &operator*=(T factor);
-
-    /// \brief Scale the vector by factor.
-    GeomPoint &operator/=(T factor);
+    GeomPoint &operator/=(T factor) { return *this *= static_cast<T>(1) / factor; }
 
     ///
-    /// \brief operator = Assign from the initializer list
+    /// @brief Multiply every coordinate by factor
     ///
-    GeomPoint &operator=(const std::initializer_list<T> &list);
+    void scale(T factor) { *this *= factor; }
 
     ///
-    /// \brief scale with a given factor
-    ///
-    void scale(T factor);
-
-    ///
-    /// \brief  scale this object by the given factors
-    /// p factors should have size at least \p spacedim
+    /// @brief Multiply each coordinate by its factor
     ///
     void scale(const std::vector<T> &factors);
 
     ///
-    /// \brief Zero the entries of the tensor
+    /// @brief Every coordinate zero
     ///
-    void zero();
+    void zero() { data_.fill(T()); }
 
-    /// \brief Add the coordinates of the given point to this scaled by factor
+    ///
+    /// @brief Add factor times p
+    ///
     void add_scaled(const GeomPoint &p, T factor);
 
-    /// \brief Access the i-th coordinate of the point
-    T &operator[](uint_t i);
-
-    /// \brief  Access the i-th coordinate of the point read-only
-    T operator[](uint_t i) const;
-
-    /// \brief access the i-th coordinate of the point read-only
-    T entry(uint_t i) const { return (*this)[i]; }
-
-    /// \brief Get a copy of the data of this object
-    auto coordinates() const { return data_; }
+    constexpr T &operator[](uint_t i) { return data_[i]; }
+    constexpr const T &operator[](uint_t i) const { return data_[i]; }
+    constexpr T entry(uint_t i) const { return data_[i]; }
 
     ///
-    /// \brief Get the max element in the point
+    /// @brief The first, second and third coordinates, for a point that has them
     ///
-    T max() const;
+    constexpr T &x() { return data_[0]; }
+    constexpr const T &x() const { return data_[0]; }
+    constexpr T &y() requires(spacedim >= 2) { return data_[1]; }
+    constexpr const T &y() const requires(spacedim >= 2) { return data_[1]; }
+    constexpr T &z() requires(spacedim >= 3) { return data_[2]; }
+    constexpr const T &z() const requires(spacedim >= 3) { return data_[2]; }
 
     ///
-    /// \brief Get the min element in the point
+    /// @brief The coordinates
     ///
-    T min() const;
+    constexpr const std::array<T, spacedim> &coordinates() const noexcept { return data_; }
 
-    /// \brief Get the distance from the given point
-    T distance(const GeomPoint &) const;
+    constexpr iterator begin() noexcept { return data_.begin(); }
+    constexpr iterator end() noexcept { return data_.end(); }
+    constexpr const_iterator begin() const noexcept { return data_.begin(); }
+    constexpr const_iterator end() const noexcept { return data_.end(); }
+    static constexpr std::size_t size() noexcept { return spacedim; }
 
-    ///
-    /// \brief Return the distance from the origin
-    ///
-    T L2_norm() const { return distance(GeomPoint(static_cast<T>(0))); }
+    /// The largest and the smallest coordinate
+    T max() const { return *std::max_element(data_.begin(), data_.end()); }
+    T min() const { return *std::min_element(data_.begin(), data_.end()); }
 
-    ///
-    /// \brief Returns the dot product of this point
-    /// and the given point
-    ///
+    /// The Euclidean distance to another point
+    T distance(const GeomPoint &other) const { return std::sqrt((*this - other).square_sum()); }
+
+    /// The Euclidean length of the point taken as a vector
+    T L2_norm() const { return std::sqrt(square_sum()); }
+
     T dot(const GeomPoint &other) const;
+    T square_sum() const { return dot(*this); }
 
-    ///
-    /// \brief Returns the square sum of the compontents
-    ///
-    T square_sum() const;
-
-    ///
-    /// \brief print the point
-    ///
     std::ostream &print_point_info(std::ostream &out) const;
 
     ///
-    /// \brief Returns  string representation of the point
+    /// @brief The coordinates, separated by commas
     ///
-    const std::string to_string() const;
+    std::string to_string() const;
+
+    ///
+    /// @brief The coordinate I, for structured bindings, `auto [x, y] = p`
+    ///
+    template <std::size_t I> constexpr T &get() & { return std::get<I>(data_); }
+    template <std::size_t I> constexpr const T &get() const & { return std::get<I>(data_); }
+    template <std::size_t I> constexpr T get() && { return std::get<I>(data_); }
+
+    friend bool operator==(const GeomPoint &, const GeomPoint &) = default;
+
+    ///
+    /// @brief Lexicographic, so that points can be keys of ordered containers
+    ///
+    friend auto operator<=>(const GeomPoint &, const GeomPoint &) = default;
+
+    friend GeomPoint operator+(GeomPoint a, const GeomPoint &b) { return a += b; }
+    friend GeomPoint operator-(GeomPoint a, const GeomPoint &b) { return a -= b; }
+    friend GeomPoint operator-(GeomPoint a) { return a *= static_cast<T>(-1); }
+    friend GeomPoint operator*(GeomPoint a, T factor) { return a *= factor; }
+    friend GeomPoint operator*(T factor, GeomPoint a) { return a *= factor; }
+    friend GeomPoint operator/(GeomPoint a, T factor) { return a /= factor; }
 
   private:
-    /// \brief Hold the coordinates of the point
-    std::array<T, spacedim> data_;
-};
+    void assign_(std::initializer_list<T> list);
 
-template <int spacedim, typename T> inline GeomPoint<spacedim, T>::GeomPoint(T val) : data_()
-{
-    std::for_each(data_.begin(), data_.end(), [=](T &item) { item = val; });
-}
+    std::array<T, spacedim> data_{};
+};
 
 template <int spacedim, typename T>
 template <typename Container>
-inline GeomPoint<spacedim, T>::GeomPoint(const Container &data) : data_()
+GeomPoint<spacedim, T>::GeomPoint(const Container &data)
 {
-    for (uint_t i = 0; i < data_.size(); ++i)
+    for (int i = 0; i < spacedim; ++i)
     {
         data_[i] = data[i];
     }
 }
 
 template <int spacedim, typename T>
-GeomPoint<spacedim, T>::GeomPoint(const std::initializer_list<T> &list) : data_()
+void GeomPoint<spacedim, T>::assign_(std::initializer_list<T> list)
 {
-    if (list.size() != spacedim)
+    if (list.size() != static_cast<std::size_t>(spacedim))
     {
-        std::string msg;
-        msg += "Invalid initialization ";
-        msg += " list size for point construction. " + std::to_string(list.size());
-        msg += " not equal to " + std::to_string(spacedim);
-        throw std::logic_error(msg);
+        throw std::logic_error("A point of " + std::to_string(spacedim) +
+                               " coordinates cannot be made from " + std::to_string(list.size()) +
+                               " values");
     }
-
-    auto start = list.begin();
-    auto end = list.end();
-
-    uint_t i = 0;
-    for (; start != end; ++start)
-    {
-        data_[i++] = *start;
-    }
+    std::copy(list.begin(), list.end(), data_.begin());
 }
 
 template <int spacedim, typename T>
-inline GeomPoint<spacedim, T>::GeomPoint(const GeomPoint<spacedim, T> &t) : data_(t.data_)
+GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator+=(const GeomPoint &other)
 {
-}
-
-template <int spacedim, typename T>
-inline GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator=(const GeomPoint<spacedim, T> &t)
-{
-
-    if (this == &t)
-    {
-        return *this;
-    }
-    data_ = t.data_;
-    return *this;
-}
-
-template <int spacedim, typename T> inline T &GeomPoint<spacedim, T>::operator[](uint_t i)
-{
-    return data_[i];
-}
-
-template <int spacedim, typename T> inline T GeomPoint<spacedim, T>::operator[](uint_t i) const
-{
-    return data_[i];
-}
-
-template <int spacedim, typename T>
-inline GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator+=(const GeomPoint<spacedim, T> &t)
-{
-
     for (int i = 0; i < spacedim; ++i)
     {
-        data_[i] += t.data_[i];
+        data_[i] += other.data_[i];
     }
     return *this;
 }
 
 template <int spacedim, typename T>
-inline GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator-=(const GeomPoint<spacedim, T> &t)
+GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator-=(const GeomPoint &other)
 {
-
     for (int i = 0; i < spacedim; ++i)
     {
-        data_[i] -= t.data_[i];
+        data_[i] -= other.data_[i];
     }
     return *this;
 }
 
 template <int spacedim, typename T>
-inline GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator*=(T factor)
+GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator*=(T factor)
 {
-
-    for (int i = 0; i < spacedim; ++i)
+    for (auto &value : data_)
     {
-        data_[i] *= factor;
+        value *= factor;
     }
-
     return *this;
-}
-
-template <int spacedim, typename T>
-inline GeomPoint<spacedim, T> &GeomPoint<spacedim, T>::operator/=(T factor)
-{
-
-    (*this) *= (static_cast<T>(1) / factor);
-    return *this;
-}
-
-template <int spacedim, typename T>
-inline GeomPoint<spacedim, T> &
-GeomPoint<spacedim, T>::operator=(const std::initializer_list<T> &list)
-{
-
-    if (list.size() != spacedim)
-    {
-        std::string msg;
-        msg += "Invalid initialization ";
-        msg += " list size for point construction. " + std::to_string(list.size());
-        msg += " not equal to " + std::to_string(spacedim);
-        throw std::logic_error(msg);
-    }
-
-    auto start = list.begin();
-    auto end = list.end();
-
-    uint_t i = 0;
-    for (; start != end; ++start)
-    {
-        data_[i++] = *start;
-    }
-
-    return *this;
-}
-
-template <int spacedim, typename T>
-inline void GeomPoint<spacedim, T>::add_scaled(const GeomPoint<spacedim, T> &p, T factor)
-{
-
-    for (int i = 0; i < spacedim; ++i)
-    {
-        data_[i] += p.data_[i] * factor;
-    }
-}
-
-template <int spacedim, typename T> T GeomPoint<spacedim, T>::max() const
-{
-
-    T max_val = data_[0];
-    for (int i = 1; i < spacedim; ++i)
-    {
-        max_val = std::max(max_val, data_[i]);
-    }
-
-    return max_val;
-}
-
-template <int spacedim, typename T> T GeomPoint<spacedim, T>::min() const
-{
-
-    T min_val = data_[0];
-
-    for (int i = 1; i < spacedim; ++i)
-    {
-        min_val = std::min(min_val, data_[i]);
-    }
-
-    return min_val;
-}
-
-template <int spacedim, typename T>
-T GeomPoint<spacedim, T>::distance(const GeomPoint<spacedim, T> &p) const
-{
-
-    T sum = T();
-
-    auto data = p.coordinates();
-
-    for (int i = 0; i < spacedim; ++i)
-        sum += (data_[i] - data[i]) * (data_[i] - data[i]);
-
-    return std::sqrt(sum);
 }
 
 template <int spacedim, typename T>
@@ -336,180 +221,104 @@ void GeomPoint<spacedim, T>::scale(const std::vector<T> &factors)
 {
     for (int i = 0; i < spacedim; ++i)
     {
-        data_[i] *= factors[i];
+        data_[i] *= factors.at(i);
     }
-}
-
-template <int spacedim, typename T> T GeomPoint<spacedim, T>::square_sum() const
-{
-    T result = T(0);
-
-    std::for_each(data_.begin(), data_.end(), [&](const T &value) { result += value * value; });
-
-    return result;
 }
 
 template <int spacedim, typename T>
-T GeomPoint<spacedim, T>::dot(const GeomPoint<spacedim, T> &other) const
-{
-
-    T result = (*this)[0] * other[0];
-
-    for (uint_t i = 1; i < spacedim; ++i)
-    {
-        result += (*this)[i] * other[i];
-    }
-
-    return result;
-}
-
-template <int spacedim, typename T> inline void GeomPoint<spacedim, T>::zero()
+void GeomPoint<spacedim, T>::add_scaled(const GeomPoint &p, T factor)
 {
     for (int i = 0; i < spacedim; ++i)
-        data_[i] = T();
+    {
+        data_[i] += p.data_[i] * factor;
+    }
+}
+
+template <int spacedim, typename T> T GeomPoint<spacedim, T>::dot(const GeomPoint &other) const
+{
+    T result = T();
+    for (int i = 0; i < spacedim; ++i)
+    {
+        result += data_[i] * other.data_[i];
+    }
+    return result;
 }
 
 template <int spacedim, typename T>
-inline std::ostream &GeomPoint<spacedim, T>::print_point_info(std::ostream &out) const
+std::ostream &GeomPoint<spacedim, T>::print_point_info(std::ostream &out) const
 {
-
     out << "( ";
-
     for (int i = 0; i < spacedim; ++i)
     {
-        out << data_[i];
-
-        if (i < spacedim - 1)
-        {
-            out << ",";
-        }
+        out << data_[i] << (i + 1 < spacedim ? "," : "");
     }
-
-    out << " )";
-    return out;
+    return out << " )";
 }
 
-template <int spacedim, typename T> const std::string GeomPoint<spacedim, T>::to_string() const
+template <int spacedim, typename T> std::string GeomPoint<spacedim, T>::to_string() const
 {
-
-    std::string rslt("");
-    auto end = data_.begin();
-    std::advance(end, spacedim - 1);
-    std::for_each(data_.begin(), end,
-                  [&](const T &value)
-                  {
-                      rslt += std::to_string(value);
-                      rslt += ",";
-                  });
-
-    rslt += std::to_string(data_[spacedim - 1]);
-    return rslt;
+    std::string result;
+    for (int i = 0; i < spacedim; ++i)
+    {
+        result += std::to_string(data_[i]) + (i + 1 < spacedim ? "," : "");
+    }
+    return result;
 }
 
-/// \brief free functions that work on the GeomPoint<spacedim,T> class
-
-/// \brief Prints the values of the GeomPoint in the
 template <int spacedim, typename T>
-inline std::ostream &operator<<(std::ostream &out, const GeomPoint<spacedim, T> &p)
+std::ostream &operator<<(std::ostream &out, const GeomPoint<spacedim, T> &p)
 {
     return p.print_point_info(out);
 }
 
-/// \brief scale the given point by facto and returns a copyr.
-/// This function does not change the entries of \p t.
+///
+/// @brief The point scaled by factor; p is not changed
+///
 template <int spacedim, typename T>
-const GeomPoint<spacedim, T> scale(const GeomPoint<spacedim, T> &t, T factor)
+GeomPoint<spacedim, T> scale(const GeomPoint<spacedim, T> &p, T factor)
 {
-    return (GeomPoint<spacedim, T>(t) *= factor);
+    return p * factor;
 }
 
-/// \brief scale the given point by the factors in vector
+///
+/// @brief The point with each coordinate scaled by its factor; p is not changed
+///
 template <int spacedim, typename T>
-const GeomPoint<spacedim, T> scale(const GeomPoint<spacedim, T> &t, const std::vector<T> &factors)
+GeomPoint<spacedim, T> scale(GeomPoint<spacedim, T> p, const std::vector<T> &factors)
 {
-
-    auto data = t.data();
-
-    for (int i = 0; i < spacedim; ++i)
-        data[i] *= factors[i];
-
-    return GeomPoint<spacedim, T>(data);
+    p.scale(factors);
+    return p;
 }
 
-/// \brief Return a point having the absolute values
-/// of the given point object
-template <int spacedim, typename T>
-const GeomPoint<spacedim, T> abs(const GeomPoint<spacedim, T> &t)
+///
+/// @brief The point with the absolute value of each coordinate
+///
+template <int spacedim, typename T> GeomPoint<spacedim, T> abs(GeomPoint<spacedim, T> p)
 {
-    auto data = t.coordinates();
-
-    for (int i = 0; i < spacedim; ++i)
-        data[i] = std::abs(data[i]);
-
-    return GeomPoint<spacedim, T>(data);
-}
-
-/// Allow multiplication from left with a factor.
-template <int spacedim, typename T>
-const GeomPoint<spacedim, T> operator*(T factor, const GeomPoint<spacedim, T> &t)
-{
-
-    return (GeomPoint<spacedim, T>(t) *= factor);
-}
-
-template <int spacedim, typename T>
-const GeomPoint<spacedim, T> operator*(const GeomPoint<spacedim, T> &t, T factor)
-{
-
-    return (GeomPoint<spacedim, T>(t) *= factor);
-}
-
-template <int spacedim, typename T>
-const GeomPoint<spacedim, T> operator/(const GeomPoint<spacedim, T> &t, T factor)
-{
-
-    return (GeomPoint<spacedim, T>(t) /= factor);
-}
-
-template <int spacedim, typename T>
-const GeomPoint<spacedim, T> operator+(const GeomPoint<spacedim, T> &t1,
-                                       const GeomPoint<spacedim, T> &t2)
-{
-
-    return (GeomPoint<spacedim, T>(t1) += t2);
-}
-
-template <int spacedim, typename T>
-const GeomPoint<spacedim, T> operator-(const GeomPoint<spacedim, T> &t1,
-                                       const GeomPoint<spacedim, T> &t2)
-{
-    return (GeomPoint<spacedim, T>(t1) -= t2);
-}
-
-template <int spacedim, typename T>
-bool operator==(const GeomPoint<spacedim, T> &t1, const GeomPoint<spacedim, T> &t2)
-{
-    bool result = true;
-
-    for (int i = 0; i < spacedim; ++i)
+    for (auto &value : p)
     {
-        if (t1[i] != t2[i])
-        {
-
-            result = false;
-        }
+        value = std::abs(value);
     }
-
-    return result;
-}
-
-template <int spacedim, typename T>
-bool operator!=(const GeomPoint<spacedim, T> &t1, const GeomPoint<spacedim, T> &t2)
-{
-    return !(t1 == t2);
+    return p;
 }
 
 } // namespace geometry
 } // namespace bitsim
+
+/// @cond
+// Structured bindings: auto [x, y] = p. Not documentation: Doxygen cannot place them
+template <int spacedim, typename T>
+struct std::tuple_size<bitsim::geometry::GeomPoint<spacedim, T>>
+    : std::integral_constant<std::size_t, spacedim>
+{
+};
+
+template <std::size_t I, int spacedim, typename T>
+struct std::tuple_element<I, bitsim::geometry::GeomPoint<spacedim, T>>
+{
+    using type = T;
+};
+
+/// @endcond
 
 #endif // BITSIM_GEOMETRY_GEOM_POINT_H

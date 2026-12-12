@@ -2,6 +2,7 @@
 #define BITSIM_PLANNING_POTENTIAL_FIELD_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 #include "bitsim/planning/box_world.h"
 
 #include <array>
@@ -40,7 +41,7 @@ namespace planning
 class PotentialField
 {
   public:
-    using Point = std::array<real_t, 2>;
+    using Point = geometry::GeomPoint<2>;
 
     struct Parameters
     {

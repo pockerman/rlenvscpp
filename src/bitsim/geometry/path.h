@@ -8,6 +8,7 @@
  */
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 
 #include <array>
 #include <vector>
@@ -22,7 +23,7 @@ namespace geometry
 ///
 struct Segment
 {
-    using Point = std::array<real_t, 2>; ///< x and y [m], as the planning classes have them
+    using Point = GeomPoint<2>; ///< x and y [m], as the planning classes have them
 
     Point a{0.0, 0.0};
     Point b{0.0, 0.0};

@@ -4,6 +4,7 @@
 
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/system_state.h"
+#include "bitsim/geometry/geom_point.h"
 
 #include <pybind11/eigen.h>
 #include <pybind11/pybind11.h>
@@ -14,6 +15,35 @@
 #include <map>
 #include <sstream>
 #include <string>
+
+// A geometry::GeomPoint crosses to Python as a list of its coordinates, as a std::array does, and
+// is made from any sequence of as many numbers
+namespace pybind11::detail
+{
+template <int spacedim, typename T> struct type_caster<bitsim::geometry::GeomPoint<spacedim, T>>
+{
+    using Point = bitsim::geometry::GeomPoint<spacedim, T>;
+    using Array = std::array<T, spacedim>;
+
+    PYBIND11_TYPE_CASTER(Point, const_name("list[float]"));
+
+    bool load(handle source, bool convert)
+    {
+        make_caster<Array> coordinates;
+        if (!coordinates.load(source, convert))
+        {
+            return false;
+        }
+        value = Point(cast_op<Array &&>(std::move(coordinates)));
+        return true;
+    }
+
+    static handle cast(const Point &point, return_value_policy policy, handle parent)
+    {
+        return make_caster<Array>::cast(point.coordinates(), policy, parent);
+    }
+};
+} // namespace pybind11::detail
 
 namespace bitsim::python
 {

@@ -15,6 +15,7 @@
 // --render shows the warehouse in a window, in real time, with the tour and the lidar's last scan.
 
 #include "bitsim/bitsim_config.h"
+#include "bitsim/geometry/geom_point.h"
 
 #ifdef BITSIM_CHRONO
 
@@ -69,7 +70,7 @@ using bitsim::planning::OccupancyGrid;
 using bitsim::planning::ProbabilityGrid;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
 using Pose = bitsim::runtime::DiffDriveIO::Pose;
-using Point = std::array<real_t, 2>;
+using Point = bitsim::geometry::GeomPoint<2>;
 
 const real_t PI = bitsim::consts::maths::PI;
 

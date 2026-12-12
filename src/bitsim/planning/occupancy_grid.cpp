@@ -71,7 +71,7 @@ GridCell OccupancyGrid::to_cell(real_t x, real_t y) const noexcept
     return mesh_.root_index({x, y});
 }
 
-std::array<real_t, 2> OccupancyGrid::to_world(const GridCell &c) const noexcept
+OccupancyGrid::Point OccupancyGrid::to_world(const GridCell &c) const noexcept
 {
     return mesh_.root_centre(c);
 }

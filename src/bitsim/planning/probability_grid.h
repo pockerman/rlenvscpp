@@ -2,6 +2,7 @@
 #define BITSIM_PLANNING_PROBABILITY_GRID_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 #include "bitsim/mesh/element_field.h"
 #include "bitsim/mesh/quad_mesh.h"
 #include "bitsim/planning/occupancy_grid.h"
@@ -35,7 +36,7 @@ namespace planning
 class ProbabilityGrid
 {
   public:
-    using Point = std::array<real_t, 2>;
+    using Point = geometry::GeomPoint<2>;
 
     /// The inverse sensor model: how strongly one beam moves a cell's probability
     struct Parameters
@@ -73,7 +74,7 @@ class ProbabilityGrid
 
     bool in_bounds(const GridCell &c) const noexcept;
     GridCell to_cell(real_t x, real_t y) const noexcept;
-    std::array<real_t, 2> to_world(const GridCell &c) const noexcept;
+    Point to_world(const GridCell &c) const noexcept;
 
     ///
     /// @brief The probability that the cell is occupied, 0.5 for an unknown or out-of-bounds cell

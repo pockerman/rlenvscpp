@@ -2,6 +2,7 @@
 #define BITSIM_MESH_QUAD_MESH_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 
 #include <array>
 #include <cstddef>
@@ -18,7 +19,7 @@ namespace mesh
 
 /// @ingroup bitsim_mesh
 /// @brief A point of the plane, (x, y) [m]
-using Point = std::array<real_t, 2>;
+using Point = geometry::GeomPoint<2>;
 
 /// @ingroup bitsim_mesh
 /// @brief The id of no node or element
