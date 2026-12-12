@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.0.2](https://github.com/pockerman/bitsim/compare/v12.0.1...v12.0.2) (2026-12-12)
+
+
+### Refactoring
+
+* **planning:** each search written once, for any graph ([#374](https://github.com/pockerman/bitsim/issues/374)) ([0daef41](https://github.com/pockerman/bitsim/commit/0daef417be9922534a99f98c63d25f0d0c007943))
+
 ## [12.0.1](https://github.com/pockerman/bitsim/compare/v12.0.0...v12.0.1) (2026-12-12)
 
 
