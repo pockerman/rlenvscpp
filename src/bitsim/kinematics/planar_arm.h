@@ -7,7 +7,6 @@
 
 #include "bitsim/bitsim_types.h"
 
-#include <Eigen/Core>
 #include <chrono/core/ChFrame.h>
 #include <chrono/core/ChVector3.h>
 

@@ -1,6 +1,8 @@
 // The ADMM QP solver on problems with known solutions
 #include "bitsim/maths/optimization/qp_solver.h"
 
+#include <Eigen/Cholesky>
+
 #include <gtest/gtest.h>
 
 #include <limits>

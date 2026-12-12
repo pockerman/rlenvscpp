@@ -9,7 +9,7 @@
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 #include "bitsim/dynamics/system_state.h"
 
-#include <Eigen/Dense>
+#include <Eigen/Core>
 
 namespace bitsim
 {

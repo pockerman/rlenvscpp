@@ -9,8 +9,6 @@
 
 #include "bitsim/bitsim_types.h"
 
-#include <Eigen/Dense>
-
 namespace bitsim
 {
 namespace control

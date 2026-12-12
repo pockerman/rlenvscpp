@@ -1,6 +1,9 @@
 #include "bitsim/dynamics/fixed_wing_trim.h"
 #include "bitsim/bitsim_consts.h"
 
+#include <Eigen/Cholesky>
+#include <Eigen/Eigenvalues>
+
 #include <algorithm>
 #include <array>
 #include <cmath>

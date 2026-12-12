@@ -2,6 +2,8 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/maths/math_utils.h"
 
+#include <Eigen/Geometry>
+
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>

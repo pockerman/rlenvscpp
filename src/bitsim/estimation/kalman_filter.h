@@ -1,9 +1,10 @@
 #ifndef BITSIM_ESTIMATION_KALMAN_FILTER_H
 #define BITSIM_ESTIMATION_KALMAN_FILTER_H
 
-#include "Eigen/Dense"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/utils/std_map_utils.h"
+
+#include <Eigen/LU>
 #include <boost/noncopyable.hpp>
 
 #include <any>

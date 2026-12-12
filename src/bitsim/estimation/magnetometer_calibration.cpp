@@ -1,6 +1,8 @@
 #include "bitsim/estimation/magnetometer_calibration.h"
 
-#include <Eigen/Dense>
+#include <Eigen/Eigenvalues>
+#include <Eigen/LU>
+#include <Eigen/QR>
 
 #include <cmath>
 

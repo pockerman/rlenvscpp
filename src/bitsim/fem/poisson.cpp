@@ -5,8 +5,8 @@
 #include "bitsim/fem/q1_element.h"
 #include "bitsim/fem/quadrature.h"
 
-#include <Eigen/Sparse>
 #include <Eigen/SparseCholesky>
+#include <Eigen/SparseCore>
 
 #include <cmath>
 #include <stdexcept>
