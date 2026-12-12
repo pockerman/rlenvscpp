@@ -1,5 +1,16 @@
 # Changelog
 
+## [12.0.0](https://github.com/pockerman/bitsim/compare/v11.2.0...v12.0.0) (2026-12-12)
+
+
+### ⚠ BREAKING CHANGES
+
+* **geometry:** the planning, mesh and path classes use GeomPoint ([#370](https://github.com/pockerman/bitsim/issues/370))
+
+### Refactoring
+
+* **geometry:** the planning, mesh and path classes use GeomPoint ([#370](https://github.com/pockerman/bitsim/issues/370)) ([841fc62](https://github.com/pockerman/bitsim/commit/841fc6245ab5b291a0f861bbc5d461f99d0a5ce3))
+
 ## [11.2.0](https://github.com/pockerman/bitsim/compare/v11.1.0...v11.2.0) (2026-12-10)
 
 
