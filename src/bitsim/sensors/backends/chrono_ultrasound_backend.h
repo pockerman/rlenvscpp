@@ -66,7 +66,7 @@ class CHRONO_UltrasonicBackend final : public RangeSensorBackendBase
     /// points about the body's z axis [deg], 0 ahead; and
     /// reads, all optional:
     ///
-    /// - `mounted_position` or `frame_pos`: [x, y, z] on the body [m]
+    /// - `frame_pos`: [x, y, z] on the body [m]
     /// - `beam_angle`: the width of the cone [deg]
     /// - `n_rays`: how many rays to cast across it
     ///

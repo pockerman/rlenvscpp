@@ -9,7 +9,6 @@
 #endif
 
 #include <algorithm>
-#include <fstream>
 #include <stdexcept>
 namespace bitsim
 {
@@ -58,16 +57,6 @@ void RangeSensorBackendBase::load(const nlohmann::json &j)
         }
         set_sampling_period(1.0 / rate);
     }
-}
-
-void RangeSensorBackendBase::load_from_json(const std::string &filename)
-{
-    std::ifstream file(filename);
-    if (!file)
-    {
-        throw std::runtime_error("Could not open the sensor file " + filename);
-    }
-    load(nlohmann::json::parse(file));
 }
 
 real_t RangeSensorBackendBase::clamp_distance(real_t distance) const noexcept

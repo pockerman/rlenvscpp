@@ -63,12 +63,10 @@ class GPSBackendBase : public SensorBackendBase
     virtual const GPSFix &fix() const = 0;
 
     ///
-    /// @brief Read the settings from its section of a robot or sensor file. Backends read their
+    /// @brief Read the settings from its section of a robot file. Backends read their
     /// own keys
     ///
     virtual void load(const nlohmann::json &j) = 0;
-
-    void load_from_json(const std::string &filename) override;
 
 #ifdef BITSIM_CHRONO
     /// A GPS receiver is not drawn

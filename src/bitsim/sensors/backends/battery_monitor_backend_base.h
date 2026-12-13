@@ -40,8 +40,6 @@ class BatteryMonitorBackendBase : public SensorBackendBase
     ///
     virtual void load(const nlohmann::json &j);
 
-    void load_from_json(const std::string &filename) override;
-
 #ifdef BITSIM_CHRONO
     void add_visual_shape(const std::unordered_map<std::string, std::any> &) override {}
 #endif

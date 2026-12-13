@@ -38,16 +38,11 @@ class MagnetometerBackendBase : public SensorBackendBase
     std::string sensor_units() const override { return "UT"; }
 
     ///
-    /// @brief Read the settings of the magnetometer from its section of a robot or sensor file,
+    /// @brief Read the settings of the magnetometer from its section of a robot file,
     /// all optional: `update_rate`, readings per second [1/s]. Backends read their own keys as
     /// well
     ///
     virtual void load(const nlohmann::json &j);
-
-    ///
-    /// @brief Read the settings from a JSON file, see load()
-    ///
-    void load_from_json(const std::string &filename) override;
 
 #ifdef BITSIM_CHRONO
     /// A magnetometer is not drawn

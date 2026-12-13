@@ -1,5 +1,6 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/bitsim_consts.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
 #include "bitsim/sensors/backends/range_sensor_backend_base.h"
@@ -22,6 +23,16 @@ using bitsim::real_t;
 using bitsim::sensors::backends::CHRONO_UltrasonicBackend;
 
 const real_t MAX_DISTANCE = 5.0;
+
+/// The front sonar's section, as in a robot file
+const nlohmann::json SONAR_SECTION = {{"idx", 0},
+                                      {"type", "ultrasonic-range"},
+                                      {"name", "Ultrasonic"},
+                                      {"update_rate", 50.0},
+                                      {"frame_pos", {0.3, 0.0, 0.1}},
+                                      {"max_distance", 5.0},
+                                      {"min_distance", 0.5},
+                                      {"backend", "CHRONO"}};
 
 std::shared_ptr<chrono::ChBody> add_fixed_box(chrono::ChSystemNSC &system,
                                               const chrono::ChVector3d &position, bool collide,
@@ -74,10 +85,10 @@ TEST(TestChronoUltrasound, ReturnsMaxDistanceWhenNothingIsInRange)
     EXPECT_DOUBLE_EQ(read_distance(system, sensor_body), MAX_DISTANCE);
 }
 
-TEST(TestChronoUltrasound, LoadsBothDistanceLimitsFromJson)
+TEST(TestChronoUltrasound, LoadsBothDistanceLimits)
 {
     CHRONO_UltrasonicBackend backend;
-    backend.load_from_json(bitsim::consts::SENSORS_DIR + "/ultrasonic_chrono_backend.json");
+    backend.load(SONAR_SECTION);
 
     EXPECT_DOUBLE_EQ(backend.max_distance(), 5.0);
     EXPECT_DOUBLE_EQ(backend.min_distance(), 0.5);
@@ -96,7 +107,7 @@ TEST(TestChronoUltrasound, DisabledSensorDoesNotReadTheBackend)
 TEST(TestChronoUltrasound, LoadsTheUpdateRateAsASamplingPeriod)
 {
     CHRONO_UltrasonicBackend backend;
-    backend.load_from_json(bitsim::consts::SENSORS_DIR + "/ultrasonic_chrono_backend.json");
+    backend.load(SONAR_SECTION);
 
     // 50 readings a second
     EXPECT_DOUBLE_EQ(backend.sampling_period(), 0.02);
