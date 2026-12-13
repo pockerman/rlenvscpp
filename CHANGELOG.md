@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.0.3](https://github.com/pockerman/bitsim/compare/v12.0.2...v12.0.3) (2026-12-13)
+
+
+### Documentation
+
+* describe sensors only in robot files ([#380](https://github.com/pockerman/bitsim/issues/380)) ([377c33c](https://github.com/pockerman/bitsim/commit/377c33c01757e097cdcc0b5d03f5cff4f4ff6418))
+
 ## [12.0.2](https://github.com/pockerman/bitsim/compare/v12.0.1...v12.0.2) (2026-12-12)
 
 
