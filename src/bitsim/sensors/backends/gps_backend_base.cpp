@@ -4,7 +4,6 @@
 #include "bitsim/sensors/backends/mqtt_gps_backend.h"
 #include "bitsim/sensors/backends/sim_gps_backend.h"
 
-#include <fstream>
 #include <stdexcept>
 
 namespace bitsim
@@ -55,16 +54,6 @@ std::shared_ptr<GPSBackendBase> GPSBackendBase::create(const std::string &backen
 #endif
     }
     throw std::runtime_error("Unknown GPS backend type: " + backend_type);
-}
-
-void GPSBackendBase::load_from_json(const std::string &filename)
-{
-    std::ifstream file(filename);
-    if (!file)
-    {
-        throw std::runtime_error("Could not open the sensor file " + filename);
-    }
-    load(nlohmann::json::parse(file));
 }
 
 } // namespace backends

@@ -73,8 +73,8 @@ class RangeSensorBackendBase : public SensorBackendBase
     void set_sensor_units(const std::string &units) { sensor_units_ = units; }
 
     ///
-    /// @brief Read the settings of the sensor from its section of a robot or
-    /// sensor file. Every key is optional:
+    /// @brief Read the settings of the sensor from its section of a robot
+    /// file. Every key is optional:
     ///
     /// - `max_distance`, `min_distance` [m]
     /// - `update_rate`, readings per second [1/s]; the sampling period is its
@@ -83,11 +83,6 @@ class RangeSensorBackendBase : public SensorBackendBase
     /// Backends read their own keys as well
     ///
     virtual void load(const nlohmann::json &j);
-
-    ///
-    /// @brief Read the settings from a JSON file, see load()
-    ///
-    void load_from_json(const std::string &filename) override;
 
 #ifdef BITSIM_CHRONO
     ///

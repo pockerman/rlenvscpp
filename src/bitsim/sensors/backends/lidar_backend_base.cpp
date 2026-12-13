@@ -4,7 +4,6 @@
 #include "bitsim/sensors/backends/chrono_lidar_backend.h"
 
 #include <algorithm>
-#include <fstream>
 #include <stdexcept>
 
 namespace bitsim
@@ -98,25 +97,11 @@ void LidarBackendBase::load(const nlohmann::json &j)
         set_sampling_period(1.0 / rate);
     }
 
-    for (const auto *key : {"mounted_position", "frame_pos"})
+    if (j.contains("frame_pos"))
     {
-        if (j.contains(key))
-        {
-            const auto &pos = j.at(key);
-            position_ = {pos.at(0).get<real_t>(), pos.at(1).get<real_t>(), pos.at(2).get<real_t>()};
-            break;
-        }
+        const auto &pos = j.at("frame_pos");
+        position_ = {pos.at(0).get<real_t>(), pos.at(1).get<real_t>(), pos.at(2).get<real_t>()};
     }
-}
-
-void LidarBackendBase::load_from_json(const std::string &filename)
-{
-    std::ifstream file(filename);
-    if (!file)
-    {
-        throw std::runtime_error("Could not open the sensor file " + filename);
-    }
-    load(nlohmann::json::parse(file));
 }
 
 } // namespace sensors::backends

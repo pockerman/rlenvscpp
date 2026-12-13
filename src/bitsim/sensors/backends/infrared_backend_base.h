@@ -73,8 +73,8 @@ class InfraredBackendBase : public SensorBackendBase
     std::string sensor_units() const override { return "REFLECTANCE"; }
 
     ///
-    /// @brief Read the settings of the sensor from its section of a robot or
-    /// sensor file:
+    /// @brief Read the settings of the sensor from its section of a robot
+    /// file:
     ///
     /// - `elements`: [[x, y, z], ...], the positions of the elements on the
     ///   body [m]
@@ -83,11 +83,6 @@ class InfraredBackendBase : public SensorBackendBase
     /// Backends read their own keys as well
     ///
     virtual void load(const nlohmann::json &j);
-
-    ///
-    /// @brief Read the settings from a JSON file, see load()
-    ///
-    void load_from_json(const std::string &filename) override;
 
 #ifdef BITSIM_CHRONO
     ///

@@ -58,8 +58,8 @@ class IMUBackendBase : public SensorBackendBase
     std::string sensor_units() const override { return "M/S^2,RAD/S"; }
 
     ///
-    /// @brief Read the settings of the IMU from its section of a robot or
-    /// sensor file, all optional:
+    /// @brief Read the settings of the IMU from its section of a robot
+    /// file, all optional:
     ///
     /// - `frame_pos`: [x, y, z], where it is on the body [m]
     /// - `update_rate`, readings per second [1/s]
@@ -67,11 +67,6 @@ class IMUBackendBase : public SensorBackendBase
     /// Backends read their own keys as well
     ///
     virtual void load(const nlohmann::json &j);
-
-    ///
-    /// @brief Read the settings from a JSON file, see load()
-    ///
-    void load_from_json(const std::string &filename) override;
 
 #ifdef BITSIM_CHRONO
     ///

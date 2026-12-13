@@ -138,7 +138,7 @@ Release build and `install/dbg` for a Debug build. Under the prefix you get
 | ---- | ---- |
 | `lib/libbitsimlib.so` | the library |
 | `include/bitsim/` | the headers, with the generated `bitsim_config.h` and `bitsim_version.h` |
-| `share/bitsim/` | the robot, sensor and world definitions: `robots/`, `sensors/`, `worlds/` |
+| `share/bitsim/` | the robot definitions, `robots/` |
 | `lib/cmake/bitsim/` | the CMake package |
 
 ## Use bitsim from another project
@@ -155,7 +155,7 @@ bitsim needs. The package also sets `bitsim_WITH_CHRONO`, `bitsim_WITH_FEM`, `bi
 `bitsim_WITH_MQTT` and `bitsim_WITH_OPENCV` to say what bitsim was built
 with, and `bitsim_DATA_DIR` to the installed definitions.
 
-`bitsim::consts::ROBOTS_DIR`, `SENSORS_DIR` and `WORLDS_DIR` point into the directory
+`bitsim::consts::ROBOTS_DIR` points into the directory
 returned by `bitsim::consts::data_dir()`. It is
 
 1. the directory in the environment variable `BITSIM_DATA_DIR`, if it is set;

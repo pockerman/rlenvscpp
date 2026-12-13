@@ -58,25 +58,6 @@ class SensorBackendBase
     virtual std::string sensor_units() const { return bitsim::consts::INVALID_STR; }
 
     /**
-     * @brief Load robot and simulation parameters from a JSON file.
-     *
-     * This function initializes the robot and its associated Chrono
-     * simulation objects based on the contents of the provided JSON
-     * configuration file.
-     *
-     * Typical parameters may include:
-     * - Physical dimensions
-     * - Mass and inertia properties
-     * - Wheel configuration
-     * - Simulation settings
-     *
-     * @param filename Path to the JSON configuration file.
-     *
-     * @throws std::runtime_error If the file cannot be read or parsed.
-     */
-    virtual void load_from_json(const std::string &filename) = 0;
-
-    /**
      * @return The number of values the implementation returns
      */
     uint_t n_read_values() const noexcept { return n_read_values_; }

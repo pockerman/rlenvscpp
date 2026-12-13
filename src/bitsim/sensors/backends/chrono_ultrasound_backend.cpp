@@ -48,15 +48,11 @@ void CHRONO_UltrasonicBackend::load(const nlohmann::json &j)
 {
     RangeSensorBackendBase::load(j);
 
-    for (const auto *key : {"mounted_position", "frame_pos"})
+    if (j.contains("frame_pos"))
     {
-        if (j.contains(key))
-        {
-            const auto &pos = j.at(key);
-            position_ = chrono::ChVector3d(pos.at(0).get<real_t>(), pos.at(1).get<real_t>(),
-                                           pos.at(2).get<real_t>());
-            break;
-        }
+        const auto &pos = j.at("frame_pos");
+        position_ = chrono::ChVector3d(pos.at(0).get<real_t>(), pos.at(1).get<real_t>(),
+                                       pos.at(2).get<real_t>());
     }
 
     const real_t degrees = j.value("beam_angle", beam_angle_ * 180.0 / consts::maths::PI);

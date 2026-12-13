@@ -33,8 +33,7 @@ because Chrono simulates them; `ChMatrix33d` is an Eigen matrix too.
 
 `bitsim/bitsim_consts.h` has \f$\pi\f$, `consts::maths::PI`, and the acceleration of gravity,
 `consts::maths::G`, a `TOLERANCE` for comparing numbers, `INVALID_ID` and `INVALID_STR` for what is
-not set, and the directories with the robot, sensor and world files, `ROBOTS_DIR`, `SENSORS_DIR`
-and `WORLDS_DIR`.
+not set, and `ROBOTS_DIR`, the directory with the robot files.
 
 ## Points
 

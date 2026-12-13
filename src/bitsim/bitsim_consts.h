@@ -41,11 +41,6 @@ std::filesystem::path data_dir();
 ///
 inline const std::string ROBOTS_DIR = (data_dir() / "robots").string();
 
-///
-/// @brief Path to sensors definitions
-///
-inline const std::string SENSORS_DIR = (data_dir() / "sensors").string();
-
 /// Retruns an std::filesystem::path for the robot filename
 /// @param filename The filename of the robot
 /// @return An std::filesystem::path

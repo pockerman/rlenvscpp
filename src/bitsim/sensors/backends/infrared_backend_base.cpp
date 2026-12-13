@@ -8,7 +8,6 @@
 #include <chrono/assets/ChVisualShapeBox.h>
 #endif
 
-#include <fstream>
 #include <stdexcept>
 
 namespace bitsim
@@ -72,16 +71,6 @@ void InfraredBackendBase::load(const nlohmann::json &j)
         }
         set_sampling_period(1.0 / rate);
     }
-}
-
-void InfraredBackendBase::load_from_json(const std::string &filename)
-{
-    std::ifstream file(filename);
-    if (!file)
-    {
-        throw std::runtime_error("Could not open the sensor file " + filename);
-    }
-    load(nlohmann::json::parse(file));
 }
 
 #ifdef BITSIM_CHRONO

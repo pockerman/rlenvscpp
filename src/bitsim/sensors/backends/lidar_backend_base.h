@@ -104,23 +104,18 @@ class LidarBackendBase : public SensorBackendBase
     std::string sensor_units() const override { return "METERS"; }
 
     ///
-    /// @brief Read the settings from the lidar's section of a robot or sensor file. Every key is
+    /// @brief Read the settings from the lidar's section of a robot file. Every key is
     /// optional:
     ///
     /// - `n_beams`, and `field_of_view` [deg]
     /// - `yaw`: where the middle of the scan points [deg], 0 ahead
     /// - `min_range`, `max_range` [m]
     /// - `update_rate`: scans per second [1/s]
-    /// - `mounted_position` or `frame_pos`: [x, y, z] on the body [m]
+    /// - `frame_pos`: [x, y, z] on the body [m]
     ///
     /// Backends read their own keys as well
     ///
     virtual void load(const nlohmann::json &j);
-
-    ///
-    /// @brief Read the settings from a JSON file, see load()
-    ///
-    void load_from_json(const std::string &filename) override;
 
   protected:
     /// @brief Constructor

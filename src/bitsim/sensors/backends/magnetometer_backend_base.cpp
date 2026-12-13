@@ -4,7 +4,6 @@
 #include "bitsim/sensors/backends/mqtt_magnetometer_backend.h"
 #include "bitsim/sensors/backends/sim_magnetometer_backend.h"
 
-#include <fstream>
 #include <stdexcept>
 
 namespace bitsim
@@ -47,16 +46,6 @@ void MagnetometerBackendBase::load(const nlohmann::json &j)
         }
         set_sampling_period(1.0 / rate);
     }
-}
-
-void MagnetometerBackendBase::load_from_json(const std::string &filename)
-{
-    std::ifstream file(filename);
-    if (!file)
-    {
-        throw std::runtime_error("Could not open the sensor file " + filename);
-    }
-    load(nlohmann::json::parse(file));
 }
 
 } // namespace sensors::backends
