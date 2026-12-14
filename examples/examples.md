@@ -82,6 +82,7 @@ What a robot can work out about itself from its sensors.
 - \ref bitsim_example_ekf_sensor_fusion_mqtt
 - \ref bitsim_example_ekf_slam
 - \ref bitsim_example_ekf_slam_data_association
+- \ref bitsim_example_monte_carlo_localization
 
 ## 9. Hardware in the loop {#bitsim_examples_hil}
 

@@ -55,6 +55,12 @@ Reinforcement learning, its environments included, is in
     <td>Theta* on the adaptive mesh: across the open floor it expands whole 50 cm elements, and finds a 10.37 m path with 160 of them, against 726 cells on the fine grid. <a href="examples/05_motion_planning/adaptive_mesh_planning/adaptive_mesh_planning.md">Example</a></td>
   </tr>
   <tr>
+    <td colspan="2" align="center"><img src="examples/08_state_estimation/monte_carlo_localization/monte_carlo_localization.gif" alt="A particle filter finding a robot in the warehouse from range scans, starting from anywhere"></td>
+  </tr>
+  <tr>
+    <td colspan="2">Monte Carlo localisation: a robot switched on somewhere in the warehouse, with odometry and 12 range beams, does not know where it is. A particle filter starts with particles all over the floor; the scans leave the few places that look alike, then only the right one. <a href="examples/08_state_estimation/monte_carlo_localization/monte_carlo_localization.md">Example</a></td>
+  </tr>
+  <tr>
     <td colspan="2" align="center"><img src="examples/10_control/fixed_wing_flight/fixed_wing_flight_takeoff_landing.gif" alt="A fixed wing aircraft taking off and landing under its autopilot"></td>
   </tr>
   <tr>
@@ -76,7 +82,7 @@ Reinforcement learning, its environments included, is in
 | Actuators and boards | DC and BLDC motors, battery packs whose voltage sags and falls as they drain, and the H-bridge drivers between them and the motors; Arduino boards over USB, WiFi and MQTT, RC links |
 | Simulation | robots and rigid bodies in <a href="https://projectchrono.org/">Project Chrono</a>, drawn with Irrlicht |
 | Parallel and distributed | a thread pool and parallel loops; robots simulated by participants in several processes, in lockstep or keeping pace with real robots; co-simulation of coupled subsystems, loose or strong, in one process or several |
-| Estimation | odometry, gyro heading, magnetometer calibration and heading, GPS fixes in the EKF, Kalman and extended Kalman filters, a filter that fuses every sensor of the robot |
+| Estimation | odometry, gyro heading, magnetometer calibration and heading, GPS fixes in the EKF, Kalman and extended Kalman filters, a filter that fuses every sensor of the robot, a particle filter for beliefs with many peaks, such as a robot that does not know where it starts |
 | Control | PID controllers, with limits, anti-windup and feedforward, a line follower, a quadrotor flight controller, a fixed wing autopilot that takes off, flies waypoints and lands |
 | Robot applications | one application, run by the same runner, drives the robot in the simulation and on a board with real motors and a real camera |
 | ROS 2 | [bitsim_ros2](https://github.com/pockerman/bitsim_ros2), a separate package, runs a bitsim robot as a ROS 2 simulator: `cmd_vel` in; odometry, TF, sensors and `/clock` out |
