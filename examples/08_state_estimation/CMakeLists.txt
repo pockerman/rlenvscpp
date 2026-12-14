@@ -7,5 +7,6 @@ BITSIM_ADD_EXAMPLE(ekf_slam SMOKE_TEST)
 BITSIM_ADD_EXAMPLE(ekf_slam_data_association SMOKE_TEST)
 BITSIM_ADD_EXAMPLE(magnetometer_heading SMOKE_TEST)
 BITSIM_ADD_EXAMPLE(gps_odometry_fusion SMOKE_TEST)
+BITSIM_ADD_EXAMPLE(monte_carlo_localization SMOKE_TEST SMOKE_ARGS --particles 200 --runs 1)
 # Needs an MQTT broker and a publisher, see its page
 BITSIM_ADD_EXAMPLE(ekf_sensor_fusion_mqtt REQUIRES MQTT)
