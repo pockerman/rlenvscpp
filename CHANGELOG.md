@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.1.0](https://github.com/pockerman/bitsim/compare/v12.0.3...v12.1.0) (2026-12-14)
+
+
+### Features
+
+* **estimation:** a particle filter, and Monte Carlo localisation in the warehouse ([#383](https://github.com/pockerman/bitsim/issues/383)) ([9b76b18](https://github.com/pockerman/bitsim/commit/9b76b181a9fa5af355da374c60acabd277cd2d7c))
+
 ## [12.0.3](https://github.com/pockerman/bitsim/compare/v12.0.2...v12.0.3) (2026-12-13)
 
 
