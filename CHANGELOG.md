@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.1.0](https://github.com/pockerman/bitsim/compare/v16.0.0...v16.1.0) (2026-12-18)
+
+
+### Features
+
+* **dynamics:** to_wheel_speeds, and the diff drive kinematics example about the wheels ([#393](https://github.com/pockerman/bitsim/issues/393)) ([ae17b8e](https://github.com/pockerman/bitsim/commit/ae17b8ecfa05850a1ad44e2638e952dd7efb7465))
+
 ## [16.0.0](https://github.com/pockerman/bitsim/compare/v15.0.0...v16.0.0) (2026-12-18)
 
 
