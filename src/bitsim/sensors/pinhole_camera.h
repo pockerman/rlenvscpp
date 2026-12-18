@@ -8,7 +8,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
-#include "bitsim/geometry/pose3d.h"
+#include "bitsim/geometry/pose.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/pinhole_camera_model.h"
 #include "bitsim/sensors/sensor_base.h"
@@ -41,7 +41,7 @@ namespace sensors
  * camera below the floor, show the sky, `sky` in brightness. The camera sees only the floor:
  * bodies in a Chrono world do not show in it.
  *
- * On a ground robot the body's pose is geometry::Pose3D::planar, on the floor, and `up` is the
+ * On a ground robot the body's pose is geometry::Pose::planar, on the floor, and `up` is the
  * camera's height above it; looking straight down the camera then sees what a DownwardCamera with
  * the same footprint sees. On a drone the pose has a height, roll and pitch, and the horizon
  * slants when the drone rolls.
@@ -62,7 +62,7 @@ class PinholeCamera : public SensorBase
     ///
     /// @brief The pose of the body the camera is on, in the world
     ///
-    using PoseSource = std::function<geometry::Pose3D()>;
+    using PoseSource = std::function<geometry::Pose()>;
 
     ///
     /// @brief The camera's lens, image and mounting
@@ -169,7 +169,7 @@ class PinholeCamera : public SensorBase
     /// @brief What the camera sees with the body at pose. Pixels that do not see the floor, and
     /// floor outside the image, show the sky
     ///
-    cv::Mat view(const FloorImage &floor, const geometry::Pose3D &body) const;
+    cv::Mat view(const FloorImage &floor, const geometry::Pose &body) const;
 
   private:
     Config config_;
@@ -188,7 +188,7 @@ class PinholeCamera : public SensorBase
 /// @brief Which pixels of a camera's image see the floor, with the body at pose: 255 where they do,
 /// 0 elsewhere, 8 bit
 ///
-cv::Mat floor_mask(const PinholeCameraModel &model, const geometry::Pose3D &body);
+cv::Mat floor_mask(const PinholeCameraModel &model, const geometry::Pose &body);
 
 } // namespace sensors
 } // namespace bitsim

@@ -13,7 +13,7 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/geometry/pose3d.h"
+#include "bitsim/geometry/pose.h"
 #include "bitsim/sensors/camera_line_detection.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/pinhole_camera.h"
@@ -35,12 +35,12 @@ namespace pinhole_camera
 
 using bitsim::real_t;
 using bitsim::RealColVec3d;
-using bitsim::geometry::Pose3D;
+using bitsim::geometry::Pose;
 using bitsim::sensors::FloorImage;
 using bitsim::sensors::PinholeCamera;
 using namespace bitsim::utils::io;
 
-const real_t DEG = bitsim::consts::maths::PI / 180.0;
+const auto DEG = bitsim::consts::maths::PI / 180.0;
 
 // The line: straight for the first 0.4 m, then bending to the left, 3 cm wide
 real_t line_y(real_t x) { return x < 0.4 ? 0.0 : 0.5 * (1.0 - std::cos((x - 0.4) / 1.0)); }
@@ -56,7 +56,7 @@ FloorImage floor_with_line()
 // 10 cm ahead of the axle, tilted as asked
 PinholeCamera camera(real_t tilt_degrees)
 {
-    PinholeCamera::Config c;
+    auto c = PinholeCamera::Config();
     c.image_width = 160;
     c.image_height = 120;
     c.field_of_view = 70.0 * DEG;
@@ -77,10 +77,10 @@ std::optional<Row> row(const PinholeCamera &cam, real_t r)
 {
     // On the ground the robot's frame is the world's, at the origin
     const auto &model = cam.model();
-    const real_t last = model.image_width() - 1.0;
-    const auto left = model.floor_point(0.0, r, Pose3D());
-    const auto right = model.floor_point(last, r, Pose3D());
-    const auto middle = model.floor_point(0.5 * last, r, Pose3D());
+    const auto last = model.image_width() - 1.0;
+    const auto left = model.floor_point(0.0, r, Pose());
+    const auto right = model.floor_point(last, r, Pose());
+    const auto middle = model.floor_point(0.5 * last, r, Pose());
     if (!left || !right || !middle)
     {
         return std::nullopt;
@@ -106,14 +106,14 @@ void print_line(const std::vector<std::array<real_t, 2>> &points, const std::str
 cv::Mat look(real_t tilt_degrees, const FloorImage &floor)
 {
     const auto cam = camera(tilt_degrees);
-    const real_t bottom = cam.config().image_height - 1.0;
-    const real_t width = cam.config().image_width;
+    const auto bottom = cam.config().image_height - 1.0;
+    const auto width = static_cast<real_t>(cam.config().image_width);
 
     print_title("Tilted " + std::to_string(static_cast<int>(tilt_degrees)) + " degrees down");
     // Without roll the horizon is a row, -c / b
-    const auto h = cam.model().horizon(Pose3D());
+    const auto h = cam.model().horizon(Pose());
     const bool sees_horizon = h.b != 0.0 && -h.c / h.b >= 0.0;
-    const real_t horizon = sees_horizon ? -h.c / h.b : 0.0;
+    const auto horizon = sees_horizon ? -h.c / h.b : 0.0;
 
     // The bottom row of the image, and the top row; or, if the horizon is in the image, a row 10
     // pixels below it: the rows next to the horizon see the floor all the way to infinity
@@ -137,8 +137,8 @@ cv::Mat look(real_t tilt_degrees, const FloorImage &floor)
         print_number("one pixel there [mm]", 1000.0 * far->across / width);
     }
 
-    const cv::Mat image = cam.view(floor, Pose3D());
-    print_line(bitsim::sensors::dark_line_points(image, cam.model(), Pose3D(), 6),
+    const auto image = cam.view(floor, Pose());
+    print_line(bitsim::sensors::dark_line_points(image, cam.model(), Pose(), 6),
                "ahead and to the left");
 
     return image;
@@ -149,21 +149,21 @@ cv::Mat look(real_t tilt_degrees, const FloorImage &floor)
 cv::Mat from_a_drone(const FloorImage &floor)
 {
     const auto cam = camera(20.0);
-    const Pose3D drone =
-        Pose3D::from_yaw_pitch_roll(RealColVec3d(-0.4, 0.0, 1.5), 0.0, 0.0, 15.0 * DEG);
+    const auto drone =
+        Pose::from_yaw_pitch_roll(RealColVec3d(-0.4, 0.0, 1.5), 0.0, 0.0, 15.0 * DEG);
 
     print_title("On a drone 1.5 m up, rolled 15 degrees");
     const auto h = cam.model().horizon(drone);
     print_number("horizon slant [deg]", std::atan2(-h.a, h.b) / DEG);
     print_number("horizon row, left edge", -h.c / h.b);
-    const real_t last = cam.config().image_width - 1.0;
+    const auto last = cam.config().image_width - 1.0;
     print_number("horizon row, right edge", -(h.a * last + h.c) / h.b);
     const auto middle =
         cam.model().floor_point(0.5 * last, 0.5 * (cam.config().image_height - 1.0), drone);
     print_number("middle of the image, x [m]", middle->x());
     print_number("middle of the image, y [m]", middle->y());
 
-    const cv::Mat image = cam.view(floor, drone);
+    const auto image = cam.view(floor, drone);
     print_line(bitsim::sensors::dark_line_points(image, cam.model(), drone, 6), "in the world");
     return image;
 }
@@ -174,8 +174,8 @@ void run()
     std::cout << "A camera 15 cm above the floor, 70 degrees across, 160 x 120 pixels. The line\n"
                  "runs straight ahead for 0.4 m, then bends to the left.\n";
     std::vector<cv::Mat> views;
-    const cv::Mat gap(120, 6, CV_8UC1, cv::Scalar(128));
-    for (const real_t tilt : {90.0, 45.0, 20.0})
+    const auto gap = cv::Mat(120, 6, CV_8UC1, cv::Scalar(128));
+    for (const auto tilt : {90.0, 45.0, 20.0})
     {
         if (!views.empty())
         {
@@ -185,7 +185,7 @@ void run()
     }
     views.push_back(gap);
     views.push_back(from_a_drone(floor));
-    cv::Mat side_by_side;
+    auto side_by_side = cv::Mat();
     cv::hconcat(views, side_by_side);
     cv::imwrite("pinhole_camera_views.png", side_by_side);
     std::cout << "\nwrote the four images, side by side, to pinhole_camera_views.png\n";

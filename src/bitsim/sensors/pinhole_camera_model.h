@@ -2,7 +2,7 @@
 #define BITSIM_SENSORS_PINHOLE_CAMERA_MODEL_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/geometry/pose3d.h"
+#include "bitsim/geometry/pose.h"
 
 #include <optional>
 
@@ -60,8 +60,8 @@ class PinholeCameraModel
     /// R_x(\mathrm{roll})\, R_0\f$, where \f$R_0\f$ points the optical axis along the body's x and
     /// the image's x to the body's right
     ///
-    static geometry::Pose3D mount_from(real_t forward, real_t left, real_t up, real_t yaw,
-                                       real_t tilt, real_t roll = 0.0);
+    static geometry::Pose mount_from(real_t forward, real_t left, real_t up, real_t yaw,
+                                     real_t tilt, real_t roll = 0.0);
 
     ///
     /// @brief A camera of image_width x image_height pixels, field_of_view across [rad], fixed to
@@ -70,12 +70,12 @@ class PinholeCameraModel
     /// whose rotation is not a rotation
     ///
     PinholeCameraModel(uint_t image_width, uint_t image_height, real_t field_of_view,
-                       const geometry::Pose3D &mount);
+                       const geometry::Pose &mount);
 
     uint_t image_width() const noexcept { return image_width_; }
     uint_t image_height() const noexcept { return image_height_; }
     real_t field_of_view() const noexcept { return field_of_view_; }
-    const geometry::Pose3D &mount() const noexcept { return mount_; }
+    const geometry::Pose &mount() const noexcept { return mount_; }
 
     ///
     /// @brief The focal length [pixels]
@@ -90,26 +90,26 @@ class PinholeCameraModel
     ///
     /// @brief The camera's pose in the world for the body's
     ///
-    geometry::Pose3D camera_pose(const geometry::Pose3D &body) const { return body * mount_; }
+    geometry::Pose camera_pose(const geometry::Pose &body) const { return body * mount_; }
 
     ///
     /// @brief The direction of the ray of a pixel in the world, not of unit length
     ///
-    RealColVec3d ray(real_t column, real_t row, const geometry::Pose3D &body) const;
+    RealColVec3d ray(real_t column, real_t row, const geometry::Pose &body) const;
 
     ///
     /// @brief Where the ray of a pixel meets the floor, in the world, z = 0; nothing if the pixel
     /// does not see the floor
     ///
     std::optional<RealColVec3d> floor_point(real_t column, real_t row,
-                                            const geometry::Pose3D &body) const;
+                                            const geometry::Pose &body) const;
 
     ///
     /// @brief The pixel {column, row}, with fractions, a point of the world is in; nothing if it is
     /// behind the camera. The pixel may be outside the image
     ///
     std::optional<RealColVec2d> to_pixel(const RealColVec3d &point,
-                                         const geometry::Pose3D &body) const;
+                                         const geometry::Pose &body) const;
 
     ///
     /// @brief The homography from the floor, (x, y, 1) in the world, to the image,
@@ -117,18 +117,18 @@ class PinholeCameraModel
     /// the camera's frame and t where the world's origin is in it. It holds for the pixels that
     /// see the floor
     ///
-    RealMat3d floor_to_image(const geometry::Pose3D &body) const;
+    RealMat3d floor_to_image(const geometry::Pose &body) const;
 
     ///
     /// @brief Which pixels see the floor
     ///
-    Horizon horizon(const geometry::Pose3D &body) const;
+    Horizon horizon(const geometry::Pose &body) const;
 
   private:
     uint_t image_width_;
     uint_t image_height_;
     real_t field_of_view_;
-    geometry::Pose3D mount_;
+    geometry::Pose mount_;
     real_t focal_{0.0};
 };
 

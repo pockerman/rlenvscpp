@@ -458,7 +458,7 @@ void CHRONO_DiffDriveRobot::load(const json &j)
     const auto pose_on_floor = [this]()
     {
         const auto centre = axle_center();
-        return geometry::Pose3D::planar(centre.x(), centre.y(), heading());
+        return geometry::Pose::planar(centre.x(), centre.y(), heading());
     };
     for (const auto &sensor : sensor_manager_)
     {

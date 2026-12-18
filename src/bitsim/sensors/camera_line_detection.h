@@ -6,7 +6,7 @@
 #ifdef BITSIM_OPENCV
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/geometry/pose3d.h"
+#include "bitsim/geometry/pose.h"
 #include "bitsim/sensors/pinhole_camera_model.h"
 
 #include <opencv2/core.hpp>
@@ -32,11 +32,9 @@ namespace sensors
 /// It works for any pose: on a drone that rolls, the bands are still rows of the image, cut where
 /// they see the floor.
 ///
-std::vector<std::array<real_t, 2>> dark_line_points(const cv::Mat &image,
-                                                    const PinholeCameraModel &model,
-                                                    const geometry::Pose3D &body,
-                                                    uint_t n_bands = 4, real_t dark_ratio = 0.6,
-                                                    real_t min_share = 0.02);
+std::vector<std::array<real_t, 2>>
+dark_line_points(const cv::Mat &image, const PinholeCameraModel &model, const geometry::Pose &body,
+                 uint_t n_bands = 4, real_t dark_ratio = 0.6, real_t min_share = 0.02);
 
 } // namespace sensors
 } // namespace bitsim

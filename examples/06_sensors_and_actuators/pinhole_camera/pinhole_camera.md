@@ -29,7 +29,7 @@ A pinhole camera has a focal length \f$f\f$ in pixels, here from its horizontal 
 \f$f = (W/2) / \tan(\mathrm{fov}/2)\f$ for an image \f$W\f$ pixels wide. It is mounted on a body,
 `forward`, `left` and `up` of the body's origin, turned `yaw` from the body's heading, tilted
 `tilt` below its horizontal and rolled `roll` about its optical axis. Where the camera is in the
-world is the body's pose, a \ref bitsim::geometry::Pose3D "Pose3D", followed by the mount. A
+world is the body's pose, a \ref bitsim::geometry::Pose "Pose", followed by the mount. A
 robot on the floor has a planar pose, at z = 0 and level, so `up` is the camera's height above
 the floor; a drone's pose has a height, a pitch and a roll.
 

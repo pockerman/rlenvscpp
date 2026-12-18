@@ -19,7 +19,7 @@ namespace
 {
 const real_t DEG = consts::maths::PI / 180.0;
 
-cv::Matx33d to_matx(const RealMat3d &m)
+cv::Matx33d to_cv_matrix(const RealMat3d &m)
 {
     return cv::Matx33d(m(0, 0), m(0, 1), m(0, 2), m(1, 0), m(1, 1), m(1, 2), m(2, 0), m(2, 1),
                        m(2, 2));
@@ -109,7 +109,7 @@ const std::vector<real_t> &PinholeCamera::read_values()
     check_can_read_();
     image_ = view(*floor_, pose_());
 
-    cv::Mat gray;
+    auto gray = cv::Mat();
     if (image_.channels() == 3)
     {
         cv::cvtColor(image_, gray, cv::COLOR_BGR2GRAY);
@@ -119,11 +119,11 @@ const std::vector<real_t> &PinholeCamera::read_values()
         gray = image_;
     }
     values_.resize(gray.total());
-    uint_t k = 0;
-    for (int r = 0; r < gray.rows; ++r)
+    auto k = uint_t{0};
+    for (auto r = 0; r < gray.rows; ++r)
     {
         const uchar *row = gray.ptr<uchar>(r);
-        for (int c = 0; c < gray.cols; ++c)
+        for (auto c = 0; c < gray.cols; ++c)
         {
             values_[k++] = row[c] / 255.0;
         }
@@ -131,45 +131,45 @@ const std::vector<real_t> &PinholeCamera::read_values()
     return values_;
 }
 
-cv::Mat PinholeCamera::view(const FloorImage &floor, const geometry::Pose3D &body) const
+cv::Mat PinholeCamera::view(const FloorImage &floor, const geometry::Pose &body) const
 {
     // The floor's pixels to the world, as FloorImage::to_world
-    const real_t m = floor.metres_per_pixel();
-    const cv::Matx33d pixel_to_world(m, 0, 0.5 * m - 0.5 * floor.width(), 0, -m,
-                                     0.5 * floor.height() - 0.5 * m, 0, 0, 1);
-    const cv::Matx33d floor_to_image = to_matx(model_.floor_to_image(body)) * pixel_to_world;
+    const auto m = floor.metres_per_pixel();
+    const auto pixel_to_world = cv::Matx33d(m, 0, 0.5 * m - 0.5 * floor.width(), 0, -m,
+                                            0.5 * floor.height() - 0.5 * m, 0, 0, 1);
+    const auto floor_to_image = to_cv_matrix(model_.floor_to_image(body)) * pixel_to_world;
 
-    const int width = static_cast<int>(config_.image_width);
-    const int height = static_cast<int>(config_.image_height);
-    const cv::Scalar sky = cv::Scalar::all(std::round(255.0 * config_.sky));
-    cv::Mat image;
+    const auto width = static_cast<int>(config_.image_width);
+    const auto height = static_cast<int>(config_.image_height);
+    const auto sky = cv::Scalar::all(std::round(255.0 * config_.sky));
+    auto image = cv::Mat();
     cv::warpPerspective(floor.image(), image, floor_to_image, cv::Size(width, height),
                         cv::INTER_LINEAR, cv::BORDER_CONSTANT, sky);
 
     // The homography also maps the floor behind the camera to the pixels above the horizon:
     // they see the sky
-    cv::Mat no_floor;
+    auto no_floor = cv::Mat();
     cv::bitwise_not(floor_mask(model_, body), no_floor);
     image.setTo(sky, no_floor);
     return image;
 }
 
-cv::Mat floor_mask(const PinholeCameraModel &model, const geometry::Pose3D &body)
+cv::Mat floor_mask(const PinholeCameraModel &model, const geometry::Pose &body)
 {
-    const int width = static_cast<int>(model.image_width());
-    const int height = static_cast<int>(model.image_height());
-    cv::Mat mask(height, width, CV_8UC1, cv::Scalar(0));
+    const auto width = static_cast<int>(model.image_width());
+    const auto height = static_cast<int>(model.image_height());
+    auto mask = cv::Mat(height, width, CV_8UC1, cv::Scalar(0));
     const auto h = model.horizon(body);
-    for (int r = 0; r < height; ++r)
+    for (auto r = 0; r < height; ++r)
     {
         // Along a row a column + (b row + c) changes sign once, at most
-        const real_t offset = h.b * r + h.c;
-        int first = 0;
-        int last = width - 1;
+        const auto offset = h.b * r + h.c;
+        auto first = 0;
+        auto last = width - 1;
         if (h.a != 0.0)
         {
             // where the sign changes, kept near the image so that it fits in an int
-            const real_t edge = std::clamp(-offset / h.a, -2.0, width + 1.0);
+            const auto edge = std::clamp(-offset / h.a, -2.0, width + 1.0);
             if (h.a > 0.0)
             {
                 first = std::max(first, static_cast<int>(std::floor(edge)) + 1);
