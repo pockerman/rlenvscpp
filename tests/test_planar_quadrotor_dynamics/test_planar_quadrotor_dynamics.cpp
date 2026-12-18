@@ -3,6 +3,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/quadrotor_flight_controller.h"
+#include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/planar_quadrotor_dynamics.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 
@@ -22,6 +23,8 @@ using bitsim::dynamics::PlanarQuadrotorDynamics;
 using bitsim::dynamics::PlanarQuadrotorInput;
 using bitsim::dynamics::PlanarQuadrotorState;
 using bitsim::dynamics::QuadrotorDynamics;
+
+static_assert(bitsim::dynamics::motion_model<PlanarQuadrotorDynamics, PlanarQuadrotorInput>);
 using bitsim::dynamics::QuadrotorDynamicsConfig;
 using bitsim::dynamics::QuadrotorLayout;
 using namespace bitsim::dynamics::planar_quadrotor;

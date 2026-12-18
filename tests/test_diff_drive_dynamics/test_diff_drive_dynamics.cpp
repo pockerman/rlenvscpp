@@ -1,51 +1,50 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/system_state.h"
+#include "bitsim/estimation/extended_kalman_filter.h"
 
 #include <gtest/gtest.h>
 
-#include <any>
 #include <array>
 #include <cmath>
-#include <map>
-#include <string>
+#include <stdexcept>
 
 namespace
 {
 using bitsim::real_t;
 using bitsim::dynamics::DiffDriveDynamics;
+using bitsim::dynamics::DiffDriveInput;
 using bitsim::dynamics::SysState;
+
+static_assert(bitsim::dynamics::motion_model<DiffDriveDynamics, DiffDriveInput>);
+static_assert(bitsim::estimation::ekf_motion_model<DiffDriveDynamics>);
 
 const real_t PI = bitsim::consts::maths::PI;
 const real_t TOL = 1.0e-8;
 const std::array<real_t, 2> NO_ERRORS{0.0, 0.0};
 
-std::map<std::string, std::any> input(real_t v, real_t w, std::array<real_t, 2> errors = NO_ERRORS)
+DiffDriveInput input(real_t v, real_t w, std::array<real_t, 2> errors = NO_ERRORS)
 {
-    return {{"v", std::any(v)}, {"w", std::any(w)}, {"errors", std::any(errors)}};
+    return {v, w, errors};
 }
 
 // Drive for time at v and w, in steps of dt, and return where the robot ends up
 SysState<3> drive(real_t v, real_t w, real_t time, real_t dt)
 {
-    DiffDriveDynamics robot(DiffDriveDynamics::DynamicVersion::V1, false);
-    robot.set_time_step(dt);
+    DiffDriveDynamics robot;
     const int n = static_cast<int>(std::round(time / dt));
     for (int k = 0; k < n; ++k)
     {
-        robot.integrate(input(v, w));
+        robot.step(input(v, w), dt);
     }
-    return robot.get_state();
+    return robot.state();
 }
 
 SysState<3> state(real_t x, real_t y, real_t theta)
 {
-    SysState<3> s;
-    s.set(0, {"X", x});
-    s.set(1, {"Y", y});
-    s.set(2, {"Theta", theta});
-    return s;
+    return DiffDriveDynamics::make_state(x, y, theta);
 }
 } // namespace
 
@@ -93,15 +92,14 @@ TEST(TestDiffDriveDynamics, JacobiansMatchFiniteDifferences)
         const std::array<real_t, 2> errors{0.01, -0.02};
         const auto s0 = state(1.0, -0.5, 0.7);
 
-        DiffDriveDynamics robot(DiffDriveDynamics::DynamicVersion::V1, true);
-        robot.set_time_step(dt);
-        robot.get_state() = s0;
-        robot.initialize_matrices(input(0.6, w, errors));
+        // the Jacobians of a step are those at the state before it
+        DiffDriveDynamics robot(dt, s0);
+        robot.evaluate(input(0.6, w, errors));
         const auto F = robot.get_matrix("F");
         const auto L = robot.get_matrix("L");
 
         const auto step = [&](const SysState<3> &s, const std::array<real_t, 2> &e)
-        { return DiffDriveDynamics::integrate_state_v1(s, TOL, dt, 0.6, w, e); };
+        { return DiffDriveDynamics::arc_step(s, input(0.6, w, e), dt, TOL); };
 
         for (int j = 0; j < 3; ++j)
         {
@@ -132,4 +130,33 @@ TEST(TestDiffDriveDynamics, JacobiansMatchFiniteDifferences)
             }
         }
     }
+}
+
+TEST(TestDiffDriveDynamics, KeepsTheTimeTheSpeedsAndTheNames)
+{
+    DiffDriveDynamics robot(0.1);
+    robot.evaluate(input(0.5, 0.2));
+    robot.step(input(0.4, 0.1), 0.05);
+    EXPECT_NEAR(robot.time(), 0.15, 1.0e-12);
+    EXPECT_DOUBLE_EQ(robot.velocity(), 0.4);
+    EXPECT_DOUBLE_EQ(robot.angular_velocity(), 0.1);
+    EXPECT_DOUBLE_EQ(robot.get_state_property("X"), robot.x());
+    EXPECT_DOUBLE_EQ(robot.get_state_property("Theta"), robot.theta());
+    EXPECT_THROW(robot.get_matrix("H"), std::invalid_argument);
+}
+
+TEST(TestDiffDriveDynamics, EulerStepMovesAlongTheHeadingThenTurns)
+{
+    const auto s = DiffDriveDynamics::euler_step(state(1.0, 2.0, PI / 2.0), input(2.0, 1.0), 0.5);
+    EXPECT_NEAR(s[0], 1.0, 1.0e-12);
+    EXPECT_NEAR(s[1], 3.0, 1.0e-12);
+    EXPECT_NEAR(s[2], PI / 2.0 + 0.5, 1.0e-12);
+}
+
+TEST(TestDiffDriveDynamics, WheelSpeedsGiveTheSpeedAndTheTurn)
+{
+    // wheels of radius 0.05 m, 0.2 m apart: the right one faster turns the robot left
+    const auto u = DiffDriveDynamics::from_wheel_speeds(12.0, 8.0, 0.05, 0.2);
+    EXPECT_NEAR(u.v, 0.5, 1.0e-12);
+    EXPECT_NEAR(u.w, 1.0, 1.0e-12);
 }

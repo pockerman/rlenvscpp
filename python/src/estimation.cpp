@@ -363,13 +363,11 @@ void bind_filters(py::module_ &m)
              py::keep_alive<1, 3>())
         .def(
             "predict",
-            [](EKF &self, const py::kwargs &kwargs)
-            {
-                auto input = to_any_map(kwargs);
-                input.try_emplace("errors", std::array<real_t, 2>{0.0, 0.0});
-                self.predict(input);
+            [](EKF &self, real_t v, real_t w, const std::array<real_t, 2> &errors) {
+                self.predict(dynamics::DiffDriveInput{v, w, errors});
             },
-            "Predict one step: the keywords are the motion model's input, e.g. v, w and errors")
+            py::arg("v"), py::arg("w"), py::arg("errors") = std::array<real_t, 2>{0.0, 0.0},
+            "Predict one step of the motion model's dt with the speed v and the rate of turn w")
         .def(
             "update", [](EKF &self, const DynVec<real_t> &z) { return self.update(z); },
             py::arg("z"), "Correct with the measurement z and the R set with set_matrix")

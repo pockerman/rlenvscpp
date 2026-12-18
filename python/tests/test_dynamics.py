@@ -108,18 +108,21 @@ def test_cart_pole_keeps_its_energy_without_a_force():
 def test_diff_drive_drives_straight_and_turns():
     dd = DiffDriveDynamics(dt=0.01)
     for _ in range(100):
-        dd.integrate(v=1.0, w=0.0)
+        dd.step(v=1.0, w=0.0)
     assert dd.x == pytest.approx(1.0) and dd.y == pytest.approx(0.0)
-    dd = DiffDriveDynamics(DiffDriveDynamics.Version.V1, dt=0.01, state={"Theta": 0.0})
+    assert dd.time == pytest.approx(1.0)
+    dd = DiffDriveDynamics(state={"Theta": 0.0})
     for _ in range(100):
-        dd.integrate(v=0.0, w=math.pi / 2.0)
+        dd.step(v=0.0, w=math.pi / 2.0, dt=0.01)
     assert dd.theta == pytest.approx(math.pi / 2.0)
+    assert dd.matrix("F").shape == (3, 3) and dd.matrix("L").shape == (3, 2)
+    assert DiffDriveDynamics.from_wheel_speeds(12.0, 8.0, r=0.05, l=0.2) == pytest.approx((0.5, 1.0))
 
 
 def test_bicycle_drives_straight():
     b = BicycleVehicleModelDynamics(BicycleVehicleModelDynamicsConfig(dt=0.01, L=2.5))
     for _ in range(100):
-        b.integrate(v=2.0, delta=0.0)
+        b.step(v=2.0, delta=0.0)
     assert b.state["X"] == pytest.approx(2.0)
     assert b.state["Y"] == pytest.approx(0.0)
 

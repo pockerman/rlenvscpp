@@ -2,8 +2,6 @@
 #define BITSIM_DYNAMICS_QUADROTOR_DYNAMICS_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/dynamics_matrix_descriptor.h"
-#include "bitsim/dynamics/motion_model_base.h"
 #include "bitsim/dynamics/system_state.h"
 
 namespace bitsim::dynamics
@@ -160,30 +158,17 @@ struct QuadrotorDynamicsConfig
 RealColVec3d quadrotor_torques(const QuadrotorDynamicsConfig &config, const RealVec &motor_w);
 
 class QuadrotorDynamics
-    : public MotionModelDynamicsBase<SysState<12>, DynamicsMatrixDescriptor, RealVec>
 {
   public:
-    using base_type = MotionModelDynamicsBase<SysState<12>, DynamicsMatrixDescriptor, RealVec>;
+    ///
+    /// \brief The state: x, y, z, u, v, w, p, q, r, phi, theta, psi
+    ///
+    using state_type = SysState<12>;
 
     ///
-    /// \brief The type of the state handled by this dynamics object
+    /// \brief The input: the speeds of the four rotors [rad/s]
     ///
-    using state_type = base_type::state_type;
-
-    ///
-    /// \brief input_t The type of the input for solving the dynamics
-    ///
-    using input_type = base_type::input_type;
-
-    ///
-    /// \brief matrix_t Matrix type that describes the dynamics
-    ///
-    using matrix_type = base_type::matrix_type;
-
-    ///
-    /// \brief vector_t
-    ///
-    using vector_type = base_type::vector_type;
+    using input_type = RealVec;
 
     ///
     /// \brief QuadrotorDynamics Constructor.
@@ -192,18 +177,37 @@ class QuadrotorDynamics
     /// the mass of the quadrotor remains fixed
     /// and the system state to be tracked
     ///
-    QuadrotorDynamics(QuadrotorDynamicsConfig config, SysState<12> &state);
+    QuadrotorDynamics(QuadrotorDynamicsConfig config, const SysState<12> &state);
 
     ///
-    /// \brief Evaluate the new state using the given input
-    /// it also updates the various matrices if needed
+    /// \brief One step of config.dt with the rotors at motor_w [rad/s]; the new state
     ///
-    virtual state_type &evaluate(const input_type &input) override;
+    state_type &evaluate(const input_type &motor_w);
 
     ///
-    /// \brief Integrate the new state. It also uses error terms
+    /// \brief One step of config.dt with the rotors at motor_w [rad/s]
     ///
     void integrate(const RealVec &motor_w);
+
+    ///
+    /// \brief One step of dt [s] with the rotors at motor_w [rad/s]; dt becomes the time step
+    /// of integrate() and evaluate() too
+    ///
+    void step(const RealVec &motor_w, real_t dt);
+
+    const state_type &state() const noexcept { return state_; }
+    state_type &state() noexcept { return state_; }
+    const state_type &get_state() const noexcept { return state_; }
+    state_type &get_state() noexcept { return state_; }
+    real_t get_state_property(const std::string &name) const { return state_.get(name); }
+    void set_state_property(const std::string &name, real_t value) { state_.set(name, value); }
+
+    ///
+    /// \brief The time simulated so far [s]
+    ///
+    real_t time() const noexcept { return time_; }
+
+    const QuadrotorDynamicsConfig &config() const noexcept { return config_; }
 
     ///
     /// \brief Implements the translational dynamics.
@@ -262,6 +266,9 @@ class QuadrotorDynamics
     /// \brief Configuration of the dynamics integrator
     ///
     QuadrotorDynamicsConfig config_;
+
+    state_type state_;
+    real_t time_{0.0};
 
     ///
     /// \brief The rotation matrix from body

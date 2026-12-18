@@ -1,5 +1,6 @@
 // The cart-pole: what it conserves, its linearisation at upright, and an LQR that balances it
 #include "bitsim/control/lqr.h"
+#include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/cart_pole_dynamics.h"
 
 #include <gtest/gtest.h>
@@ -13,6 +14,8 @@ using bitsim::RealMat;
 using bitsim::dynamics::CartPoleDynamics;
 using bitsim::dynamics::CartPoleParameters;
 using bitsim::dynamics::CartPoleState;
+
+static_assert(bitsim::dynamics::motion_model<CartPoleDynamics, bitsim::real_t>);
 namespace cp = bitsim::dynamics::cart_pole;
 
 // the horizontal momentum of the cart and the pole

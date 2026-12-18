@@ -9,6 +9,9 @@
 #include "bitsim/dynamics/planar_quadrotor_dynamics.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 
+#include <array>
+#include <optional>
+
 namespace bitsim::python
 {
 namespace
@@ -460,63 +463,52 @@ void bind_planar_quadrotor(py::module_ &m)
 
 void bind_ground_vehicles(py::module_ &m)
 {
-    py::class_<DiffDriveDynamics> dd(
+    const auto planar_state = [](const py::object &state) {
+        return state.is_none() ? DiffDriveDynamics::make_state() : to_state<3>(state, PLANAR_STATE);
+    };
+
+    py::class_<DiffDriveDynamics>(
         m, "DiffDriveDynamics",
-        "Kinematic differential-drive robot; the state is X, Y, Theta. integrate() takes keyword "
-        "arguments: v and w [m/s, rad/s] for V1 and V2, or the wheel speeds w1, w2 [rad/s] with "
-        "the wheel radius r and the axle length l for V3; errors=(e_v, e_w) optionally");
-    py::enum_<DiffDriveDynamics::DynamicVersion>(dd, "Version")
-        .value("V1", DiffDriveDynamics::DynamicVersion::V1)
-        .value("V2", DiffDriveDynamics::DynamicVersion::V2)
-        .value("V3", DiffDriveDynamics::DynamicVersion::V3);
-    dd.def(py::init(
-               [](DiffDriveDynamics::DynamicVersion version, real_t dt, const py::object &state)
-               {
-                   auto d = std::make_unique<DiffDriveDynamics>(version, false);
-                   d->set_time_step(dt);
-                   if (!state.is_none())
-                   {
-                       const auto s = to_state<3>(state, PLANAR_STATE);
-                       for (uint_t i = 0; i < 3; ++i)
-                       {
-                           d->set_state_name_value(i, PLANAR_STATE[i], s[i]);
-                       }
-                   }
-                   return d;
-               }),
-           py::arg("version") = DiffDriveDynamics::DynamicVersion::V1, py::arg("dt") = 0.01,
-           py::arg("state") = py::none())
+        "Kinematic differential-drive robot; the state is X, Y, Theta. step(v, w) drives an arc "
+        "for dt with the speed [m/s] and the rate of turn [rad/s]; errors=(e_d, e_phi) are added "
+        "to "
+        "the distance and the turn")
+        .def(py::init([planar_state](real_t dt, const py::object &state)
+                      { return std::make_unique<DiffDriveDynamics>(dt, planar_state(state)); }),
+             py::arg("dt") = 0.01, py::arg("state") = py::none())
         .def(
-            "integrate",
-            [](DiffDriveDynamics &self, const py::kwargs &kwargs)
-            {
-                auto input = to_any_map(kwargs);
-                input.try_emplace("errors", std::array<real_t, 2>{0.0, 0.0});
-                self.integrate(input);
+            "step",
+            [](DiffDriveDynamics &self, real_t v, real_t w, std::optional<real_t> dt,
+               const std::array<real_t, 2> &errors) {
+                self.step({v, w, errors}, dt.value_or(self.dt()));
             },
-            "One time step dt")
-        .def(
-            "initialize_matrices",
-            [](DiffDriveDynamics &self, const py::kwargs &kwargs)
+            py::arg("v"), py::arg("w"), py::arg("dt") = py::none(),
+            py::arg("errors") = std::array<real_t, 2>{0.0, 0.0},
+            "One step of dt, the model's own if not given; it also sets the Jacobians F and L")
+        .def("matrix", &DiffDriveDynamics::get_matrix, py::arg("name"),
+             "F or L, the Jacobians of the last step")
+        .def_static(
+            "from_wheel_speeds",
+            [](real_t w_right, real_t w_left, real_t r, real_t l)
             {
-                auto input = to_any_map(kwargs);
-                input.try_emplace("errors", std::array<real_t, 2>{0.0, 0.0});
-                self.initialize_matrices(input);
+                const auto u = DiffDriveDynamics::from_wheel_speeds(w_right, w_left, r, l);
+                return std::make_pair(u.v, u.w);
             },
-            "Set up the Jacobians F and L for the input, as ExtendedKalmanFilter needs")
-        .def_property("matrix_updates", &DiffDriveDynamics::allows_matrix_updates,
-                      &DiffDriveDynamics::set_matrix_update_flag,
-                      "Whether integrate() also updates the Jacobians F and L; "
-                      "ExtendedKalmanFilter needs them")
-        .def_property("dt", &DiffDriveDynamics::get_time_step, &DiffDriveDynamics::set_time_step)
-        .def_property("x", &DiffDriveDynamics::get_x_position, &DiffDriveDynamics::set_x_position)
-        .def_property("y", &DiffDriveDynamics::get_y_position, &DiffDriveDynamics::set_y_position)
-        .def_property("theta", &DiffDriveDynamics::get_orientation,
-                      &DiffDriveDynamics::set_orientation)
-        .def_property_readonly("velocity", &DiffDriveDynamics::get_velocity)
-        .def_property_readonly("angular_velocity", &DiffDriveDynamics::get_angular_velocity)
-        .def_property_readonly("state", [](const DiffDriveDynamics &self)
-                               { return to_dict(self.get_state()); });
+            py::arg("w_right"), py::arg("w_left"), py::arg("r"), py::arg("l"),
+            "(v, w) for the wheel speeds [rad/s], the wheel radius r and the distance between the "
+            "wheels l [m]")
+        .def_property("dt", &DiffDriveDynamics::dt, &DiffDriveDynamics::set_dt)
+        .def_property("x", &DiffDriveDynamics::x,
+                      [](DiffDriveDynamics &self, real_t x) { self.state()[0] = x; })
+        .def_property("y", &DiffDriveDynamics::y,
+                      [](DiffDriveDynamics &self, real_t y) { self.state()[1] = y; })
+        .def_property("theta", &DiffDriveDynamics::theta,
+                      [](DiffDriveDynamics &self, real_t theta) { self.state()[2] = theta; })
+        .def_property_readonly("velocity", &DiffDriveDynamics::velocity)
+        .def_property_readonly("angular_velocity", &DiffDriveDynamics::angular_velocity)
+        .def_property_readonly("time", &DiffDriveDynamics::time)
+        .def_property_readonly("state",
+                               [](const DiffDriveDynamics &self) { return to_dict(self.state()); });
 
     py::class_<BicycleVehicleModelDynamicsConfig>(m, "BicycleVehicleModelDynamicsConfig")
         .def(py::init(
@@ -529,27 +521,29 @@ void bind_ground_vehicles(py::module_ &m)
 
     py::class_<BicycleVehicleModelDynamics>(
         m, "BicycleVehicleModelDynamics",
-        "Kinematic bicycle; the state is X, Y, Theta. integrate(v=..., delta=...) with the speed "
-        "[m/s] and the steering angle [rad]; errors=(e_x, e_y) optionally")
+        "Kinematic bicycle; the state is X, Y, Theta. step(v, delta) with the speed [m/s] and the "
+        "steering angle [rad]; errors=(e_v, e_delta) are added to them")
         .def(py::init(
-                 [](const BicycleVehicleModelDynamicsConfig &config, const py::object &state)
-                 {
-                     auto s = state.is_none() ? to_state<3>(py::dict(), PLANAR_STATE)
-                                              : to_state<3>(state, PLANAR_STATE);
-                     return std::make_unique<BicycleVehicleModelDynamics>(config, s);
+                 [planar_state](const BicycleVehicleModelDynamicsConfig &config,
+                                const py::object &state) {
+                     return std::make_unique<BicycleVehicleModelDynamics>(config,
+                                                                          planar_state(state));
                  }),
              py::arg("config"), py::arg("state") = py::none())
         .def(
-            "integrate",
-            [](BicycleVehicleModelDynamics &self, const py::kwargs &kwargs)
-            {
-                auto input = to_any_map(kwargs);
-                input.try_emplace("errors", std::array<real_t, 2>{0.0, 0.0});
-                self.integrate(input);
+            "step",
+            [](BicycleVehicleModelDynamics &self, real_t v, real_t delta, std::optional<real_t> dt,
+               const std::array<real_t, 2> &errors) {
+                self.step({v, delta, errors}, dt.value_or(self.config().dt));
             },
-            "One time step dt")
+            py::arg("v"), py::arg("delta"), py::arg("dt") = py::none(),
+            py::arg("errors") = std::array<real_t, 2>{0.0, 0.0},
+            "One step of dt, config.dt if not given; it also sets the Jacobians F and L")
+        .def("matrix", &BicycleVehicleModelDynamics::get_matrix, py::arg("name"),
+             "F or L, the Jacobians of the last step")
+        .def_property_readonly("time", &BicycleVehicleModelDynamics::time)
         .def_property_readonly("state", [](const BicycleVehicleModelDynamics &self)
-                               { return to_dict(self.get_state()); });
+                               { return to_dict(self.state()); });
 }
 
 } // namespace

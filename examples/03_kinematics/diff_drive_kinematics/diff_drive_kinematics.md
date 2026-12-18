@@ -23,15 +23,14 @@ y' = y - \frac{d}{\phi} (\cos\theta' - \cos\theta), \qquad
 \theta' = \theta + \phi
 \f]
 
-and with no turn, \f$\phi = 0\f$, it moves by \f$d\f$ along its heading. This is the default
-version of the model, `DynamicVersion::V1`. Because each step is an arc, not a straight line, the
-result does not depend on the length of the step.
+and with no turn, \f$\phi = 0\f$, it moves by \f$d\f$ along its heading. Because each step is an
+arc, not a straight line, the result does not depend on the length of the step.
 
-The input is a map with `v` [m/s], `w` [rad/s] and `errors`: two numbers added to the distance
-and to the turn of each step, to model what the wheels do wrong. `set_time_step` sets
-\f$\Delta t\f$ and `integrate` moves the robot by one step. The second argument of the constructor
-says whether to keep the Jacobians of the model up to date, which the extended Kalman filter of
-\ref bitsim_example_extended_kalman_filter needs; here they are not needed.
+The input is a `DiffDriveInput` with `v` [m/s], `w` [rad/s] and `errors`: two numbers added to the
+distance and to the turn of each step, to model what the wheels do wrong. `step(input, dt)` moves
+the robot by one step of \f$\Delta t\f$. Each step also works out the Jacobians of the model, which
+the extended Kalman filter of \ref bitsim_example_extended_kalman_filter needs; here they are not
+used.
 
 \ref bitsim::estimation::DiffDriveOdometry "DiffDriveOdometry" in \ref bitsim_example_wheel_odometry
 works the other way round: it works out the motion from how far the wheels turned.

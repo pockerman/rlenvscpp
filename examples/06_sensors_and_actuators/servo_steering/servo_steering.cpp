@@ -12,16 +12,13 @@
 #include "bitsim/actuators/battery.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/bicycle_vehicle_model_dynamics.h"
-#include "bitsim/dynamics/system_state.h"
 #include "bitsim/utils/io/print_utils.h"
 
 #include <algorithm>
-#include <any>
 #include <array>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -34,8 +31,8 @@ using bitsim::real_t;
 using namespace bitsim::actuators;
 using bitsim::actuators::backends::ServoParameters;
 using bitsim::actuators::backends::SIM_ServoBackend;
+using bitsim::dynamics::BicycleInput;
 using bitsim::dynamics::BicycleVehicleModelDynamics;
-using bitsim::dynamics::SysState;
 
 const real_t DT = 0.002;       // the step of the simulation [s]
 const real_t WHEELBASE = 0.26; // [m]
@@ -87,8 +84,7 @@ struct Drive
 // Drive the lane change, steered by the servo, or ideally with none
 Drive drive(const std::optional<ServoParameters> &servo_parameters, std::shared_ptr<Battery> pack)
 {
-    SysState<3> state({"X", "Y", "Theta"}, 0.0);
-    BicycleVehicleModelDynamics car({DT, WHEELBASE}, state);
+    BicycleVehicleModelDynamics car({DT, WHEELBASE});
     std::optional<SIM_ServoBackend> servo;
     if (servo_parameters)
     {
@@ -118,10 +114,7 @@ Drive drive(const std::optional<ServoParameters> &servo_parameters, std::shared_
         {
             result.trace.push_back({k * DT, command, steer});
         }
-        const std::map<std::string, std::any> input{{"v", std::any(SPEED)},
-                                                    {"delta", std::any(steer)},
-                                                    {"errors", std::any(std::array<real_t, 2>{})}};
-        car.integrate(input);
+        car.step(BicycleInput{SPEED, steer, {0.0, 0.0}}, DT);
 
         const real_t off = car.get_state()[1] - lane(car.get_state()[0]);
         result.worst = std::max(result.worst, std::abs(off));

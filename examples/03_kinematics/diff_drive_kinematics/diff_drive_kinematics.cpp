@@ -9,11 +9,9 @@
 #include "bitsim/dynamics/diff_drive_dynamics.h"
 #include "bitsim/utils/io/print_utils.h"
 
-#include <any>
 #include <array>
 #include <iomanip>
 #include <iostream>
-#include <map>
 #include <string>
 
 namespace diff_drive_kinematics
@@ -26,31 +24,29 @@ using bitsim::real_t;
 const real_t PI = bitsim::consts::maths::PI;
 const real_t DEG = PI / 180.0;
 
-std::map<std::string, std::any> command(real_t v, real_t w)
+DiffDriveInput command(real_t v, real_t w)
 {
     // v [m/s], w [rad/s], and no errors in the distance or the turn
-    return {{"v", std::any(v)}, {"w", std::any(w)}, {"errors", std::any(std::array<real_t, 2>{})}};
+    return {v, w, {0.0, 0.0}};
 }
 
 void print_pose(const std::string &label, const DiffDriveDynamics &robot)
 {
-    std::cout << "  " << label << ": x = " << std::fixed << std::setprecision(3)
-              << clean(robot.get_x_position()) << " m, y = " << clean(robot.get_y_position())
-              << " m, theta = " << std::setprecision(1) << clean(robot.get_orientation() / DEG)
-              << " deg\n";
+    std::cout << "  " << label << ": x = " << std::fixed << std::setprecision(3) << clean(robot.x())
+              << " m, y = " << clean(robot.y()) << " m, theta = " << std::setprecision(1)
+              << clean(robot.theta() / DEG) << " deg\n";
 }
 
 void run()
 {
-    // The matrices of the linearised model are for an extended Kalman filter; not needed here
-    DiffDriveDynamics robot(DiffDriveDynamics::DynamicVersion::V1, false);
-    robot.set_time_step(0.1);
+    const real_t dt = 0.1;
+    DiffDriveDynamics robot;
 
     print_title("1. Straight ahead");
     print_pose("start", robot);
     for (int k = 0; k < 20; ++k)
     {
-        robot.integrate(command(0.5, 0.0));
+        robot.step(command(0.5, 0.0), dt);
     }
     print_pose("after 2 s at 0.5 m/s", robot);
 
@@ -61,7 +57,7 @@ void run()
     const real_t radius = v / w;
     for (int k = 0; k < 20; ++k)
     {
-        robot.integrate(command(v, w));
+        robot.step(command(v, w), dt);
     }
     print_pose("after 2 s at 45 deg/s", robot);
     print_number("radius v / w [m]", radius);

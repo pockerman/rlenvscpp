@@ -1,14 +1,12 @@
 #ifndef BITSIM_DYNAMICS_DIFF_DRIVE_DYNAMICS_H
 #define BITSIM_DYNAMICS_DIFF_DRIVE_DYNAMICS_H
 
+#include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/dynamics_matrix_descriptor.h"
-#include "bitsim/dynamics/motion_model_base.h"
 #include "bitsim/dynamics/system_state.h"
 
-#include <any>
 #include <array>
-#include <map>
+#include <string>
 
 namespace bitsim
 {
@@ -16,183 +14,132 @@ namespace dynamics
 {
 
 ///
-/// \brief DiffDriveDynamics class. Describes the motion of a differential drive robot in the
-/// plane: the centre of its axle at (x, y), facing theta. Three versions:
+/// @brief The input of DiffDriveDynamics: the speed, the rate of turn, and the errors added to
+/// the step
 ///
-/// - V1, the default: the input is the speed v [m/s] and the rate of turn w [rad/s], and over a
-///   step the robot drives an arc of length \f$d = v \Delta t + e_0\f$ that turns it by
-///   \f$\phi = \omega \Delta t + e_1\f$, where \f$e_0\f$ and \f$e_1\f$ are the `errors`:
-///   \f[
-///   x' = x + \frac{d}{\phi} (\sin\theta' - \sin\theta), \quad
-///   y' = y - \frac{d}{\phi} (\cos\theta' - \cos\theta), \quad \theta' = \theta + \phi
-///   \f]
-///   With \f$|\phi|\f$ below the tolerance it moves by d along \f$\theta + \phi/2\f$, what
-///   the arc tends to. With no errors this is exact for a constant v and w. update_matrices()
-///   gives its Jacobians F, with respect to the state, and L, with respect to the errors, for
-///   an extended Kalman filter. theta' is wrapped to \f$(-\pi, \pi]\f$.
-/// - V2: a forward Euler step with v and w: the robot moves along its heading, then turns.
-/// - V3: the speeds of the two wheels as input, w1 and w2, with the wheel radius r and l, and a
-///   forward Euler step.
+struct DiffDriveInput
+{
+    real_t v{0.0}; ///< the speed of the centre of the axle [m/s]
+    real_t w{0.0}; ///< the rate of turn [rad/s]
+
+    ///
+    /// @brief \f$e_0\f$, added to the distance driven [m], and \f$e_1\f$, added to the turn
+    /// [rad], to model what the wheels do wrong
+    ///
+    std::array<real_t, 2> errors{0.0, 0.0};
+};
+
 ///
-class DiffDriveDynamics : public MotionModelDynamicsBase<SysState<3>, DynamicsMatrixDescriptor,
-                                                         std::map<std::string, std::any>>
+/// @brief The kinematics of a differential drive robot in the plane: the centre of its axle at
+/// (x, y), facing theta. The state is a SysState with the entries X, Y and Theta.
+///
+/// Over a step of dt the robot drives an arc of length \f$d = v \Delta t + e_0\f$ that turns it by
+/// \f$\phi = \omega \Delta t + e_1\f$, where \f$e_0\f$ and \f$e_1\f$ are the input's `errors`:
+/// \f[
+/// x' = x + \frac{d}{\phi} (\sin\theta' - \sin\theta), \quad
+/// y' = y - \frac{d}{\phi} (\cos\theta' - \cos\theta), \quad \theta' = \theta + \phi
+/// \f]
+/// With \f$|\phi|\f$ below the tolerance it moves by d along \f$\theta + \phi/2\f$, what the arc
+/// tends to. With no errors this is exact for a constant v and w. theta' is wrapped to
+/// \f$(-\pi, \pi]\f$.
+///
+/// Each step also works out the Jacobians of the step at the state before it: F, with respect to
+/// the state, and L, with respect to the errors. With them, and evaluate() moving the state by the
+/// model's own time step, the model is the motion model of an ExtendedKalmanFilter.
+///
+/// euler_step() is the cruder forward Euler step, which moves along the heading and then turns,
+/// and from_wheel_speeds() turns the speeds of the two wheels into v and w.
+///
+class DiffDriveDynamics
 {
   public:
-    ///
-    /// \brief The DynamicVersion enum. Helper enum to
-    /// disambiguate the two supplied configurations
-    ///
-    enum class DynamicVersion
-    {
-        V1,
-        V2,
-        V3
-    };
+    using state_type = SysState<3>;
+    using input_type = DiffDriveInput;
+    using matrix_type = DynMat<real_t>;
 
     ///
-    /// \brief The type of the state handled by this dynamics object
+    /// @brief The arc step, from state with the input held for dt [s]
     ///
-    using state_type = MotionModelDynamicsBase<SysState<3>, DynamicsMatrixDescriptor,
-                                               std::map<std::string, std::any>>::state_type;
+    static state_type arc_step(const state_type &state, const DiffDriveInput &input, real_t dt,
+                               real_t tol = consts::TOLERANCE);
 
     ///
-    /// \brief input_t The type of the input for solving the dynamics
+    /// @brief A forward Euler step: move by \f$v \Delta t + e_0\f$ along \f$\theta + e_1\f$, then
+    /// turn by \f$\omega \Delta t\f$. theta is not wrapped
     ///
-    using input_type = MotionModelDynamicsBase<SysState<3>, DynamicsMatrixDescriptor,
-                                               std::map<std::string, std::any>>::input_type;
+    static state_type euler_step(const state_type &state, const DiffDriveInput &input, real_t dt);
 
     ///
-    /// \brief matrix_t Matrix type that describes the dynamics
+    /// @brief v and w for the wheel speeds: w_right and w_left [rad/s], the wheel radius r and the
+    /// distance between the wheels l [m]: \f$v = r (\omega_r + \omega_l) / 2\f$,
+    /// \f$\omega = r (\omega_r - \omega_l) / l\f$
     ///
-    using matrix_type = MotionModelDynamicsBase<SysState<3>, DynamicsMatrixDescriptor,
-                                                std::map<std::string, std::any>>::matrix_type;
+    static DiffDriveInput from_wheel_speeds(real_t w_right, real_t w_left, real_t r, real_t l);
 
     ///
-    /// \brief vector_t
+    /// @brief The state X, Y, Theta with the names set
     ///
-    using vector_type = MotionModelDynamicsBase<SysState<3>, DynamicsMatrixDescriptor,
-                                                std::map<std::string, std::any>>::vector_type;
+    static state_type make_state(real_t x = 0.0, real_t y = 0.0, real_t theta = 0.0);
 
     ///
-    /// \brief integrate_state_v1
+    /// @param dt The time step of evaluate() [s]
+    /// @param state Where the robot starts
     ///
-    static SysState<3> integrate_state_v1(const SysState<3> &state, real_t tol, real_t dt, real_t v,
-                                          real_t w, const std::array<real_t, 2> &errors);
+    explicit DiffDriveDynamics(real_t dt = 0.01, const state_type &state = make_state());
 
     ///
-    /// \brief integrate_state_v2
+    /// @brief Drive for dt [s] with the input held, and set F and L to the Jacobians of the step
     ///
-    static SysState<3> integrate_state_v2(const SysState<3> &state, real_t dt, real_t v, real_t w,
-                                          const std::array<real_t, 2> &errors);
+    void step(const DiffDriveInput &input, real_t dt);
 
     ///
-    /// \brief integrate_state_v3
+    /// @brief step() by the model's own time step; the motion model of an ExtendedKalmanFilter
     ///
-    static SysState<3> integrate_state_v3(const SysState<3> &state, real_t r, real_t l, real_t dt,
-                                          real_t w1, real_t w2,
-                                          const std::array<real_t, 2> &errors);
+    state_type &evaluate(const DiffDriveInput &input);
 
     ///
-    /// \brief integrate Factory method to apply
-    /// the different integration methods
+    /// @brief "F" or "L", the Jacobians of the last step
+    /// @throws std::invalid_argument for any other name
     ///
-    static SysState<3> integrate(const SysState<3> &state, const input_type &input,
-                                 const DynamicVersion version);
+    const matrix_type &get_matrix(const std::string &name) const;
+
+    const state_type &state() const noexcept { return state_; }
+    state_type &state() noexcept { return state_; }
+    const state_type &get_state() const noexcept { return state_; }
+    state_type &get_state() noexcept { return state_; }
+    real_t get_state_property(const std::string &name) const { return state_.get(name); }
+
+    real_t x() const { return state_[0]; }
+    real_t y() const { return state_[1]; }
+    real_t theta() const { return state_[2]; }
 
     ///
-    /// \brief Constructor
+    /// @brief The speed and the rate of turn of the last step
     ///
-    explicit DiffDriveDynamics(DynamicVersion type = DynamicVersion::V1,
-                               bool update_description_matrices_on_evaluate = true);
+    real_t velocity() const noexcept { return v_; }
+    real_t angular_velocity() const noexcept { return w_; }
 
-    ///
-    /// \brief Constructor
-    ///
-    explicit DiffDriveDynamics(state_type &&state);
+    real_t dt() const noexcept { return dt_; }
+    void set_dt(real_t dt) noexcept { dt_ = dt; }
+    real_t time() const noexcept { return time_; }
 
-    ///
-    /// \brief Evaluate the new state using the given input
-    /// it also updates the various matrices if needed
-    ///
-    virtual state_type &evaluate(const input_type &input) override;
-
-    ///
-    /// \brief Integrate the new state. It also uses error terms
-    ///
-    void integrate(const input_type &input);
-
-    ///
-    /// \brief Read the x-coordinate
-    ///
-    real_t get_x_position() const { return this->state_.get("X"); }
-
-    ///
-    /// \brief Set the x-coordinate
-    ///
-    void set_x_position(real_t x) { this->state_.set("X", x); }
-
-    ///
-    /// \brief Read the y-coordinate
-    ///
-    real_t get_y_position() const { return this->state_.get("Y"); }
-
-    ///
-    /// \brief Set the y-coordinate
-    ///
-    void set_y_position(real_t y) { this->state_.set("Y", y); }
-
-    ///
-    /// \brief Read the y-coordinate
-    ///
-    real_t get_orientation() const { return this->state_.get("Theta"); }
-
-    ///
-    /// \brief Set the orientation
-    ///
-    void set_orientation(real_t theta) { this->state_.set("Theta", theta); }
-
-    ///
-    /// \brief get_velocity Returns the velocity used for integration
-    ///
-    real_t get_velocity() const { return v_; }
-
-    ///
-    /// \brief get_velocity Returns the angular velocity used for integration
-    ///
-    real_t get_angular_velocity() const { return w_; }
-
-    ///
-    /// \brief updates the matrices used to describe this
-    /// motion model
-    ///
-    void update_matrices(const input_type &input);
-
-    ///
-    /// \brief Initialize the matrices describing the
-    /// the dynamics
-    ///
-    void initialize_matrices(const input_type &input);
+    real_t tolerance() const noexcept { return tol_; }
+    void set_tolerance(real_t tol) noexcept { tol_ = tol; }
 
   private:
-    ///
-    /// \brief v_ The velocity used for integration. Updated
-    /// every time the application calls integrate
-    ///
-    real_t v_;
+    state_type state_;
+    real_t dt_;
+    real_t time_{0.0};
+    real_t tol_{consts::TOLERANCE};
+    real_t v_{0.0};
+    real_t w_{0.0};
+    matrix_type f_;
+    matrix_type l_;
 
-    ///
-    /// \brief w_ The angular velocity used for integration
-    ///
-    real_t w_;
-
-    ///
-    /// \brief
-    ///
-    DynamicVersion type_;
+    void update_jacobians_(const DiffDriveInput &input, real_t dt);
 };
 
 } // namespace dynamics
-
 } // namespace bitsim
 
 #endif // BITSIM_DYNAMICS_DIFF_DRIVE_DYNAMICS_H

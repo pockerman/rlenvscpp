@@ -18,8 +18,8 @@ Nothing beyond bitsim itself; Python with `matplotlib` for the plots. See \ref b
 \ref bitsim_example_diff_drive_kinematics. Its state is \f$(x, y, \theta)\f$ and its input the speed
 \f$v\f$ and the rate of turn \f$\omega\f$. Over a step of \f$\Delta t\f$ it drives an arc of length
 \f$d = v\Delta t + e_0\f$ and turns by \f$\phi = \omega\Delta t + e_1\f$, where \f$e_0\f$ and
-\f$e_1\f$ are errors in the distance and the turn. `update_matrices` works out the two Jacobians
-the EKF needs: \f$F\f$, of the new state with respect to the state, and \f$L\f$, with respect to the
+\f$e_1\f$ are errors in the distance and the turn. Each step also works out the two Jacobians the
+EKF needs: \f$F\f$, of the new state with respect to the state, and \f$L\f$, with respect to the
 errors. The filter predicts the covariance with them,
 
 \f[

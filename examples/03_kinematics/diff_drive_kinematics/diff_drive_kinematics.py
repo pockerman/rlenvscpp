@@ -21,13 +21,13 @@ def print_pose(label, robot):
 
 
 def main():
-    # v [m/s] and w [rad/s] go to integrate(); with no errors in the distance or the turn
-    robot = DiffDriveDynamics(DiffDriveDynamics.Version.V1, dt=0.1)
+    # v [m/s] and w [rad/s] go to step(); with no errors in the distance or the turn
+    robot = DiffDriveDynamics(dt=0.1)
 
     print_title("1. Straight ahead")
     print_pose("start", robot)
     for _ in range(20):
-        robot.integrate(v=0.5, w=0.0)
+        robot.step(v=0.5, w=0.0)
     print_pose("after 2 s at 0.5 m/s", robot)
 
     print_title("2. A quarter of a circle to the left")
@@ -36,7 +36,7 @@ def main():
     w = 45.0 * DEG
     radius = v / w
     for _ in range(20):
-        robot.integrate(v=v, w=w)
+        robot.step(v=v, w=w)
     print_pose("after 2 s at 45 deg/s", robot)
     print_number("radius v / w [m]", radius)
     print(f"  a quarter circle from (1, 0) facing x ends at ({1.0 + radius:.3f}, {radius:.3f}) "

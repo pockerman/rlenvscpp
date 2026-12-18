@@ -30,12 +30,39 @@ struct EKFUpdateResult
 };
 
 /**
+ * @brief What ExtendedKalmanFilter needs of a motion model: it keeps the state, moves it by one
+ * step with `evaluate(input)`, and then has the Jacobians of that step, at the state before it,
+ * as `get_matrix("F")`, with respect to the state, and `get_matrix("L")`, with respect to the
+ * process noise. The state has `as_vector()`, as a SysState does.
+ *
+ * DiffDriveDynamics and BicycleVehicleModelDynamics are such models, and so are the models of
+ * DiffDriveEKF and EKFSlam.
+ */
+template <typename Model>
+concept ekf_motion_model = requires(Model &model, const Model &cmodel,
+                                    const typename Model::input_type &input,
+                                    const std::string &name)
+{
+    typename Model::state_type;
+    typename Model::input_type;
+    typename Model::matrix_type;
+    model.evaluate(input);
+    {
+        cmodel.get_matrix(name)
+        } -> std::convertible_to<const typename Model::matrix_type &>;
+    {
+        model.get_state()
+        } -> std::same_as<typename Model::state_type &>;
+    cmodel.get_state().as_vector();
+};
+
+/**
  * @class ExtendedKalmanFilter
  * @brief The extended Kalman filter: it predicts the state with a non-linear motion model and
  * corrects it with measurements from any number of observation models, each linearised about the
  * current estimate.
  *
- * **The motion model** keeps the state. It has
+ * **The motion model** keeps the state; see ekf_motion_model. It has
  * - `evaluate(input)`, which moves the state by one step, and
  * - `get_matrix("F")` and `get_matrix("L")`, the Jacobians of that step with respect to the state
  *   and to the process noise, at the state before the step.
@@ -64,7 +91,7 @@ struct EKFUpdateResult
  *
  * The filter can also hold one observation model with its R, as set_matrix("R"), for update(z).
  */
-template <typename MotionModelTp, typename ObservationModelTp = void>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp = void>
 class ExtendedKalmanFilter : private boost::noncopyable
 {
   public:
@@ -163,14 +190,14 @@ concept HasResidual = requires(const Model &m, const DynVec<real_t> &z)
 };
 } // namespace ekf_detail
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::ExtendedKalmanFilter(
     motion_model_type &motion_model)
     : motion_model_ptr_(&motion_model)
 {
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 template <typename O>
 ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::ExtendedKalmanFilter(
     motion_model_type &motion_model, const O &observation_model)
@@ -178,7 +205,7 @@ ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::ExtendedKalmanFilter(
 {
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 void ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::set_matrix(const std::string &name,
                                                                          const matrix_type &mat)
 {
@@ -189,7 +216,7 @@ void ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::set_matrix(const s
     matrices_.insert_or_assign(name, mat);
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 ExtendedKalmanFilter<MotionModelTp, ObservationModelTp> &
 ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::with_matrix(const std::string &name,
                                                                      const matrix_type &mat)
@@ -198,14 +225,14 @@ ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::with_matrix(const std::
     return *this;
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 bool ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::has_matrix(
     const std::string &name) const
 {
     return matrices_.find(name) != matrices_.end();
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 const typename ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::matrix_type &
 ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::operator[](const std::string &name) const
 {
@@ -217,7 +244,7 @@ ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::operator[](const std::s
     return itr->second;
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 typename ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::matrix_type &
 ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::operator[](const std::string &name)
 {
@@ -229,14 +256,14 @@ ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::operator[](const std::s
     return itr->second;
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 void ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::predict(
     const motion_model_input_type &u)
 {
     predict(u, (*this)["Q"]);
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 void ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::predict(
     const motion_model_input_type &u, const matrix_type &Q)
 {
@@ -248,7 +275,7 @@ void ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::predict(
     P = F * P * F.transpose() + L * Q * L.transpose();
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 template <typename ObservationModel>
 EKFUpdateResult ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::update(
     const ObservationModel &model, const DynVec<real_t> &z, const matrix_type &R, real_t gate)
@@ -317,7 +344,7 @@ EKFUpdateResult ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::update(
     return result;
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 EKFUpdateResult
 ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::update(const DynVec<real_t> &z)
 {
@@ -337,7 +364,7 @@ ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::update(const DynVec<rea
     }
 }
 
-template <typename MotionModelTp, typename ObservationModelTp>
+template <ekf_motion_model MotionModelTp, typename ObservationModelTp>
 void ExtendedKalmanFilter<MotionModelTp, ObservationModelTp>::estimate(
     const std::tuple<motion_model_input_type, DynVec<real_t>> &input)
 {

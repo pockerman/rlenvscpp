@@ -1,6 +1,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/quadrotor_flight_controller.h"
+#include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 #include "bitsim/dynamics/system_state.h"
 
@@ -21,6 +22,8 @@ using bitsim::RealVec;
 using bitsim::dynamics::QuadrotorDynamics;
 using bitsim::dynamics::QuadrotorDynamicsConfig;
 using bitsim::dynamics::SysState;
+
+static_assert(bitsim::dynamics::motion_model<QuadrotorDynamics, RealVec>);
 
 const real_t DT = 0.001;
 

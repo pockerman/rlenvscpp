@@ -90,8 +90,6 @@ def test_kalman_filter_rejects_matrices_of_the_wrong_size():
 def test_extended_kalman_filter_follows_a_measured_position():
     # a robot believed at the origin, measured at (1, 0.5): the estimate moves towards it
     model = DiffDriveDynamics(dt=0.1)
-    model.matrix_updates = True
-    model.initialize_matrices(v=1.0, w=0.0)
     position = ObservationModel(h=lambda x: x[:2],
                                 jacobian=lambda x: np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]))
     ekf = ExtendedKalmanFilter(model, position)

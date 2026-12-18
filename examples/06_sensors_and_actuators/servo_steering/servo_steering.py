@@ -87,7 +87,7 @@ def drive(servo_parameters, pack):
             result.peak = max(result.peak, servo.current)
         if k % 25 == 0:
             result.trace.append((k * DT, command, steer))
-        car.integrate(v=SPEED, delta=steer)
+        car.step(v=SPEED, delta=steer)
 
         off = car.state["Y"] - lane(car.state["X"])
         result.worst = max(result.worst, abs(off))

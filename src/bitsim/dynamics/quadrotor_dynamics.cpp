@@ -10,9 +10,8 @@ namespace bitsim
 namespace dynamics
 {
 
-QuadrotorDynamics::QuadrotorDynamics(QuadrotorDynamicsConfig config, SysState<12> &state)
-    : MotionModelDynamicsBase<SysState<12>, DynamicsMatrixDescriptor, RealVec>(state),
-      config_(config)
+QuadrotorDynamics::QuadrotorDynamics(QuadrotorDynamicsConfig config, const SysState<12> &state)
+    : config_(config), state_(state)
 {
 
     v_dot_ = RealColVec3d::Zero(3);
@@ -38,6 +37,13 @@ void QuadrotorDynamics::integrate(const RealVec &motor_w)
     update_euler_angles_();
     update_rotation_matrix_();
     update_position_();
+    time_ += config_.dt;
+}
+
+void QuadrotorDynamics::step(const RealVec &motor_w, real_t dt)
+{
+    config_.dt = dt;
+    integrate(motor_w);
 }
 
 void QuadrotorDynamics::update_position_()
