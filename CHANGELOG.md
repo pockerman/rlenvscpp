@@ -1,5 +1,16 @@
 # Changelog
 
+## [13.0.0](https://github.com/pockerman/bitsim/compare/v12.1.0...v13.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **trajectory:** duration tolerance, column vectors in PointToPoint, lowercase members ([#385](https://github.com/pockerman/bitsim/issues/385))
+
+### Refactoring
+
+* **trajectory:** duration tolerance, column vectors in PointToPoint, lowercase members ([#385](https://github.com/pockerman/bitsim/issues/385)) ([d4e02ab](https://github.com/pockerman/bitsim/commit/d4e02abaad8376c1b08cafa82c5d1de698e272be))
+
 ## [12.1.0](https://github.com/pockerman/bitsim/compare/v12.0.3...v12.1.0) (2026-12-14)
 
 
