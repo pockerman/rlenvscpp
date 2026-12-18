@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.2.0](https://github.com/pockerman/bitsim/compare/v16.1.0...v16.2.0) (2026-12-18)
+
+
+### Features
+
+* **sensors:** PinholeCamera for any body, with an OpenCV-free camera model and Pose ([#395](https://github.com/pockerman/bitsim/issues/395)) ([a8b31b8](https://github.com/pockerman/bitsim/commit/a8b31b86e1db6cf8255001f2c8b9abd70fa21978))
+
 ## [16.1.0](https://github.com/pockerman/bitsim/compare/v16.0.0...v16.1.0) (2026-12-18)
 
 
