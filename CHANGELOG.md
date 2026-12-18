@@ -1,5 +1,16 @@
 # Changelog
 
+## [15.0.0](https://github.com/pockerman/bitsim/compare/v14.0.0...v15.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **dynamics:** remove MotionModelDynamicsBase; motion models are concepts ([#389](https://github.com/pockerman/bitsim/issues/389))
+
+### Refactoring
+
+* **dynamics:** remove MotionModelDynamicsBase; motion models are concepts ([#389](https://github.com/pockerman/bitsim/issues/389)) ([18f3527](https://github.com/pockerman/bitsim/commit/18f352796a74f949b3a366d0f4a480d3b6f78e40))
+
 ## [14.0.0](https://github.com/pockerman/bitsim/compare/v13.0.0...v14.0.0) (2026-12-18)
 
 
