@@ -52,6 +52,7 @@ BITSIM_ADD_TEST(test_kalman_filter)
 
 IF(BITSIM_OPENCV)
 	BITSIM_ADD_TEST(test_downward_camera)
+	BITSIM_ADD_TEST(test_pinhole_camera)
 ENDIF()
 
 IF(BITSIM_FEM)

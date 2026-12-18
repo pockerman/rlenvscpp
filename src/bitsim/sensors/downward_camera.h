@@ -112,6 +112,13 @@ class FloorImage
 /// near edge, and the columns from the robot's left, column 0, to its right,
 /// as a camera that faces forward and tilts down would show them.
 ///
+/// Why straight down: a line follower needs to see only the floor just ahead, and looking straight
+/// down, each pixel is the same size of floor, so finding the line is a threshold and a pixel is a
+/// point ahead of the robot by a linear map, to_robot(). Over a flat floor the image is a rotated
+/// and scaled window of a FloorImage, so no 3D renderer is needed. It is the special case of a
+/// PinholeCamera tilted straight down, which sees what this camera sees; tilted forward, a
+/// PinholeCamera sees further, in perspective, as the camera of a real line follower usually does.
+///
 /// The camera is a SensorBase, so a SensorManager reads it at its update rate. To be read it
 /// needs a floor to look at, set_floor(), and where the robot is, set_pose(); a
 /// CHRONO_DiffDriveRobot sets the pose of its camera itself. Each read takes a view, last_image(),

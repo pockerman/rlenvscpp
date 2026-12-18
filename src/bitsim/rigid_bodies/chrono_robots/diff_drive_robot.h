@@ -16,6 +16,7 @@
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/lidar_sensor.h"
+#include "bitsim/sensors/pinhole_camera.h"
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
@@ -98,7 +99,9 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
     /// - `imu`, an accelerometer and a gyroscope, sensors::IMUSensor
     /// - `lidar`, a 2D scanning lidar, sensors::LidarSensor
     /// - `downward-camera`, a camera that looks down at the floor ahead, sensors::DownwardCamera,
-    ///   when bitsim is built with OpenCV; without it these entries are left out
+    ///   and `pinhole-camera`, a camera mounted at any height and tilt that looks at the floor,
+    ///   sensors::PinholeCamera, when bitsim is built with OpenCV; without it these entries are
+    ///   left out
     ///
     /// register_type() adds more. A robot file can have several sensors of one type, such as a
     /// sonar on each side; each is found by its name with get() or get<T>(). The sensors with the

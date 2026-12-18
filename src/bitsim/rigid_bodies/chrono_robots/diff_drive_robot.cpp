@@ -236,6 +236,18 @@ std::shared_ptr<sensors::SensorBase> build_downward_camera(const json &j,
     camera->init();
     return camera;
 }
+
+// A camera at any height and tilt that looks at the floor. The robot tells it where the robot is
+std::shared_ptr<sensors::SensorBase> build_pinhole_camera(const json &j,
+                                                          std::shared_ptr<chrono::ChBody>)
+{
+    sensors::PinholeCamera::Config config;
+    config.read(j);
+    auto camera =
+        std::make_shared<sensors::PinholeCamera>(config, j.value("name", consts::INVALID_STR));
+    camera->init();
+    return camera;
+}
 #endif
 
 // The factories by sensor type, the built-in ones first
@@ -248,6 +260,7 @@ std::unordered_map<std::string, SensorFactory> &sensor_factories()
         {"lidar", build_lidar},
 #ifdef BITSIM_OPENCV
         {CAMERA_TYPE, build_downward_camera},
+        {"pinhole-camera", build_pinhole_camera},
 #endif
     };
     return factories;
@@ -435,16 +448,20 @@ void CHRONO_DiffDriveRobot::load(const json &j)
 
 #ifdef BITSIM_OPENCV
     // The cameras see the floor from the axle centre of the robot
+    const auto pose = [this]()
+    {
+        const auto centre = axle_center();
+        return std::array<real_t, 3>{centre.x(), centre.y(), heading()};
+    };
     for (const auto &sensor : sensor_manager_)
     {
         if (auto camera = std::dynamic_pointer_cast<sensors::DownwardCamera>(sensor))
         {
-            camera->set_pose(
-                [this]()
-                {
-                    const auto centre = axle_center();
-                    return std::array<real_t, 3>{centre.x(), centre.y(), heading()};
-                });
+            camera->set_pose(pose);
+        }
+        else if (auto pinhole = std::dynamic_pointer_cast<sensors::PinholeCamera>(sensor))
+        {
+            pinhole->set_pose(pose);
         }
     }
 #endif
