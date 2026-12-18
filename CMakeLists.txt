@@ -178,7 +178,6 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/sensors/*.cpp
 		src/bitsim/sensors/messages/*.cpp
 		src/bitsim/sensors/backends/*.cpp
-		src/bitsim/systems/*.cpp
 		src/bitsim/trajectory/*.cpp
 		src/bitsim/utils/*.cpp
 		src/bitsim/utils/io/*.cpp
