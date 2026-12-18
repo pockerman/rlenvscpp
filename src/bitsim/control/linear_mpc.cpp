@@ -15,9 +15,9 @@ constexpr real_t INF = std::numeric_limits<real_t>::infinity();
 }
 
 LinearMPC::LinearMPC(uint_t n_states, uint_t n_inputs, uint_t horizon, const QPSettings &settings)
-    : n_(n_states), m_(n_inputs), N_(horizon), solver_(settings)
+    : n_(n_states), m_(n_inputs), horizon_(horizon), solver_(settings)
 {
-    if (n_ == 0 || m_ == 0 || N_ == 0)
+    if (n_ == 0 || m_ == 0 || horizon_ == 0)
     {
         throw std::invalid_argument("LinearMPC: the states, the inputs and the horizon must not "
                                     "be zero");
@@ -26,8 +26,8 @@ LinearMPC::LinearMPC(uint_t n_states, uint_t n_inputs, uint_t horizon, const QPS
     u_max_ = Vector::Constant(m_, INF);
     x_min_ = Vector::Constant(n_, -INF);
     x_max_ = Vector::Constant(n_, INF);
-    x_ref_.assign(N_, Vector::Zero(n_));
-    u_ref_.assign(N_, Vector::Zero(m_));
+    x_ref_.assign(horizon_, Vector::Zero(n_));
+    u_ref_.assign(horizon_, Vector::Zero(m_));
 }
 
 void LinearMPC::check_vector_(const Vector &v, uint_t size, const char *what) const
@@ -45,27 +45,27 @@ void LinearMPC::set_model(const Matrix &A, const Matrix &B)
     {
         throw std::invalid_argument("LinearMPC::set_model: A must be n x n and B n x m");
     }
-    A_.assign(N_, A);
-    B_.assign(N_, B);
-    c_.assign(N_, Vector::Zero(n_));
+    a_.assign(horizon_, A);
+    b_.assign(horizon_, B);
+    c_.assign(horizon_, Vector::Zero(n_));
     time_invariant_ = true;
     has_model_ = true;
     structure_dirty_ = true;
     if (has_weights_ && !user_terminal_)
     {
-        set_weights(Q_, R_);
+        set_weights(q_, r_);
     }
 }
 
 void LinearMPC::set_model(const std::vector<Matrix> &A, const std::vector<Matrix> &B,
                           const std::vector<Vector> &c)
 {
-    if (A.size() != N_ || B.size() != N_ || (!c.empty() && c.size() != N_))
+    if (A.size() != horizon_ || B.size() != horizon_ || (!c.empty() && c.size() != horizon_))
     {
         throw std::invalid_argument("LinearMPC::set_model: a matrix A and B, and a vector c, "
                                     "per step of the horizon");
     }
-    for (uint_t k = 0; k < N_; ++k)
+    for (uint_t k = 0; k < horizon_; ++k)
     {
         if (static_cast<uint_t>(A[k].rows()) != n_ || static_cast<uint_t>(A[k].cols()) != n_ ||
             static_cast<uint_t>(B[k].rows()) != n_ || static_cast<uint_t>(B[k].cols()) != m_ ||
@@ -75,15 +75,15 @@ void LinearMPC::set_model(const std::vector<Matrix> &A, const std::vector<Matrix
                                         "of size n");
         }
     }
-    A_ = A;
-    B_ = B;
-    c_ = c.empty() ? std::vector<Vector>(N_, Vector::Zero(n_)) : c;
+    a_ = A;
+    b_ = B;
+    c_ = c.empty() ? std::vector<Vector>(horizon_, Vector::Zero(n_)) : c;
     time_invariant_ = false;
     has_model_ = true;
     structure_dirty_ = true;
     if (has_weights_ && !user_terminal_)
     {
-        P_ = Q_;
+        p_ = q_;
     }
 }
 
@@ -94,19 +94,19 @@ void LinearMPC::set_weights(const Matrix &Q, const Matrix &R)
     {
         throw std::invalid_argument("LinearMPC::set_weights: Q must be n x n and R m x m");
     }
-    Q_ = Q;
-    R_ = R;
-    P_ = Q;
+    q_ = Q;
+    r_ = R;
+    p_ = Q;
     if (has_model_ && time_invariant_)
     {
         try
         {
-            P_ = solve_dare(A_[0], B_[0], Q_, R_);
+            p_ = solve_dare(a_[0], b_[0], q_, r_);
         }
         catch (const std::runtime_error &)
         {
             // no stabilising Riccati solution: keep Q
-            P_ = Q_;
+            p_ = q_;
         }
     }
     user_terminal_ = false;
@@ -121,7 +121,7 @@ void LinearMPC::set_weights(const Matrix &Q, const Matrix &R, const Matrix &P)
     {
         throw std::invalid_argument("LinearMPC::set_weights: P must be n x n");
     }
-    P_ = P;
+    p_ = P;
     user_terminal_ = true;
 }
 
@@ -161,18 +161,18 @@ void LinearMPC::set_reference(const Vector &x_ref, const Vector &u_ref)
 {
     check_vector_(x_ref, n_, "the state reference");
     check_vector_(u_ref, m_, "the input reference");
-    x_ref_.assign(N_, x_ref);
-    u_ref_.assign(N_, u_ref);
+    x_ref_.assign(horizon_, x_ref);
+    u_ref_.assign(horizon_, u_ref);
 }
 
 void LinearMPC::set_reference(const std::vector<Vector> &x_ref, const std::vector<Vector> &u_ref)
 {
-    if (x_ref.size() != N_ || u_ref.size() != N_)
+    if (x_ref.size() != horizon_ || u_ref.size() != horizon_)
     {
         throw std::invalid_argument("LinearMPC::set_reference: a state and an input reference "
                                     "per step of the horizon");
     }
-    for (uint_t k = 0; k < N_; ++k)
+    for (uint_t k = 0; k < horizon_; ++k)
     {
         check_vector_(x_ref[k], n_, "a state reference");
         check_vector_(u_ref[k], m_, "an input reference");
@@ -184,7 +184,7 @@ void LinearMPC::set_reference(const std::vector<Vector> &x_ref, const std::vecto
 void LinearMPC::build_structure_()
 {
     const auto n = static_cast<index_t>(n_);
-    const auto N = static_cast<index_t>(N_);
+    const auto N = static_cast<index_t>(horizon_);
     state_rows_.clear();
     for (index_t k = 0; k < N; ++k)
     {
@@ -206,7 +206,7 @@ void LinearMPC::build_qp_(const Vector &x0)
 
     const auto n = static_cast<index_t>(n_);
     const auto m = static_cast<index_t>(m_);
-    const auto N = static_cast<index_t>(N_);
+    const auto N = static_cast<index_t>(horizon_);
     const auto nb = static_cast<index_t>(state_rows_.size());
     const bool soft = state_penalty_ > 0.0;
 
@@ -230,9 +230,9 @@ void LinearMPC::build_qp_(const Vector &x0)
     Vector q = Vector::Zero(n_vars);
     for (index_t k = 0; k < N; ++k)
     {
-        const Matrix &W = (k == N - 1) ? P_ : Q_;
+        const Matrix &W = (k == N - 1) ? p_ : q_;
         q.segment(k * n, n) = -2.0 * W * x_ref_[k];
-        q.segment(nx + k * m, m) = -2.0 * R_ * u_ref_[k];
+        q.segment(nx + k * m, m) = -2.0 * r_ * u_ref_[k];
     }
     q.tail(ns).setConstant(state_penalty_);
 
@@ -240,7 +240,7 @@ void LinearMPC::build_qp_(const Vector &x0)
     Vector u = Vector::Constant(n_rows, INF);
     for (index_t k = 0; k < N; ++k)
     {
-        const Vector rhs = (k == 0) ? Vector(A_[0] * x0 + c_[0]) : c_[k];
+        const Vector rhs = (k == 0) ? Vector(a_[0] * x0 + c_[0]) : c_[k];
         l.segment(k * n, n) = rhs;
         u.segment(k * n, n) = rhs;
         l.segment(r_inputs + k * m, m) = u_min_;
@@ -271,11 +271,11 @@ void LinearMPC::build_qp_(const Vector &x0)
     // the quadratic weight of a slack is that of the states, not the penalty: the linear term
     // alone makes the penalty exact, and a large quadratic one leaves the QP so badly scaled that
     // ADMM barely converges
-    const real_t slack_weight = std::max(Q_.diagonal().cwiseAbs().maxCoeff(), 1.0e-6);
+    const real_t slack_weight = std::max(q_.diagonal().cwiseAbs().maxCoeff(), 1.0e-6);
     std::vector<Entry> p;
     for (index_t k = 0; k < N; ++k)
     {
-        const Matrix &W = (k == N - 1) ? P_ : Q_;
+        const Matrix &W = (k == N - 1) ? p_ : q_;
         for (index_t a = 0; a < n; ++a)
         {
             for (index_t b = 0; b < n; ++b)
@@ -290,9 +290,9 @@ void LinearMPC::build_qp_(const Vector &x0)
         {
             for (index_t b = 0; b < m; ++b)
             {
-                if (R_(a, b) != 0.0)
+                if (r_(a, b) != 0.0)
                 {
-                    p.push_back({nx + k * m + a, nx + k * m + b, 2.0 * R_(a, b)});
+                    p.push_back({nx + k * m + a, nx + k * m + b, 2.0 * r_(a, b)});
                 }
             }
         }
@@ -310,16 +310,16 @@ void LinearMPC::build_qp_(const Vector &x0)
             c.push_back({k * n + a, k * n + a, 1.0});
             for (index_t b = 0; k > 0 && b < n; ++b)
             {
-                if (A_[k](a, b) != 0.0)
+                if (a_[k](a, b) != 0.0)
                 {
-                    c.push_back({k * n + a, (k - 1) * n + b, -A_[k](a, b)});
+                    c.push_back({k * n + a, (k - 1) * n + b, -a_[k](a, b)});
                 }
             }
             for (index_t b = 0; b < m; ++b)
             {
-                if (B_[k](a, b) != 0.0)
+                if (b_[k](a, b) != 0.0)
                 {
-                    c.push_back({k * n + a, nx + k * m + b, -B_[k](a, b)});
+                    c.push_back({k * n + a, nx + k * m + b, -b_[k](a, b)});
                 }
             }
         }
@@ -367,11 +367,11 @@ Vector LinearMPC::solve(const Vector &x0)
     const Vector &z = solver_.solution();
     const auto n = static_cast<index_t>(n_);
     const auto m = static_cast<index_t>(m_);
-    const auto nx = static_cast<index_t>(N_) * n;
-    x_plan_.assign(N_ + 1, Vector());
-    u_plan_.assign(N_, Vector());
+    const auto nx = static_cast<index_t>(horizon_) * n;
+    x_plan_.assign(horizon_ + 1, Vector());
+    u_plan_.assign(horizon_, Vector());
     x_plan_[0] = x0;
-    for (uint_t k = 0; k < N_; ++k)
+    for (uint_t k = 0; k < horizon_; ++k)
     {
         const auto kk = static_cast<index_t>(k);
         x_plan_[k + 1] = z.segment(kk * n, n);

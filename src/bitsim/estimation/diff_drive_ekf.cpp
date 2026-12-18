@@ -68,7 +68,7 @@ real_t DiffDriveMap::ray_cast(real_t x, real_t y, real_t angle, real_t max_range
 // ---------------------------------------------------------------------------
 
 DiffDriveGyroModel::DiffDriveGyroModel()
-    : F_(matrix_type::Identity(4, 4)), L_(matrix_type::Zero(4, 3))
+    : f_(matrix_type::Identity(4, 4)), l_(matrix_type::Zero(4, 3))
 {
     state_.set(0, {"x", 0.0});
     state_.set(1, {"y", 0.0});
@@ -85,20 +85,20 @@ DiffDriveGyroModel::state_type &DiffDriveGyroModel::evaluate(const Input &u)
     const real_t c = std::cos(mid);
     const real_t s = std::sin(mid);
 
-    F_.setIdentity();
-    F_(0, 2) = -u.distance * s;
-    F_(1, 2) = u.distance * c;
-    F_(0, 3) = 0.5 * u.dt * u.distance * s;
-    F_(1, 3) = -0.5 * u.dt * u.distance * c;
-    F_(2, 3) = -u.dt;
+    f_.setIdentity();
+    f_(0, 2) = -u.distance * s;
+    f_(1, 2) = u.distance * c;
+    f_(0, 3) = 0.5 * u.dt * u.distance * s;
+    f_(1, 3) = -0.5 * u.dt * u.distance * c;
+    f_(2, 3) = -u.dt;
 
-    L_.setZero();
-    L_(0, 0) = c;
-    L_(1, 0) = s;
-    L_(0, 1) = -0.5 * u.dt * u.distance * s;
-    L_(1, 1) = 0.5 * u.dt * u.distance * c;
-    L_(2, 1) = u.dt;
-    L_(3, 2) = 1.0;
+    l_.setZero();
+    l_(0, 0) = c;
+    l_(1, 0) = s;
+    l_(0, 1) = -0.5 * u.dt * u.distance * s;
+    l_(1, 1) = 0.5 * u.dt * u.distance * c;
+    l_(2, 1) = u.dt;
+    l_(3, 2) = 1.0;
 
     state_[0] += u.distance * c;
     state_[1] += u.distance * s;
@@ -110,11 +110,11 @@ const DiffDriveGyroModel::matrix_type &DiffDriveGyroModel::get_matrix(const std:
 {
     if (name == "F")
     {
-        return F_;
+        return f_;
     }
     if (name == "L")
     {
-        return L_;
+        return l_;
     }
     throw std::invalid_argument("DiffDriveGyroModel has no matrix " + name);
 }

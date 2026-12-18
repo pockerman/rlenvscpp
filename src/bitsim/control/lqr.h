@@ -125,14 +125,14 @@ class LQRController
     ///
     Vector control(const Vector &x) const;
 
-    const Matrix &gain() const noexcept { return K_; }
+    const Matrix &gain() const noexcept { return gain_; }
     const Vector &state_reference() const noexcept { return x_ref_; }
     const Vector &input_reference() const noexcept { return u_ref_; }
-    uint_t n_states() const noexcept { return static_cast<uint_t>(K_.cols()); }
-    uint_t n_inputs() const noexcept { return static_cast<uint_t>(K_.rows()); }
+    uint_t n_states() const noexcept { return static_cast<uint_t>(gain_.cols()); }
+    uint_t n_inputs() const noexcept { return static_cast<uint_t>(gain_.rows()); }
 
   private:
-    Matrix K_;
+    Matrix gain_;
     Vector x_ref_;
     Vector u_ref_;
     bool bounded_{false};

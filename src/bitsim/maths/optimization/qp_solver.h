@@ -161,8 +161,8 @@ class BITSIM_EXPORT QPSolver
     bool is_set_up_{false};
 
     // the scaling: the variables by D, the constraints by E and the cost by cost_scale_
-    Vector D_;
-    Vector E_;
+    Vector d_;
+    Vector e_;
     real_t cost_scale_{1.0};
 
     // the iterates of the scaled problem, and the solution and the duals of the given one

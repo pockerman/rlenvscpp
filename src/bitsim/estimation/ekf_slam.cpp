@@ -58,16 +58,16 @@ SlamMotionModel::state_type &SlamMotionModel::evaluate(const Input &u)
     const real_t s = std::sin(mid);
 
     // only the pose moves: F is the identity but for the pose's own rows
-    F_ = matrix_type::Identity(n, n);
-    F_(0, 2) = -u.distance * s;
-    F_(1, 2) = u.distance * c;
+    f_ = matrix_type::Identity(n, n);
+    f_(0, 2) = -u.distance * s;
+    f_(1, 2) = u.distance * c;
 
-    L_ = matrix_type::Zero(n, 2);
-    L_(0, 0) = c;
-    L_(1, 0) = s;
-    L_(0, 1) = -0.5 * u.distance * s;
-    L_(1, 1) = 0.5 * u.distance * c;
-    L_(2, 1) = 1.0;
+    l_ = matrix_type::Zero(n, 2);
+    l_(0, 0) = c;
+    l_(1, 0) = s;
+    l_(0, 1) = -0.5 * u.distance * s;
+    l_(1, 1) = 0.5 * u.distance * c;
+    l_(2, 1) = 1.0;
 
     state_[0] += u.distance * c;
     state_[1] += u.distance * s;
@@ -79,11 +79,11 @@ const SlamMotionModel::matrix_type &SlamMotionModel::get_matrix(const std::strin
 {
     if (name == "F")
     {
-        return F_;
+        return f_;
     }
     if (name == "L")
     {
-        return L_;
+        return l_;
     }
     throw std::invalid_argument("SlamMotionModel has no matrix " + name);
 }
