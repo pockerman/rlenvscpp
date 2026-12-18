@@ -28,14 +28,12 @@
 #include <chrono_irrlicht/ChVisualSystemIrrlicht.h>
 #endif
 
-#include <any>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
-#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -146,23 +144,9 @@ class World
 class Kinematics
 {
   public:
-    Kinematics() : model_(DiffDriveDynamics::DynamicVersion::V1, false)
-    {
-        model_.set_time_step(STEP_SIZE);
-    }
+    void step(real_t v, real_t omega) { model_.step({v, omega, {0.0, 0.0}}, STEP_SIZE); }
 
-    void step(real_t v, real_t omega)
-    {
-        const std::map<std::string, std::any> input{{"v", std::any(v)},
-                                                    {"w", std::any(omega)},
-                                                    {"errors", std::any(std::array<real_t, 2>{})}};
-        model_.integrate(input);
-    }
-
-    Pose pose() const
-    {
-        return {model_.get_x_position(), model_.get_y_position(), model_.get_orientation()};
-    }
+    Pose pose() const { return {model_.x(), model_.y(), model_.theta()}; }
 
   private:
     DiffDriveDynamics model_;

@@ -70,13 +70,13 @@ End lap(uint_t run)
         for (uint_t k = 0; k < n_straight; ++k)
         {
             const real_t v = V * (1.0 + speed_error(rng));
-            state = DiffDriveDynamics::integrate_state_v2(state, DT, v, bias + rate_error(rng),
-                                                          {0.0, 0.0});
+            state =
+                DiffDriveDynamics::euler_step(state, {v, bias + rate_error(rng), {0.0, 0.0}}, DT);
         }
         for (uint_t k = 0; k < n_turn; ++k)
         {
-            state = DiffDriveDynamics::integrate_state_v2(state, DT, 0.0,
-                                                          W + bias + rate_error(rng), {0.0, 0.0});
+            state = DiffDriveDynamics::euler_step(
+                state, {0.0, W + bias + rate_error(rng), {0.0, 0.0}}, DT);
         }
     }
     return {state[0], state[1], std::remainder(state[2], 2.0 * PI)};
@@ -119,11 +119,11 @@ void run(uint_t n_runs)
         {
             for (uint_t k = 0; k < 400; ++k)
             {
-                state = DiffDriveDynamics::integrate_state_v2(state, DT, V, 0.0, {0.0, 0.0});
+                state = DiffDriveDynamics::euler_step(state, {V, 0.0, {0.0, 0.0}}, DT);
             }
             for (uint_t k = 0; k < 100; ++k)
             {
-                state = DiffDriveDynamics::integrate_state_v2(state, DT, 0.0, W, {0.0, 0.0});
+                state = DiffDriveDynamics::euler_step(state, {0.0, W, {0.0, 0.0}}, DT);
             }
         }
         std::cout << "  the robot ends " << std::hypot(state[0], state[1])

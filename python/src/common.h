@@ -111,26 +111,6 @@ dynamics::SysState<dim> to_state(const py::object &values,
     return dynamics::SysState<dim>(std::move(pairs));
 }
 
-/// Keyword arguments as the std::map<std::string, std::any> input of the older motion models:
-/// numbers become real_t, pairs become std::array<real_t, 2>
-inline std::map<std::string, std::any> to_any_map(const py::dict &kwargs)
-{
-    std::map<std::string, std::any> input;
-    for (const auto &item : kwargs)
-    {
-        const auto key = item.first.cast<std::string>();
-        if (py::isinstance<py::float_>(item.second) || py::isinstance<py::int_>(item.second))
-        {
-            input[key] = item.second.cast<real_t>();
-        }
-        else
-        {
-            input[key] = item.second.cast<std::array<real_t, 2>>();
-        }
-    }
-    return input;
-}
-
 /// repr() of a struct from its fields
 template <typename T>
 std::string fields_repr(const char *name, const T &obj,

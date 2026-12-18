@@ -1,37 +1,37 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/bicycle_vehicle_model_dynamics.h"
+#include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/system_state.h"
+#include "bitsim/estimation/extended_kalman_filter.h"
 
 #include <gtest/gtest.h>
 
-#include <any>
 #include <array>
 #include <cmath>
-#include <map>
-#include <string>
+#include <stdexcept>
 
 namespace
 {
 using bitsim::real_t;
 using bitsim::dynamics::BicycleVehicleModelDynamics;
+using bitsim::dynamics::BicycleInput;
 using bitsim::dynamics::BicycleVehicleModelDynamicsConfig;
 using bitsim::dynamics::SysState;
 
+static_assert(bitsim::dynamics::motion_model<BicycleVehicleModelDynamics, BicycleInput>);
+static_assert(bitsim::estimation::ekf_motion_model<BicycleVehicleModelDynamics>);
+
 const real_t PI = bitsim::consts::maths::PI;
 
-std::map<std::string, std::any> input(real_t v, real_t delta, std::array<real_t, 2> errors = {})
+BicycleInput input(real_t v, real_t delta, std::array<real_t, 2> errors = {})
 {
-    return {{"v", std::any(v)}, {"delta", std::any(delta)}, {"errors", std::any(errors)}};
+    return {v, delta, errors};
 }
 
 SysState<3> state(real_t x, real_t y, real_t theta)
 {
-    SysState<3> s({"X", "Y", "Theta"}, 0.0);
-    s[0] = x;
-    s[1] = y;
-    s[2] = theta;
-    return s;
+    return BicycleVehicleModelDynamics::make_state(x, y, theta);
 }
 } // namespace
 
@@ -77,7 +77,7 @@ TEST(TestBicycleDynamics, JacobiansMatchFiniteDifferences)
 
     auto s = state(x0[0], x0[1], x0[2]);
     BicycleVehicleModelDynamics model(config, s);
-    model.initialize_matrices(u);
+    // the Jacobians of a step are those at the state before it
     model.evaluate(u);
     const auto F = model.get_matrix("F");
     const auto L = model.get_matrix("L");
@@ -87,7 +87,6 @@ TEST(TestBicycleDynamics, JacobiansMatchFiniteDifferences)
     {
         auto si = state(x[0], x[1], x[2]);
         BicycleVehicleModelDynamics m(config, si);
-        m.set_matrix_update_flag(false);
         m.evaluate(input(1.5, 0.2, e));
         return std::array<real_t, 3>{m.get_state()[0], m.get_state()[1], m.get_state()[2]};
     };
@@ -120,4 +119,14 @@ TEST(TestBicycleDynamics, JacobiansMatchFiniteDifferences)
                 << "L(" << i << ", " << j << ")";
         }
     }
+}
+
+TEST(TestBicycleDynamics, StepsByAnyTimeAndKeepsTheTime)
+{
+    BicycleVehicleModelDynamics model({0.1, 0.5});
+    model.evaluate(input(1.0, 0.0));
+    model.step(input(1.0, 0.0), 0.3);
+    EXPECT_NEAR(model.time(), 0.4, 1.0e-12);
+    EXPECT_NEAR(model.get_state_property("X"), 0.4, 1.0e-12);
+    EXPECT_THROW(model.get_matrix("H"), std::invalid_argument);
 }

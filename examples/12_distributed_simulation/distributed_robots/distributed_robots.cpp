@@ -167,8 +167,8 @@ Result simulate(uint_t k, const Options &options, Transport &transport)
         command = steer(state, goal, peers);
         for (uint_t i = 0; i < STEPS_PER_SYNC; ++i)
         {
-            state = bitsim::dynamics::DiffDriveDynamics::integrate_state_v2(state, DT, command[0],
-                                                                            command[1], {0.0, 0.0});
+            state = bitsim::dynamics::DiffDriveDynamics::euler_step(
+                state, {command[0], command[1], {0.0, 0.0}}, DT);
         }
     }
     // an arrived robot stays where it is: the others still see its last state

@@ -7,7 +7,6 @@
 #include "bitsim/utils/logger.h"
 #include "bitsim/utils/unit_converter.h"
 
-#include <any>
 #include <iostream>
 #include <vector>
 
@@ -21,6 +20,7 @@ using bitsim::uint_t;
 using bitsim::estimation::ExtendedKalmanFilter;
 
 using bitsim::dynamics::DiffDriveDynamics;
+using bitsim::dynamics::DiffDriveInput;
 using bitsim::dynamics::SysState;
 using bitsim::utils::IterationCounter;
 using bitsim::utils::io::CSVWriter;
@@ -107,18 +107,8 @@ int main()
     motion_control_error[0] = 0.0;
     motion_control_error[1] = 0.0;
 
-    DiffDriveDynamics exact_motion_model;
-    exact_motion_model.set_matrix_update_flag(false);
-    exact_motion_model.set_time_step(dt);
-
-    DiffDriveDynamics motion_model;
-    motion_model.set_time_step(dt);
-
-    std::map<std::string, std::any> input;
-    input["v"] = 1.0;
-    input["w"] = 0.0;
-    input["errors"] = motion_control_error;
-    motion_model.initialize_matrices(input);
+    DiffDriveDynamics exact_motion_model(dt);
+    DiffDriveDynamics motion_model(dt);
 
     ObservationModel observation;
 
@@ -150,9 +140,9 @@ int main()
         BITSIM_LOG_INFO << "Starting simulation... " << time;
         uint_t counter = 0;
 
-        std::map<std::string, std::any> motion_input;
-        motion_input["v"] = vt; // we keep the velocity constant
-        motion_input["errors"] = motion_control_error;
+        DiffDriveInput motion_input;
+        motion_input.v = vt; // we keep the velocity constant
+        motion_input.errors = motion_control_error;
 
         for (uint_t step = 0; step < n_steps; ++step)
         {
@@ -176,7 +166,7 @@ int main()
                 w = 0.0;
             }
 
-            motion_input["w"] = w;
+            motion_input.w = w;
 
             auto &exact_state = exact_motion_model.evaluate(motion_input);
 

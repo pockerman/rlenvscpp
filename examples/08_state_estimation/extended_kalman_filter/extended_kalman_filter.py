@@ -35,12 +35,10 @@ def main():
     dt = 0.5
     vt = 1.0  # [m/s], kept constant
 
-    # the robot as it really moves, and the motion model of the filter, which also keeps the
-    # Jacobians the filter needs
+    # the robot as it really moves, and the motion model of the filter, whose steps also work out
+    # the Jacobians the filter needs
     exact_motion_model = DiffDriveDynamics(dt=dt)
     motion_model = DiffDriveDynamics(dt=dt)
-    motion_model.matrix_updates = True
-    motion_model.initialize_matrices(v=1.0, w=0.0)
 
     # the sensor measures the position: h(x) = (x, y), with H its Jacobian
     observation = ObservationModel(h=lambda x: H @ x, jacobian=lambda x: H)
@@ -62,7 +60,7 @@ def main():
             else:
                 w = 0.0
 
-            exact_motion_model.integrate(v=vt, w=w)
+            exact_motion_model.step(v=vt, w=w)
             ekf.predict(v=vt, w=w)
 
             # the measurement is the position the motion model is at

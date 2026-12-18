@@ -2,6 +2,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/fixed_wing_autopilot.h"
 #include "bitsim/control/fixed_wing_mission.h"
+#include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/fixed_wing_dynamics.h"
 #include "bitsim/dynamics/fixed_wing_trim.h"
 
@@ -18,6 +19,8 @@ using bitsim::Mat;
 using bitsim::real_t;
 using namespace bitsim::dynamics;
 using namespace bitsim::control;
+
+static_assert(motion_model<FixedWingDynamics, FixedWingControls>);
 
 const real_t PI = bitsim::consts::maths::PI;
 const real_t G = bitsim::consts::maths::G;
