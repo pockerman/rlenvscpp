@@ -9,6 +9,7 @@
 
 #ifdef BITSIM_OPENCV
 #include "bitsim/sensors/downward_camera.h"
+#include "bitsim/sensors/pinhole_camera.h"
 #endif
 
 #include <chrono/physics/ChBodyEasy.h>
@@ -359,6 +360,39 @@ TEST(TestChronoDiffDriveRobotSensors, SeveralOfATypeAndRegisteredTypes)
     height->read_values();
     EXPECT_GT(height->last_read_values().at(0), 0.0);
 }
+
+#ifdef BITSIM_OPENCV
+TEST(TestChronoDiffDriveRobotSensors, BuildsAPinholeCameraAndTellsItWhereTheRobotIs)
+{
+    const auto path = robot_file_with("pinhole_camera",
+                                      [](nlohmann::json &sensors)
+                                      {
+                                          sensors["tilted-camera"] = {{"type", "pinhole-camera"},
+                                                                      {"name", "TiltedCamera"},
+                                                                      {"up", 0.15},
+                                                                      {"tilt", 45.0},
+                                                                      {"field_of_view", 70.0},
+                                                                      {"update_rate", 10.0}};
+                                      });
+    CHRONO_DiffDriveRobot robot;
+    robot.load(path);
+    chrono::ChSystemNSC system;
+    system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
+    robot.add_to_sys(system);
+
+    const auto camera =
+        robot.get_sensor_manager().get<bitsim::sensors::PinholeCamera>("TiltedCamera");
+    ASSERT_TRUE(camera);
+    EXPECT_NEAR(camera->config().tilt, std::atan(1.0), 1.0e-12);
+    EXPECT_DOUBLE_EQ(camera->update_rate(), 10.0);
+
+    // the robot gives it its pose; it still needs a floor
+    EXPECT_THROW(camera->read_values(), std::logic_error);
+    camera->set_floor(std::make_shared<bitsim::sensors::FloorImage>(bitsim::sensors::FloorImage::draw(
+        4.0, 4.0, 0.01, [](real_t, real_t) { return false; })));
+    EXPECT_EQ(camera->read_values().size(), 160u * 120u);
+}
+#endif
 
 TEST(TestChronoDiffDriveRobotSensors, AnUnregisteredTypeIsAnError)
 {
