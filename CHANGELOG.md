@@ -1,5 +1,16 @@
 # Changelog
 
+## [16.0.0](https://github.com/pockerman/bitsim/compare/v15.0.0...v16.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **dynamics:** DiffDriveKinematics and BicycleKinematics ([#391](https://github.com/pockerman/bitsim/issues/391))
+
+### Refactoring
+
+* **dynamics:** DiffDriveKinematics and BicycleKinematics ([#391](https://github.com/pockerman/bitsim/issues/391)) ([8c4612d](https://github.com/pockerman/bitsim/commit/8c4612d3910fae5dda974773fa0f31dfe5c6c398))
+
 ## [15.0.0](https://github.com/pockerman/bitsim/compare/v14.0.0...v15.0.0) (2026-12-18)
 
 
