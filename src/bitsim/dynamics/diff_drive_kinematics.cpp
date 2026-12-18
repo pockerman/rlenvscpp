@@ -74,6 +74,11 @@ DiffDriveInput DiffDriveKinematics::from_wheel_speeds(real_t w_right, real_t w_l
     return {0.5 * r * (w_right + w_left), r * (w_right - w_left) / l, {0.0, 0.0}};
 }
 
+DiffDriveWheelSpeeds DiffDriveKinematics::to_wheel_speeds(real_t v, real_t w, real_t r, real_t l)
+{
+    return {(v + 0.5 * w * l) / r, (v - 0.5 * w * l) / r};
+}
+
 DiffDriveKinematics::state_type DiffDriveKinematics::make_state(real_t x, real_t y, real_t theta)
 {
     return state_type({std::make_pair(std::string("X"), x), std::make_pair(std::string("Y"), y),
