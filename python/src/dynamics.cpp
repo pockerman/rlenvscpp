@@ -498,6 +498,15 @@ void bind_ground_vehicles(py::module_ &m)
             py::arg("w_right"), py::arg("w_left"), py::arg("r"), py::arg("l"),
             "(v, w) for the wheel speeds [rad/s], the wheel radius r and the distance between the "
             "wheels l [m]")
+        .def_static(
+            "to_wheel_speeds",
+            [](real_t v, real_t w, real_t r, real_t l)
+            {
+                const auto wheels = DiffDriveKinematics::to_wheel_speeds(v, w, r, l);
+                return std::make_pair(wheels.right, wheels.left);
+            },
+            py::arg("v"), py::arg("w"), py::arg("r"), py::arg("l"),
+            "(w_right, w_left) [rad/s] for the speed v [m/s] and the rate of turn w [rad/s]")
         .def_property("dt", &DiffDriveKinematics::dt, &DiffDriveKinematics::set_dt)
         .def_property("x", &DiffDriveKinematics::x,
                       [](DiffDriveKinematics &self, real_t x) { self.state()[0] = x; })

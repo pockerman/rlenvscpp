@@ -30,6 +30,15 @@ struct DiffDriveInput
 };
 
 ///
+/// @brief The speeds of the two wheels of a differential drive [rad/s]
+///
+struct DiffDriveWheelSpeeds
+{
+    real_t right{0.0};
+    real_t left{0.0};
+};
+
+///
 /// @brief The kinematics of a differential drive robot in the plane: the centre of its axle at
 /// (x, y), facing theta. The state is a SysState with the entries X, Y and Theta.
 ///
@@ -47,8 +56,13 @@ struct DiffDriveInput
 /// the state, and L, with respect to the errors. With them, and evaluate() moving the state by the
 /// model's own time step, the model is the motion model of an ExtendedKalmanFilter.
 ///
-/// euler_step() is the cruder forward Euler step, which moves along the heading and then turns,
-/// and from_wheel_speeds() turns the speeds of the two wheels into v and w.
+/// euler_step() is the cruder forward Euler step, which moves along the heading and then turns.
+/// from_wheel_speeds() turns the speeds of the two wheels into v and w, and to_wheel_speeds()
+/// does the opposite.
+///
+/// The robot cannot move sideways: its velocity is always along its heading. With a constant v
+/// and w it turns about the instantaneous centre of rotation, a distance v / w to its left (to
+/// its right if w < 0), which stays put while it turns.
 ///
 class DiffDriveKinematics
 {
@@ -75,6 +89,13 @@ class DiffDriveKinematics
     /// \f$\omega = r (\omega_r - \omega_l) / l\f$
     ///
     static DiffDriveInput from_wheel_speeds(real_t w_right, real_t w_left, real_t r, real_t l);
+
+    ///
+    /// @brief The wheel speeds [rad/s] that give the speed v [m/s] and the rate of turn w
+    /// [rad/s], with the wheel radius r and the distance between the wheels l [m]:
+    /// \f$\omega_{r,l} = (v \pm \omega l / 2) / r\f$
+    ///
+    static DiffDriveWheelSpeeds to_wheel_speeds(real_t v, real_t w, real_t r, real_t l);
 
     ///
     /// @brief The state X, Y, Theta with the names set

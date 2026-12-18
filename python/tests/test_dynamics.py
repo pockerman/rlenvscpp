@@ -117,6 +117,7 @@ def test_diff_drive_drives_straight_and_turns():
     assert dd.theta == pytest.approx(math.pi / 2.0)
     assert dd.matrix("F").shape == (3, 3) and dd.matrix("L").shape == (3, 2)
     assert DiffDriveKinematics.from_wheel_speeds(12.0, 8.0, r=0.05, l=0.2) == pytest.approx((0.5, 1.0))
+    assert DiffDriveKinematics.to_wheel_speeds(0.5, 1.0, r=0.05, l=0.2) == pytest.approx((12.0, 8.0))
 
 
 def test_bicycle_drives_straight():

@@ -159,4 +159,14 @@ TEST(TestDiffDriveKinematics, WheelSpeedsGiveTheSpeedAndTheTurn)
     const auto u = DiffDriveKinematics::from_wheel_speeds(12.0, 8.0, 0.05, 0.2);
     EXPECT_NEAR(u.v, 0.5, 1.0e-12);
     EXPECT_NEAR(u.w, 1.0, 1.0e-12);
+
+    // and back
+    const auto wheels = DiffDriveKinematics::to_wheel_speeds(u.v, u.w, 0.05, 0.2);
+    EXPECT_NEAR(wheels.right, 12.0, 1.0e-12);
+    EXPECT_NEAR(wheels.left, 8.0, 1.0e-12);
+
+    // turning on the spot, the wheels turn at the same speed either way
+    const auto spin = DiffDriveKinematics::to_wheel_speeds(0.0, 2.0, 0.05, 0.2);
+    EXPECT_NEAR(spin.right, 4.0, 1.0e-12);
+    EXPECT_NEAR(spin.left, -4.0, 1.0e-12);
 }
