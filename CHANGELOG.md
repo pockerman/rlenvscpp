@@ -1,5 +1,16 @@
 # Changelog
 
+## [14.0.0](https://github.com/pockerman/bitsim/compare/v13.0.0...v14.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove the systems directory and DoublePendulumSystem ([#387](https://github.com/pockerman/bitsim/issues/387))
+
+### Refactoring
+
+* remove the systems directory and DoublePendulumSystem ([#387](https://github.com/pockerman/bitsim/issues/387)) ([d1bd06a](https://github.com/pockerman/bitsim/commit/d1bd06ad89da464847777865c438e68cdb2c9f53))
+
 ## [13.0.0](https://github.com/pockerman/bitsim/compare/v12.1.0...v13.0.0) (2026-12-18)
 
 
