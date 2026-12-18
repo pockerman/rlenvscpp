@@ -50,7 +50,7 @@ the torque of the motors, and the robot moves because they grip the floor. `axle
 
 ## The kinematic model
 
-\ref bitsim::dynamics::DiffDriveDynamics "DiffDriveDynamics" is the model of
+\ref bitsim::dynamics::DiffDriveKinematics "DiffDriveKinematics" is the model of
 \ref bitsim_example_diff_drive_kinematics. Given the same commands, it says where the robot would be
 if its wheels turned at once at the speed they were told and never slipped.
 

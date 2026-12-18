@@ -1,7 +1,7 @@
 // A first look at CHRONO_DiffDriveRobot, the robot that the later examples drive. It is loaded from
 // its robot file, put on the ground, and driven through a short script: straight ahead, a turn on
 // the spot, an arc and a stop. Each command is a forward speed and a turning rate. The example
-// compares where the simulated robot goes with where DiffDriveDynamics, the kinematic model of
+// compares where the simulated robot goes with where DiffDriveKinematics, the kinematic model of
 // diff_drive_kinematics, says the commands should take it.
 //
 // Usage: chrono_diff_drive [--render] [--record DIR]
@@ -15,7 +15,7 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 
 #include <chrono/physics/ChBodyEasy.h>
@@ -45,7 +45,7 @@ namespace chrono_diff_drive
 
 using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::dynamics::DiffDriveDynamics;
+using bitsim::dynamics::DiffDriveKinematics;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
 
 const real_t PI = bitsim::consts::maths::PI;
@@ -149,7 +149,7 @@ class Kinematics
     Pose pose() const { return {model_.x(), model_.y(), model_.theta()}; }
 
   private:
-    DiffDriveDynamics model_;
+    DiffDriveKinematics model_;
 };
 
 real_t angle_diff(real_t a, real_t b) { return std::remainder(a - b, 2.0 * PI); }

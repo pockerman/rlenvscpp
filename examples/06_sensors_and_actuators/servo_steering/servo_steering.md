@@ -33,7 +33,7 @@ per 60° at 4.8 V, such as an SG90.
 
 ## The car
 
-The car is \ref bitsim::dynamics::BicycleVehicleModelDynamics "BicycleVehicleModelDynamics", the
+The car is \ref bitsim::dynamics::BicycleKinematics "BicycleKinematics", the
 kinematic bicycle, with a wheelbase of 26 cm. Pure pursuit steers it: each step it picks the point
 of the lane 35 cm ahead and asks for the steering angle of the arc through it,
 \f$ \delta = \arctan(2 L \sin\alpha / d) \f$, with \f$\alpha\f$ the angle to the point from the

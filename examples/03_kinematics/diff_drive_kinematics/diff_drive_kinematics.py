@@ -1,4 +1,4 @@
-"""The kinematics of a differential drive robot with DiffDriveDynamics: the robot drives straight,
+"""The kinematics of a differential drive robot with DiffDriveKinematics: the robot drives straight,
 then a quarter of a circle, and the example compares where it ends up with where the geometry
 of a circle says it should be.
 
@@ -9,7 +9,7 @@ Usage: python diff_drive_kinematics.py
 
 import math
 
-from bitsim.dynamics import DiffDriveDynamics
+from bitsim.dynamics import DiffDriveKinematics
 from bitsim.printing import clean, print_number, print_title
 
 DEG = math.pi / 180.0
@@ -22,7 +22,7 @@ def print_pose(label, robot):
 
 def main():
     # v [m/s] and w [rad/s] go to step(); with no errors in the distance or the turn
-    robot = DiffDriveDynamics(dt=0.1)
+    robot = DiffDriveKinematics(dt=0.1)
 
     print_title("1. Straight ahead")
     print_pose("start", robot)
