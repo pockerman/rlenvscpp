@@ -168,7 +168,7 @@ LQRSolution lqr(const Matrix &A, const Matrix &B, const Matrix &Q, const Matrix 
 }
 
 LQRController::LQRController(const Matrix &K)
-    : K_(K), x_ref_(Vector::Zero(K.cols())), u_ref_(Vector::Zero(K.rows()))
+    : gain_(K), x_ref_(Vector::Zero(K.cols())), u_ref_(Vector::Zero(K.rows()))
 {
     if (K.rows() == 0 || K.cols() == 0)
     {
@@ -178,7 +178,7 @@ LQRController::LQRController(const Matrix &K)
 
 void LQRController::set_reference(const Vector &x_ref, const Vector &u_ref)
 {
-    if (x_ref.size() != K_.cols() || u_ref.size() != K_.rows())
+    if (x_ref.size() != gain_.cols() || u_ref.size() != gain_.rows())
     {
         throw std::invalid_argument("LQRController::set_reference: x_ref must have a value per "
                                     "state and u_ref one per input");
@@ -189,7 +189,7 @@ void LQRController::set_reference(const Vector &x_ref, const Vector &u_ref)
 
 void LQRController::set_input_bounds(const Vector &lower, const Vector &upper)
 {
-    if (lower.size() != K_.rows() || upper.size() != K_.rows() ||
+    if (lower.size() != gain_.rows() || upper.size() != gain_.rows() ||
         (lower.array() > upper.array()).any())
     {
         throw std::invalid_argument("LQRController::set_input_bounds: a lower and an upper bound "
@@ -202,11 +202,11 @@ void LQRController::set_input_bounds(const Vector &lower, const Vector &upper)
 
 Vector LQRController::control(const Vector &x) const
 {
-    if (x.size() != K_.cols())
+    if (x.size() != gain_.cols())
     {
         throw std::invalid_argument("LQRController::control: x must have a value per state");
     }
-    Vector u = u_ref_ - K_ * (x - x_ref_);
+    Vector u = u_ref_ - gain_ * (x - x_ref_);
     if (bounded_)
     {
         u = u.cwiseMax(lower_).cwiseMin(upper_);

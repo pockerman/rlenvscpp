@@ -4,7 +4,6 @@
 #include "bitsim/bitsim_types.h"
 
 #include <memory>
-#include <vector>
 
 namespace bitsim
 {
@@ -28,7 +27,7 @@ class TimeScaling
     ///
     /// @brief The duration T [s]
     ///
-    real_t duration() const noexcept { return T_; }
+    real_t duration() const noexcept { return duration_; }
 
     ///
     /// @brief s(t); 0 before the start and 1 after the end
@@ -51,7 +50,7 @@ class TimeScaling
     // t clamped to [0, T]
     real_t clamp_(real_t t) const noexcept;
 
-    real_t T_;
+    real_t duration_;
 };
 
 /**
@@ -133,23 +132,43 @@ class TrapezoidalTimeScaling : public TimeScaling
  * @class PointToPoint
  * @brief A straight motion from one point of any dimension, such as the joint angles of an arm,
  * to another, timed by a TimeScaling.
+ *
+ * The points are column vectors with one entry per coordinate: for an arm, one joint angle per
+ * joint. The motion is \f$q(t) = q_0 + s(t)(q_1 - q_0)\f$.
  */
 class PointToPoint
 {
   public:
-    PointToPoint(std::vector<real_t> start, std::vector<real_t> end,
+    ///
+    /// @param start \f$q_0\f$, the point at t = 0
+    /// @param end \f$q_1\f$, the point at t = T, of the same size as start
+    /// @param timing the time scaling s(t)
+    ///
+    PointToPoint(RealColVec start, const RealColVec &end,
                  std::shared_ptr<const TimeScaling> timing);
 
-    std::vector<real_t> position(real_t t) const;
-    std::vector<real_t> velocity(real_t t) const;
-    std::vector<real_t> acceleration(real_t t) const;
+    ///
+    /// @brief q(t); start before t = 0 and end after T
+    ///
+    RealColVec position(real_t t) const;
+
+    ///
+    /// @brief \f$\dot q(t) = \dot s(t)(q_1 - q_0)\f$
+    ///
+    RealColVec velocity(real_t t) const;
+
+    ///
+    /// @brief \f$\ddot q(t) = \ddot s(t)(q_1 - q_0)\f$
+    ///
+    RealColVec acceleration(real_t t) const;
 
     real_t duration() const noexcept { return timing_->duration(); }
     const TimeScaling &timing() const noexcept { return *timing_; }
 
   private:
-    std::vector<real_t> start_;
-    std::vector<real_t> delta_;
+    RealColVec start_;
+    // end - start
+    RealColVec delta_;
     std::shared_ptr<const TimeScaling> timing_;
 };
 

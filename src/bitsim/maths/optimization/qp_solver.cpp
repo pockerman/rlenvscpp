@@ -78,8 +78,8 @@ QPSolver &QPSolver::operator=(const QPSolver &other)
     rho_ = other.rho_;
     rho_scalar_ = other.rho_scalar_;
     is_set_up_ = other.is_set_up_;
-    D_ = other.D_;
-    E_ = other.E_;
+    d_ = other.d_;
+    e_ = other.e_;
     cost_scale_ = other.cost_scale_;
     x_ = other.x_;
     z_ = other.z_;
@@ -173,8 +173,8 @@ void QPSolver::setup_(Sparse &problem, const Vector &q, const Vector &l, const V
 
     const bool same_size = is_set_up_ && x_.size() == n && z_.size() == C.rows();
     // keep the last solution, unscaled, to start from it with the new scaling
-    const Vector x_last = same_size ? Vector(D_.cwiseProduct(x_)) : Vector();
-    const Vector y_last = same_size ? Vector(E_.cwiseProduct(y_) / cost_scale_) : Vector();
+    const Vector x_last = same_size ? Vector(d_.cwiseProduct(x_)) : Vector();
+    const Vector y_last = same_size ? Vector(e_.cwiseProduct(y_) / cost_scale_) : Vector();
 
     sp_->P = 0.5 * (SparseMatrix(P.transpose()) + P);
     sp_->C = C;
@@ -185,9 +185,9 @@ void QPSolver::setup_(Sparse &problem, const Vector &q, const Vector &l, const V
     }
     equilibrate_(q);
     sp_->Ct = sp_->C.transpose();
-    q_ = cost_scale_ * D_.cwiseProduct(q);
-    l_ = E_.cwiseProduct(l);
-    u_ = E_.cwiseProduct(u);
+    q_ = cost_scale_ * d_.cwiseProduct(q);
+    l_ = e_.cwiseProduct(l);
+    u_ = e_.cwiseProduct(u);
 
     rho_scalar_ = settings_.rho;
     if (!factorise_())
@@ -199,8 +199,8 @@ void QPSolver::setup_(Sparse &problem, const Vector &q, const Vector &l, const V
 
     if (same_size)
     {
-        x_ = x_last.cwiseQuotient(D_);
-        y_ = cost_scale_ * y_last.cwiseQuotient(E_);
+        x_ = x_last.cwiseQuotient(d_);
+        y_ = cost_scale_ * y_last.cwiseQuotient(e_);
         z_ = (sp_->C * x_).cwiseMax(l_).cwiseMin(u_);
     }
     else
@@ -221,8 +221,8 @@ void QPSolver::equilibrate_(const Vector &q)
     // problem has P' = c D P D, q' = c D q, C' = E C D and the bounds E l, E u
     const auto n = sp_->P.rows();
     const auto m = sp_->C.rows();
-    D_ = Vector::Ones(n);
-    E_ = Vector::Ones(m);
+    d_ = Vector::Ones(n);
+    e_ = Vector::Ones(m);
     cost_scale_ = 1.0;
     for (uint_t k = 0; k < settings_.scaling_iterations; ++k)
     {
@@ -241,15 +241,15 @@ void QPSolver::equilibrate_(const Vector &q)
         }
         sp_->P = d.asDiagonal() * sp_->P * d.asDiagonal();
         sp_->C = e.asDiagonal() * sp_->C * d.asDiagonal();
-        D_ = D_.cwiseProduct(d);
-        E_ = E_.cwiseProduct(e);
+        d_ = d_.cwiseProduct(d);
+        e_ = e_.cwiseProduct(e);
     }
 
     // the cost: bring the mean column norm of P, or the norm of q, to 1
     if (settings_.scaling_iterations > 0)
     {
         const real_t p_mean = n > 0 ? column_norms(sp_->P).mean() : 0.0;
-        const real_t q_norm = D_.cwiseProduct(q).lpNorm<Eigen::Infinity>();
+        const real_t q_norm = d_.cwiseProduct(q).lpNorm<Eigen::Infinity>();
         const real_t norm = std::max(p_mean, q_norm);
         cost_scale_ = norm < SCALE_MIN ? 1.0 : std::clamp(1.0 / norm, SCALE_MIN, SCALE_MAX);
         sp_->P *= cost_scale_;
@@ -258,8 +258,8 @@ void QPSolver::equilibrate_(const Vector &q)
 
 void QPSolver::unscale_()
 {
-    x_out_ = D_.cwiseProduct(x_);
-    y_out_ = E_.cwiseProduct(y_) / cost_scale_;
+    x_out_ = d_.cwiseProduct(x_);
+    y_out_ = e_.cwiseProduct(y_) / cost_scale_;
 }
 
 bool QPSolver::factorise_()
@@ -302,8 +302,8 @@ void QPSolver::update(const Vector &q, const Vector &l, const Vector &u)
         throw std::invalid_argument("QPSolver::update: q has the wrong size");
     }
     check_bounds_(l, u);
-    const Vector ls = E_.cwiseProduct(l);
-    const Vector us = E_.cwiseProduct(u);
+    const Vector ls = e_.cwiseProduct(l);
+    const Vector us = e_.cwiseProduct(u);
     bool refactorise = false;
     for (index_t i = 0; i < l.size(); ++i)
     {
@@ -312,7 +312,7 @@ void QPSolver::update(const Vector &q, const Vector &l, const Vector &u)
             refactorise || (ls[i] == us[i]) != (l_[i] == u_[i]) ||
             (std::isinf(ls[i]) && std::isinf(us[i])) != (std::isinf(l_[i]) && std::isinf(u_[i]));
     }
-    q_ = cost_scale_ * D_.cwiseProduct(q);
+    q_ = cost_scale_ * d_.cwiseProduct(q);
     l_ = ls;
     u_ = us;
     if (refactorise && !factorise_())
@@ -327,7 +327,7 @@ void QPSolver::warm_start(const Vector &x)
     {
         throw std::invalid_argument("QPSolver::warm_start: x has the wrong size");
     }
-    x_ = x.cwiseQuotient(D_);
+    x_ = x.cwiseQuotient(d_);
     z_ = (sp_->C * x_).cwiseMax(l_).cwiseMin(u_);
     y_.setZero();
     unscale_();
@@ -347,11 +347,11 @@ void QPSolver::reset()
 void QPSolver::compute_residuals_()
 {
     // the residuals of the problem as it was given, not of the scaled one
-    const Vector Cx = (sp_->C * x_).cwiseQuotient(E_);
-    const Vector z = z_.cwiseQuotient(E_);
-    const Vector Px = (sp_->P * x_).cwiseQuotient(D_) / cost_scale_;
-    const Vector Cty = (sp_->Ct * y_).cwiseQuotient(D_) / cost_scale_;
-    const Vector q = q_.cwiseQuotient(D_) / cost_scale_;
+    const Vector Cx = (sp_->C * x_).cwiseQuotient(e_);
+    const Vector z = z_.cwiseQuotient(e_);
+    const Vector Px = (sp_->P * x_).cwiseQuotient(d_) / cost_scale_;
+    const Vector Cty = (sp_->Ct * y_).cwiseQuotient(d_) / cost_scale_;
+    const Vector q = q_.cwiseQuotient(d_) / cost_scale_;
 
     const bool has_rows = sp_->C.rows() > 0;
     primal_residual_ = has_rows ? (Cx - z).lpNorm<Eigen::Infinity>() : 0.0;

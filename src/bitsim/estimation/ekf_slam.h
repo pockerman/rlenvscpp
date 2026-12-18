@@ -92,8 +92,8 @@ class SlamMotionModel
 
   private:
     state_type state_;
-    matrix_type F_;
-    matrix_type L_;
+    matrix_type f_;
+    matrix_type l_;
 };
 
 /**

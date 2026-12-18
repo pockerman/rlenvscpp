@@ -27,6 +27,7 @@ namespace point_to_point
 {
 
 using bitsim::real_t;
+using bitsim::RealColVec;
 using chrono::ChVector3d;
 using namespace bitsim::kinematics;
 using namespace bitsim::trajectory;
@@ -38,20 +39,12 @@ const real_t DT = 0.001;     // [s] to sample the motions
 
 // The arm of the kinematics examples, from a pose on its right to one on its left
 const SpatialArm ARM;
-const std::vector<real_t> Q_START{-60.0 * DEG, 20.0 * DEG, -70.0 * DEG};
-const std::vector<real_t> Q_END{70.0 * DEG, 50.0 * DEG, -30.0 * DEG};
+const RealColVec Q_START{{-60.0 * DEG, 20.0 * DEG, -70.0 * DEG}};
+const RealColVec Q_END{{70.0 * DEG, 50.0 * DEG, -30.0 * DEG}};
 
-SpatialJoints joints(const std::vector<real_t> &q) { return {q[0], q[1], q[2]}; }
+SpatialJoints joints(const RealColVec &q) { return {q[0], q[1], q[2]}; }
 
-real_t largest(const std::vector<real_t> &v)
-{
-    real_t m = 0.0;
-    for (const real_t x : v)
-    {
-        m = std::max(m, std::abs(x));
-    }
-    return m;
-}
+real_t largest(const RealColVec &v) { return v.cwiseAbs().maxCoeff(); }
 
 void the_three_timings()
 {

@@ -9,6 +9,7 @@
 namespace
 {
 using bitsim::real_t;
+using bitsim::RealColVec;
 using namespace bitsim::trajectory;
 
 // s from 0 to 1, and its rates the derivatives of s and of each other
@@ -38,6 +39,7 @@ TEST(TestTimeScaling, Cubic)
     EXPECT_NEAR(cubic.ds(1.0), 1.5 / 2.0, 1.0e-12);  // peak at the middle
     EXPECT_NEAR(cubic.dds(0.0), 6.0 / 4.0, 1.0e-12); // the acceleration jumps at the start
     EXPECT_THROW(CubicTimeScaling(0.0), std::invalid_argument);
+    EXPECT_THROW(CubicTimeScaling(1.0e-12), std::invalid_argument);
 }
 
 TEST(TestTimeScaling, Quintic)
@@ -65,16 +67,23 @@ TEST(TestTimeScaling, Trapezoidal)
 
     EXPECT_THROW(TrapezoidalTimeScaling(2.0, 0.4), std::invalid_argument);
     EXPECT_THROW(TrapezoidalTimeScaling(2.0, 1.1), std::invalid_argument);
+    // v T just above 1 leaves no time to accelerate
+    EXPECT_THROW(TrapezoidalTimeScaling(2.0, 0.5 + 1.0e-12), std::invalid_argument);
+    // the triangle, from a share of 1/2, despite rounding
+    EXPECT_NO_THROW(TrapezoidalTimeScaling::with_accel_share(3.0, 0.5));
 }
 
 TEST(TestTimeScaling, PointToPoint)
 {
-    const PointToPoint motion({0.0, 1.0}, {2.0, -1.0}, std::make_shared<QuinticTimeScaling>(4.0));
+    const PointToPoint motion(RealColVec{{0.0, 1.0}}, RealColVec{{2.0, -1.0}},
+                              std::make_shared<QuinticTimeScaling>(4.0));
+    EXPECT_EQ(motion.position(1.0).size(), 2);
     EXPECT_DOUBLE_EQ(motion.position(0.0)[0], 0.0);
     EXPECT_DOUBLE_EQ(motion.position(4.0)[1], -1.0);
     EXPECT_NEAR(motion.position(2.0)[0], 1.0, 1.0e-12);
     EXPECT_NEAR(motion.velocity(2.0)[1], -2.0 * 1.875 / 4.0, 1.0e-12);
     EXPECT_NEAR(motion.acceleration(0.0)[0], 0.0, 1.0e-12);
-    EXPECT_THROW(PointToPoint({0.0}, {1.0, 2.0}, std::make_shared<CubicTimeScaling>(1.0)),
+    EXPECT_THROW(PointToPoint(RealColVec{{0.0}}, RealColVec{{1.0, 2.0}},
+                              std::make_shared<CubicTimeScaling>(1.0)),
                  std::invalid_argument);
 }

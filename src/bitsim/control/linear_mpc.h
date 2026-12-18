@@ -124,10 +124,10 @@ class BITSIM_EXPORT LinearMPC
 
     QPStatus status() const noexcept { return solver_.status(); }
     uint_t iterations() const noexcept { return solver_.iterations(); }
-    uint_t horizon() const noexcept { return N_; }
+    uint_t horizon() const noexcept { return horizon_; }
     uint_t n_states() const noexcept { return n_; }
     uint_t n_inputs() const noexcept { return m_; }
-    const Matrix &terminal_weight() const noexcept { return P_; }
+    const Matrix &terminal_weight() const noexcept { return p_; }
 
   private:
     void check_vector_(const Vector &v, uint_t size, const char *what) const;
@@ -136,18 +136,18 @@ class BITSIM_EXPORT LinearMPC
 
     uint_t n_;
     uint_t m_;
-    uint_t N_;
+    uint_t horizon_;
     maths::optimization::QPSolver solver_;
 
-    std::vector<Matrix> A_;
-    std::vector<Matrix> B_;
+    std::vector<Matrix> a_;
+    std::vector<Matrix> b_;
     std::vector<Vector> c_;
     bool time_invariant_{true};
     bool has_model_{false};
 
-    Matrix Q_;
-    Matrix R_;
-    Matrix P_;
+    Matrix q_;
+    Matrix r_;
+    Matrix p_;
     bool has_weights_{false};
     bool user_terminal_{false};
 
