@@ -23,7 +23,7 @@
 #include "bitsim/distributed/state_message.h"
 #include "bitsim/distributed/synchroniser.h"
 #include "bitsim/distributed/transport.h"
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/dynamics/system_state.h"
 #include "bitsim/utils/io/print_utils.h"
 
@@ -167,7 +167,7 @@ Result simulate(uint_t k, const Options &options, Transport &transport)
         command = steer(state, goal, peers);
         for (uint_t i = 0; i < STEPS_PER_SYNC; ++i)
         {
-            state = bitsim::dynamics::DiffDriveDynamics::euler_step(
+            state = bitsim::dynamics::DiffDriveKinematics::euler_step(
                 state, {command[0], command[1], {0.0, 0.0}}, DT);
         }
     }

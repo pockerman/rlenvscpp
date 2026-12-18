@@ -15,7 +15,7 @@ Nothing beyond bitsim itself. See \ref bitsim_install.
 
 A differential drive robot drives a square of 2 m sides at 0.5 m/s and turns on the spot at the
 corners, a quarter turn a second, integrated every 10 ms with
-\ref bitsim::dynamics::DiffDriveDynamics "DiffDriveDynamics". Without errors it ends where it
+\ref bitsim::dynamics::DiffDriveKinematics "DiffDriveKinematics". Without errors it ends where it
 started. With errors:
 
 - every step its speed is 5 % off at random, as its wheels slip;

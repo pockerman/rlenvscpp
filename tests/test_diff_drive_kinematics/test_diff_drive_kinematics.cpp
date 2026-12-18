@@ -1,6 +1,6 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/system_state.h"
 #include "bitsim/estimation/extended_kalman_filter.h"
@@ -14,12 +14,12 @@
 namespace
 {
 using bitsim::real_t;
-using bitsim::dynamics::DiffDriveDynamics;
+using bitsim::dynamics::DiffDriveKinematics;
 using bitsim::dynamics::DiffDriveInput;
 using bitsim::dynamics::SysState;
 
-static_assert(bitsim::dynamics::motion_model<DiffDriveDynamics, DiffDriveInput>);
-static_assert(bitsim::estimation::ekf_motion_model<DiffDriveDynamics>);
+static_assert(bitsim::dynamics::motion_model<DiffDriveKinematics, DiffDriveInput>);
+static_assert(bitsim::estimation::ekf_motion_model<DiffDriveKinematics>);
 
 const real_t PI = bitsim::consts::maths::PI;
 const real_t TOL = 1.0e-8;
@@ -33,7 +33,7 @@ DiffDriveInput input(real_t v, real_t w, std::array<real_t, 2> errors = NO_ERROR
 // Drive for time at v and w, in steps of dt, and return where the robot ends up
 SysState<3> drive(real_t v, real_t w, real_t time, real_t dt)
 {
-    DiffDriveDynamics robot;
+    DiffDriveKinematics robot;
     const int n = static_cast<int>(std::round(time / dt));
     for (int k = 0; k < n; ++k)
     {
@@ -44,11 +44,11 @@ SysState<3> drive(real_t v, real_t w, real_t time, real_t dt)
 
 SysState<3> state(real_t x, real_t y, real_t theta)
 {
-    return DiffDriveDynamics::make_state(x, y, theta);
+    return DiffDriveKinematics::make_state(x, y, theta);
 }
 } // namespace
 
-TEST(TestDiffDriveDynamics, StraightAhead)
+TEST(TestDiffDriveKinematics, StraightAhead)
 {
     const auto robot = drive(0.5, 0.0, 2.0, 0.1);
     EXPECT_NEAR(robot[0], 1.0, 1.0e-12);
@@ -56,7 +56,7 @@ TEST(TestDiffDriveDynamics, StraightAhead)
     EXPECT_NEAR(robot[2], 0.0, 1.0e-12);
 }
 
-TEST(TestDiffDriveDynamics, AQuarterCircleIsExactWhateverTheStep)
+TEST(TestDiffDriveKinematics, AQuarterCircleIsExactWhateverTheStep)
 {
     // 1 m/s turning at pi/2 rad/s: a circle of radius 2/pi, a quarter of it in a second
     const real_t R = 2.0 / PI;
@@ -69,7 +69,7 @@ TEST(TestDiffDriveDynamics, AQuarterCircleIsExactWhateverTheStep)
     }
 }
 
-TEST(TestDiffDriveDynamics, AFullCircleComesBackWithTheHeadingWrapped)
+TEST(TestDiffDriveKinematics, AFullCircleComesBackWithTheHeadingWrapped)
 {
     const auto robot = drive(1.0, -PI / 2.0, 4.0, 0.01);
     EXPECT_NEAR(robot[0], 0.0, 1.0e-9);
@@ -83,7 +83,7 @@ TEST(TestDiffDriveDynamics, AFullCircleComesBackWithTheHeadingWrapped)
     EXPECT_NEAR(std::abs(half[2]), PI, 1.0e-9);
 }
 
-TEST(TestDiffDriveDynamics, JacobiansMatchFiniteDifferences)
+TEST(TestDiffDriveKinematics, JacobiansMatchFiniteDifferences)
 {
     const real_t dt = 0.1;
     const real_t h = 1.0e-6;
@@ -93,13 +93,13 @@ TEST(TestDiffDriveDynamics, JacobiansMatchFiniteDifferences)
         const auto s0 = state(1.0, -0.5, 0.7);
 
         // the Jacobians of a step are those at the state before it
-        DiffDriveDynamics robot(dt, s0);
+        DiffDriveKinematics robot(dt, s0);
         robot.evaluate(input(0.6, w, errors));
         const auto F = robot.get_matrix("F");
         const auto L = robot.get_matrix("L");
 
         const auto step = [&](const SysState<3> &s, const std::array<real_t, 2> &e)
-        { return DiffDriveDynamics::arc_step(s, input(0.6, w, e), dt, TOL); };
+        { return DiffDriveKinematics::arc_step(s, input(0.6, w, e), dt, TOL); };
 
         for (int j = 0; j < 3; ++j)
         {
@@ -132,9 +132,9 @@ TEST(TestDiffDriveDynamics, JacobiansMatchFiniteDifferences)
     }
 }
 
-TEST(TestDiffDriveDynamics, KeepsTheTimeTheSpeedsAndTheNames)
+TEST(TestDiffDriveKinematics, KeepsTheTimeTheSpeedsAndTheNames)
 {
-    DiffDriveDynamics robot(0.1);
+    DiffDriveKinematics robot(0.1);
     robot.evaluate(input(0.5, 0.2));
     robot.step(input(0.4, 0.1), 0.05);
     EXPECT_NEAR(robot.time(), 0.15, 1.0e-12);
@@ -145,18 +145,18 @@ TEST(TestDiffDriveDynamics, KeepsTheTimeTheSpeedsAndTheNames)
     EXPECT_THROW(robot.get_matrix("H"), std::invalid_argument);
 }
 
-TEST(TestDiffDriveDynamics, EulerStepMovesAlongTheHeadingThenTurns)
+TEST(TestDiffDriveKinematics, EulerStepMovesAlongTheHeadingThenTurns)
 {
-    const auto s = DiffDriveDynamics::euler_step(state(1.0, 2.0, PI / 2.0), input(2.0, 1.0), 0.5);
+    const auto s = DiffDriveKinematics::euler_step(state(1.0, 2.0, PI / 2.0), input(2.0, 1.0), 0.5);
     EXPECT_NEAR(s[0], 1.0, 1.0e-12);
     EXPECT_NEAR(s[1], 3.0, 1.0e-12);
     EXPECT_NEAR(s[2], PI / 2.0 + 0.5, 1.0e-12);
 }
 
-TEST(TestDiffDriveDynamics, WheelSpeedsGiveTheSpeedAndTheTurn)
+TEST(TestDiffDriveKinematics, WheelSpeedsGiveTheSpeedAndTheTurn)
 {
     // wheels of radius 0.05 m, 0.2 m apart: the right one faster turns the robot left
-    const auto u = DiffDriveDynamics::from_wheel_speeds(12.0, 8.0, 0.05, 0.2);
+    const auto u = DiffDriveKinematics::from_wheel_speeds(12.0, 8.0, 0.05, 0.2);
     EXPECT_NEAR(u.v, 0.5, 1.0e-12);
     EXPECT_NEAR(u.w, 1.0, 1.0e-12);
 }

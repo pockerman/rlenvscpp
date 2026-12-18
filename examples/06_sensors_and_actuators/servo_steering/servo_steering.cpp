@@ -11,7 +11,7 @@
 #include "bitsim/actuators/backends/sim_servo_backend.h"
 #include "bitsim/actuators/battery.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/bicycle_vehicle_model_dynamics.h"
+#include "bitsim/dynamics/bicycle_kinematics.h"
 #include "bitsim/utils/io/print_utils.h"
 
 #include <algorithm>
@@ -32,7 +32,7 @@ using namespace bitsim::actuators;
 using bitsim::actuators::backends::ServoParameters;
 using bitsim::actuators::backends::SIM_ServoBackend;
 using bitsim::dynamics::BicycleInput;
-using bitsim::dynamics::BicycleVehicleModelDynamics;
+using bitsim::dynamics::BicycleKinematics;
 
 const real_t DT = 0.002;       // the step of the simulation [s]
 const real_t WHEELBASE = 0.26; // [m]
@@ -84,7 +84,7 @@ struct Drive
 // Drive the lane change, steered by the servo, or ideally with none
 Drive drive(const std::optional<ServoParameters> &servo_parameters, std::shared_ptr<Battery> pack)
 {
-    BicycleVehicleModelDynamics car({DT, WHEELBASE});
+    BicycleKinematics car({DT, WHEELBASE});
     std::optional<SIM_ServoBackend> servo;
     if (servo_parameters)
     {

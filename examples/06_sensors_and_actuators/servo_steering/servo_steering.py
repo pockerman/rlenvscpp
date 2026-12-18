@@ -15,7 +15,7 @@ Usage: python servo_steering.py
 import math
 
 from bitsim.actuators import Battery, BatteryParameters, Servo, ServoParameters
-from bitsim.dynamics import BicycleVehicleModelDynamics, BicycleVehicleModelDynamicsConfig
+from bitsim.dynamics import BicycleKinematics, BicycleKinematicsConfig
 from bitsim.printing import print_title
 
 DT = 0.002        # the step of the simulation [s]
@@ -67,7 +67,7 @@ class Drive:
 
 def drive(servo_parameters, pack):
     """Drive the lane change, steered by the servo, or ideally with none"""
-    car = BicycleVehicleModelDynamics(BicycleVehicleModelDynamicsConfig(DT, WHEELBASE))
+    car = BicycleKinematics(BicycleKinematicsConfig(DT, WHEELBASE))
     servo = Servo(servo_parameters, battery=pack) if servo_parameters is not None else None
     result = Drive()
     squares = 0.0

@@ -1,4 +1,4 @@
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/maths/math_utils.h"
 
 #include <cmath>
@@ -31,9 +31,9 @@ Arc arc(const DiffDriveInput &input, real_t dt, real_t tol)
 
 } // namespace
 
-DiffDriveDynamics::state_type DiffDriveDynamics::arc_step(const state_type &state,
-                                                          const DiffDriveInput &input, real_t dt,
-                                                          real_t tol)
+DiffDriveKinematics::state_type DiffDriveKinematics::arc_step(const state_type &state,
+                                                              const DiffDriveInput &input,
+                                                              real_t dt, real_t tol)
 {
     const Arc a = arc(input, dt, tol);
     const real_t theta = state[2];
@@ -55,8 +55,8 @@ DiffDriveDynamics::state_type DiffDriveDynamics::arc_step(const state_type &stat
     return other;
 }
 
-DiffDriveDynamics::state_type DiffDriveDynamics::euler_step(const state_type &state,
-                                                            const DiffDriveInput &input, real_t dt)
+DiffDriveKinematics::state_type
+DiffDriveKinematics::euler_step(const state_type &state, const DiffDriveInput &input, real_t dt)
 {
     const real_t distance = input.v * dt + input.errors[0];
     const real_t heading = state[2] + input.errors[1];
@@ -68,24 +68,24 @@ DiffDriveDynamics::state_type DiffDriveDynamics::euler_step(const state_type &st
     return other;
 }
 
-DiffDriveInput DiffDriveDynamics::from_wheel_speeds(real_t w_right, real_t w_left, real_t r,
-                                                    real_t l)
+DiffDriveInput DiffDriveKinematics::from_wheel_speeds(real_t w_right, real_t w_left, real_t r,
+                                                      real_t l)
 {
     return {0.5 * r * (w_right + w_left), r * (w_right - w_left) / l, {0.0, 0.0}};
 }
 
-DiffDriveDynamics::state_type DiffDriveDynamics::make_state(real_t x, real_t y, real_t theta)
+DiffDriveKinematics::state_type DiffDriveKinematics::make_state(real_t x, real_t y, real_t theta)
 {
     return state_type({std::make_pair(std::string("X"), x), std::make_pair(std::string("Y"), y),
                        std::make_pair(std::string("Theta"), theta)});
 }
 
-DiffDriveDynamics::DiffDriveDynamics(real_t dt, const state_type &state)
+DiffDriveKinematics::DiffDriveKinematics(real_t dt, const state_type &state)
     : state_(state), dt_(dt), f_(matrix_type::Identity(3, 3)), l_(matrix_type::Zero(3, 2))
 {
 }
 
-void DiffDriveDynamics::step(const DiffDriveInput &input, real_t dt)
+void DiffDriveKinematics::step(const DiffDriveInput &input, real_t dt)
 {
     // the Jacobians are those of this step, at the state before it
     update_jacobians_(input, dt);
@@ -95,13 +95,14 @@ void DiffDriveDynamics::step(const DiffDriveInput &input, real_t dt)
     time_ += dt;
 }
 
-DiffDriveDynamics::state_type &DiffDriveDynamics::evaluate(const DiffDriveInput &input)
+DiffDriveKinematics::state_type &DiffDriveKinematics::evaluate(const DiffDriveInput &input)
 {
     step(input, dt_);
     return state_;
 }
 
-const DiffDriveDynamics::matrix_type &DiffDriveDynamics::get_matrix(const std::string &name) const
+const DiffDriveKinematics::matrix_type &
+DiffDriveKinematics::get_matrix(const std::string &name) const
 {
     if (name == "F")
     {
@@ -111,10 +112,10 @@ const DiffDriveDynamics::matrix_type &DiffDriveDynamics::get_matrix(const std::s
     {
         return l_;
     }
-    throw std::invalid_argument("DiffDriveDynamics has the matrices F and L, not " + name);
+    throw std::invalid_argument("DiffDriveKinematics has the matrices F and L, not " + name);
 }
 
-void DiffDriveDynamics::update_jacobians_(const DiffDriveInput &input, real_t dt)
+void DiffDriveKinematics::update_jacobians_(const DiffDriveInput &input, real_t dt)
 {
     // F = d(x', y', theta') / d(x, y, theta) and L = d(x', y', theta') / d(e0, e1), the errors in
     // the distance and in the turn

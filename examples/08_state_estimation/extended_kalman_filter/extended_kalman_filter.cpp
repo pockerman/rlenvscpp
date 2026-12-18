@@ -1,6 +1,6 @@
 #include "bitsim/estimation/extended_kalman_filter.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/dynamics/system_state.h"
 #include "bitsim/utils/io/csv_file_writer.h"
 #include "bitsim/utils/iteration_counter.h"
@@ -19,8 +19,8 @@ using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::estimation::ExtendedKalmanFilter;
 
-using bitsim::dynamics::DiffDriveDynamics;
 using bitsim::dynamics::DiffDriveInput;
+using bitsim::dynamics::DiffDriveKinematics;
 using bitsim::dynamics::SysState;
 using bitsim::utils::IterationCounter;
 using bitsim::utils::io::CSVWriter;
@@ -107,12 +107,12 @@ int main()
     motion_control_error[0] = 0.0;
     motion_control_error[1] = 0.0;
 
-    DiffDriveDynamics exact_motion_model(dt);
-    DiffDriveDynamics motion_model(dt);
+    DiffDriveKinematics exact_motion_model(dt);
+    DiffDriveKinematics motion_model(dt);
 
     ObservationModel observation;
 
-    ExtendedKalmanFilter<DiffDriveDynamics, ObservationModel> ekf(motion_model, observation);
+    ExtendedKalmanFilter<DiffDriveKinematics, ObservationModel> ekf(motion_model, observation);
 
     DynMat<real_t> R = DynMat<real_t>::Zero(2, 2);
     R(0, 0) = 1.0;

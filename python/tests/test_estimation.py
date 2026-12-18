@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from bitsim.dynamics import DiffDriveDynamics
+from bitsim.dynamics import DiffDriveKinematics
 from bitsim.estimation import (Box2d, DiffDriveEKF, DiffDriveMap, DiffDriveOdometry, EKFSlam,
                                ExtendedKalmanFilter, GyroHeading, KalmanFilter, ObservationModel)
 from bitsim.trajectory import RoundedRectangle
@@ -89,7 +89,7 @@ def test_kalman_filter_rejects_matrices_of_the_wrong_size():
 
 def test_extended_kalman_filter_follows_a_measured_position():
     # a robot believed at the origin, measured at (1, 0.5): the estimate moves towards it
-    model = DiffDriveDynamics(dt=0.1)
+    model = DiffDriveKinematics(dt=0.1)
     position = ObservationModel(h=lambda x: x[:2],
                                 jacobian=lambda x: np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]))
     ekf = ExtendedKalmanFilter(model, position)

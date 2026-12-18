@@ -4,7 +4,7 @@ A differential drive robot has two wheels on one axle, each with its own motor; 
 turning them at the same speed and turns by turning them at different speeds. Its state in the
 plane is where the centre of its axle is and which way it faces, \f$(x, y, \theta)\f$, and it is
 driven by its speed \f$v\f$ and its rate of turn \f$\omega\f$. This example drives it with
-\ref bitsim::dynamics::DiffDriveDynamics "DiffDriveDynamics": straight, and then a quarter of a
+\ref bitsim::dynamics::DiffDriveKinematics "DiffDriveKinematics": straight, and then a quarter of a
 circle.
 
 ## What you need

@@ -1,9 +1,9 @@
 // bitsim.dynamics: the motion models
 #include "common.h"
 
-#include "bitsim/dynamics/bicycle_vehicle_model_dynamics.h"
+#include "bitsim/dynamics/bicycle_kinematics.h"
 #include "bitsim/dynamics/cart_pole_dynamics.h"
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/dynamics/fixed_wing_dynamics.h"
 #include "bitsim/dynamics/fixed_wing_trim.h"
 #include "bitsim/dynamics/planar_quadrotor_dynamics.h"
@@ -464,86 +464,83 @@ void bind_planar_quadrotor(py::module_ &m)
 void bind_ground_vehicles(py::module_ &m)
 {
     const auto planar_state = [](const py::object &state) {
-        return state.is_none() ? DiffDriveDynamics::make_state() : to_state<3>(state, PLANAR_STATE);
+        return state.is_none() ? DiffDriveKinematics::make_state()
+                               : to_state<3>(state, PLANAR_STATE);
     };
 
-    py::class_<DiffDriveDynamics>(
-        m, "DiffDriveDynamics",
+    py::class_<DiffDriveKinematics>(
+        m, "DiffDriveKinematics",
         "Kinematic differential-drive robot; the state is X, Y, Theta. step(v, w) drives an arc "
         "for dt with the speed [m/s] and the rate of turn [rad/s]; errors=(e_d, e_phi) are added "
         "to "
         "the distance and the turn")
         .def(py::init([planar_state](real_t dt, const py::object &state)
-                      { return std::make_unique<DiffDriveDynamics>(dt, planar_state(state)); }),
+                      { return std::make_unique<DiffDriveKinematics>(dt, planar_state(state)); }),
              py::arg("dt") = 0.01, py::arg("state") = py::none())
         .def(
             "step",
-            [](DiffDriveDynamics &self, real_t v, real_t w, std::optional<real_t> dt,
+            [](DiffDriveKinematics &self, real_t v, real_t w, std::optional<real_t> dt,
                const std::array<real_t, 2> &errors) {
                 self.step({v, w, errors}, dt.value_or(self.dt()));
             },
             py::arg("v"), py::arg("w"), py::arg("dt") = py::none(),
             py::arg("errors") = std::array<real_t, 2>{0.0, 0.0},
             "One step of dt, the model's own if not given; it also sets the Jacobians F and L")
-        .def("matrix", &DiffDriveDynamics::get_matrix, py::arg("name"),
+        .def("matrix", &DiffDriveKinematics::get_matrix, py::arg("name"),
              "F or L, the Jacobians of the last step")
         .def_static(
             "from_wheel_speeds",
             [](real_t w_right, real_t w_left, real_t r, real_t l)
             {
-                const auto u = DiffDriveDynamics::from_wheel_speeds(w_right, w_left, r, l);
+                const auto u = DiffDriveKinematics::from_wheel_speeds(w_right, w_left, r, l);
                 return std::make_pair(u.v, u.w);
             },
             py::arg("w_right"), py::arg("w_left"), py::arg("r"), py::arg("l"),
             "(v, w) for the wheel speeds [rad/s], the wheel radius r and the distance between the "
             "wheels l [m]")
-        .def_property("dt", &DiffDriveDynamics::dt, &DiffDriveDynamics::set_dt)
-        .def_property("x", &DiffDriveDynamics::x,
-                      [](DiffDriveDynamics &self, real_t x) { self.state()[0] = x; })
-        .def_property("y", &DiffDriveDynamics::y,
-                      [](DiffDriveDynamics &self, real_t y) { self.state()[1] = y; })
-        .def_property("theta", &DiffDriveDynamics::theta,
-                      [](DiffDriveDynamics &self, real_t theta) { self.state()[2] = theta; })
-        .def_property_readonly("velocity", &DiffDriveDynamics::velocity)
-        .def_property_readonly("angular_velocity", &DiffDriveDynamics::angular_velocity)
-        .def_property_readonly("time", &DiffDriveDynamics::time)
-        .def_property_readonly("state",
-                               [](const DiffDriveDynamics &self) { return to_dict(self.state()); });
+        .def_property("dt", &DiffDriveKinematics::dt, &DiffDriveKinematics::set_dt)
+        .def_property("x", &DiffDriveKinematics::x,
+                      [](DiffDriveKinematics &self, real_t x) { self.state()[0] = x; })
+        .def_property("y", &DiffDriveKinematics::y,
+                      [](DiffDriveKinematics &self, real_t y) { self.state()[1] = y; })
+        .def_property("theta", &DiffDriveKinematics::theta,
+                      [](DiffDriveKinematics &self, real_t theta) { self.state()[2] = theta; })
+        .def_property_readonly("velocity", &DiffDriveKinematics::velocity)
+        .def_property_readonly("angular_velocity", &DiffDriveKinematics::angular_velocity)
+        .def_property_readonly("time", &DiffDriveKinematics::time)
+        .def_property_readonly("state", [](const DiffDriveKinematics &self)
+                               { return to_dict(self.state()); });
 
-    py::class_<BicycleVehicleModelDynamicsConfig>(m, "BicycleVehicleModelDynamicsConfig")
+    py::class_<BicycleKinematicsConfig>(m, "BicycleKinematicsConfig")
         .def(py::init(
                  [](real_t dt, real_t L) {
-                     return BicycleVehicleModelDynamicsConfig{dt, L};
+                     return BicycleKinematicsConfig{dt, L};
                  }),
              py::arg("dt"), py::arg("L"))
-        .def_readwrite("dt", &BicycleVehicleModelDynamicsConfig::dt)
-        .def_readwrite("L", &BicycleVehicleModelDynamicsConfig::L, "wheelbase [m]");
+        .def_readwrite("dt", &BicycleKinematicsConfig::dt)
+        .def_readwrite("L", &BicycleKinematicsConfig::L, "wheelbase [m]");
 
-    py::class_<BicycleVehicleModelDynamics>(
-        m, "BicycleVehicleModelDynamics",
+    py::class_<BicycleKinematics>(
+        m, "BicycleKinematics",
         "Kinematic bicycle; the state is X, Y, Theta. step(v, delta) with the speed [m/s] and the "
         "steering angle [rad]; errors=(e_v, e_delta) are added to them")
-        .def(py::init(
-                 [planar_state](const BicycleVehicleModelDynamicsConfig &config,
-                                const py::object &state) {
-                     return std::make_unique<BicycleVehicleModelDynamics>(config,
-                                                                          planar_state(state));
-                 }),
+        .def(py::init([planar_state](const BicycleKinematicsConfig &config, const py::object &state)
+                      { return std::make_unique<BicycleKinematics>(config, planar_state(state)); }),
              py::arg("config"), py::arg("state") = py::none())
         .def(
             "step",
-            [](BicycleVehicleModelDynamics &self, real_t v, real_t delta, std::optional<real_t> dt,
+            [](BicycleKinematics &self, real_t v, real_t delta, std::optional<real_t> dt,
                const std::array<real_t, 2> &errors) {
                 self.step({v, delta, errors}, dt.value_or(self.config().dt));
             },
             py::arg("v"), py::arg("delta"), py::arg("dt") = py::none(),
             py::arg("errors") = std::array<real_t, 2>{0.0, 0.0},
             "One step of dt, config.dt if not given; it also sets the Jacobians F and L")
-        .def("matrix", &BicycleVehicleModelDynamics::get_matrix, py::arg("name"),
+        .def("matrix", &BicycleKinematics::get_matrix, py::arg("name"),
              "F or L, the Jacobians of the last step")
-        .def_property_readonly("time", &BicycleVehicleModelDynamics::time)
-        .def_property_readonly("state", [](const BicycleVehicleModelDynamics &self)
-                               { return to_dict(self.state()); });
+        .def_property_readonly("time", &BicycleKinematics::time)
+        .def_property_readonly("state",
+                               [](const BicycleKinematics &self) { return to_dict(self.state()); });
 }
 
 } // namespace

@@ -1,5 +1,5 @@
-#ifndef BITSIM_DYNAMICS_DIFF_DRIVE_DYNAMICS_H
-#define BITSIM_DYNAMICS_DIFF_DRIVE_DYNAMICS_H
+#ifndef BITSIM_DYNAMICS_DIFF_DRIVE_KINEMATICS_H
+#define BITSIM_DYNAMICS_DIFF_DRIVE_KINEMATICS_H
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
@@ -14,7 +14,7 @@ namespace dynamics
 {
 
 ///
-/// @brief The input of DiffDriveDynamics: the speed, the rate of turn, and the errors added to
+/// @brief The input of DiffDriveKinematics: the speed, the rate of turn, and the errors added to
 /// the step
 ///
 struct DiffDriveInput
@@ -50,7 +50,7 @@ struct DiffDriveInput
 /// euler_step() is the cruder forward Euler step, which moves along the heading and then turns,
 /// and from_wheel_speeds() turns the speeds of the two wheels into v and w.
 ///
-class DiffDriveDynamics
+class DiffDriveKinematics
 {
   public:
     using state_type = SysState<3>;
@@ -85,7 +85,7 @@ class DiffDriveDynamics
     /// @param dt The time step of evaluate() [s]
     /// @param state Where the robot starts
     ///
-    explicit DiffDriveDynamics(real_t dt = 0.01, const state_type &state = make_state());
+    explicit DiffDriveKinematics(real_t dt = 0.01, const state_type &state = make_state());
 
     ///
     /// @brief Drive for dt [s] with the input held, and set F and L to the Jacobians of the step
@@ -142,4 +142,4 @@ class DiffDriveDynamics
 } // namespace dynamics
 } // namespace bitsim
 
-#endif // BITSIM_DYNAMICS_DIFF_DRIVE_DYNAMICS_H
+#endif // BITSIM_DYNAMICS_DIFF_DRIVE_KINEMATICS_H

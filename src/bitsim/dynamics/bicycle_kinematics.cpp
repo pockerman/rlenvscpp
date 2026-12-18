@@ -1,4 +1,4 @@
-#include "bitsim/dynamics/bicycle_vehicle_model_dynamics.h"
+#include "bitsim/dynamics/bicycle_kinematics.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -8,20 +8,18 @@ namespace bitsim
 namespace dynamics
 {
 
-BicycleVehicleModelDynamics::state_type BicycleVehicleModelDynamics::make_state(real_t x, real_t y,
-                                                                                real_t theta)
+BicycleKinematics::state_type BicycleKinematics::make_state(real_t x, real_t y, real_t theta)
 {
     return state_type({std::make_pair(std::string("X"), x), std::make_pair(std::string("Y"), y),
                        std::make_pair(std::string("Theta"), theta)});
 }
 
-BicycleVehicleModelDynamics::BicycleVehicleModelDynamics(
-    const BicycleVehicleModelDynamicsConfig &config, const state_type &state)
+BicycleKinematics::BicycleKinematics(const BicycleKinematicsConfig &config, const state_type &state)
     : config_(config), state_(state), f_(matrix_type::Identity(3, 3)), l_(matrix_type::Zero(3, 2))
 {
 }
 
-void BicycleVehicleModelDynamics::step(const BicycleInput &input, real_t dt)
+void BicycleKinematics::step(const BicycleInput &input, real_t dt)
 {
     // the Jacobians are those of this step, at the state before it
     update_jacobians_(input, dt);
@@ -35,15 +33,13 @@ void BicycleVehicleModelDynamics::step(const BicycleInput &input, real_t dt)
     time_ += dt;
 }
 
-BicycleVehicleModelDynamics::state_type &
-BicycleVehicleModelDynamics::evaluate(const BicycleInput &input)
+BicycleKinematics::state_type &BicycleKinematics::evaluate(const BicycleInput &input)
 {
     step(input, config_.dt);
     return state_;
 }
 
-const BicycleVehicleModelDynamics::matrix_type &
-BicycleVehicleModelDynamics::get_matrix(const std::string &name) const
+const BicycleKinematics::matrix_type &BicycleKinematics::get_matrix(const std::string &name) const
 {
     if (name == "F")
     {
@@ -53,11 +49,10 @@ BicycleVehicleModelDynamics::get_matrix(const std::string &name) const
     {
         return l_;
     }
-    throw std::invalid_argument("BicycleVehicleModelDynamics has the matrices F and L, not " +
-                                name);
+    throw std::invalid_argument("BicycleKinematics has the matrices F and L, not " + name);
 }
 
-void BicycleVehicleModelDynamics::update_jacobians_(const BicycleInput &input, real_t dt)
+void BicycleKinematics::update_jacobians_(const BicycleInput &input, real_t dt)
 {
     // F = d(x', y', theta') / d(x, y, theta) and L = d(x', y', theta') / d(e0, e1), the errors in
     // the speed and in the steering angle

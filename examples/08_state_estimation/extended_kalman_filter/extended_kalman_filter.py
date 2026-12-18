@@ -1,6 +1,6 @@
 """The extended Kalman filter of a differential drive robot that drives straight and turns.
 
-The motion model is DiffDriveDynamics; the observation model measures the position (x, y) of
+The motion model is DiffDriveKinematics; the observation model measures the position (x, y) of
 the robot. The filter runs for 150 s in steps of 0.5 s, turning by 45 degrees a second at steps
 50, 100 and 150.
 
@@ -14,7 +14,7 @@ import math
 
 import numpy as np
 
-from bitsim.dynamics import DiffDriveDynamics
+from bitsim.dynamics import DiffDriveKinematics
 from bitsim.estimation import ExtendedKalmanFilter, ObservationModel
 
 H = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
@@ -37,8 +37,8 @@ def main():
 
     # the robot as it really moves, and the motion model of the filter, whose steps also work out
     # the Jacobians the filter needs
-    exact_motion_model = DiffDriveDynamics(dt=dt)
-    motion_model = DiffDriveDynamics(dt=dt)
+    exact_motion_model = DiffDriveKinematics(dt=dt)
+    motion_model = DiffDriveKinematics(dt=dt)
 
     # the sensor measures the position: h(x) = (x, y), with H its Jacobian
     observation = ObservationModel(h=lambda x: H @ x, jacobian=lambda x: H)

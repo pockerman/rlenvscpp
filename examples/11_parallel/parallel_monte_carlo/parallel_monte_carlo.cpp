@@ -13,7 +13,7 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/dynamics/system_state.h"
 #include "bitsim/utils/concurrency/parallel.h"
 #include "bitsim/utils/io/print_utils.h"
@@ -34,7 +34,7 @@ namespace parallel_monte_carlo
 
 using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::dynamics::DiffDriveDynamics;
+using bitsim::dynamics::DiffDriveKinematics;
 using bitsim::dynamics::SysState;
 using namespace bitsim::utils::concurrency;
 
@@ -71,11 +71,11 @@ End lap(uint_t run)
         {
             const real_t v = V * (1.0 + speed_error(rng));
             state =
-                DiffDriveDynamics::euler_step(state, {v, bias + rate_error(rng), {0.0, 0.0}}, DT);
+                DiffDriveKinematics::euler_step(state, {v, bias + rate_error(rng), {0.0, 0.0}}, DT);
         }
         for (uint_t k = 0; k < n_turn; ++k)
         {
-            state = DiffDriveDynamics::euler_step(
+            state = DiffDriveKinematics::euler_step(
                 state, {0.0, W + bias + rate_error(rng), {0.0, 0.0}}, DT);
         }
     }
@@ -119,11 +119,11 @@ void run(uint_t n_runs)
         {
             for (uint_t k = 0; k < 400; ++k)
             {
-                state = DiffDriveDynamics::euler_step(state, {V, 0.0, {0.0, 0.0}}, DT);
+                state = DiffDriveKinematics::euler_step(state, {V, 0.0, {0.0, 0.0}}, DT);
             }
             for (uint_t k = 0; k < 100; ++k)
             {
-                state = DiffDriveDynamics::euler_step(state, {0.0, W, {0.0, 0.0}}, DT);
+                state = DiffDriveKinematics::euler_step(state, {0.0, W, {0.0, 0.0}}, DT);
             }
         }
         std::cout << "  the robot ends " << std::hypot(state[0], state[1])

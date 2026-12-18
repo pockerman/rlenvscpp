@@ -1,12 +1,12 @@
-// The kinematics of a differential drive robot with DiffDriveDynamics: the robot drives straight,
+// The kinematics of a differential drive robot with DiffDriveKinematics: the robot drives straight,
 // then a quarter of a circle, and the example compares where it ends up with where the geometry
 // of a circle says it should be.
 //
 // Usage: diff_drive_kinematics
 
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/diff_drive_dynamics.h"
 #include "bitsim/utils/io/print_utils.h"
 
 #include <array>
@@ -30,7 +30,7 @@ DiffDriveInput command(real_t v, real_t w)
     return {v, w, {0.0, 0.0}};
 }
 
-void print_pose(const std::string &label, const DiffDriveDynamics &robot)
+void print_pose(const std::string &label, const DiffDriveKinematics &robot)
 {
     std::cout << "  " << label << ": x = " << std::fixed << std::setprecision(3) << clean(robot.x())
               << " m, y = " << clean(robot.y()) << " m, theta = " << std::setprecision(1)
@@ -40,7 +40,7 @@ void print_pose(const std::string &label, const DiffDriveDynamics &robot)
 void run()
 {
     const real_t dt = 0.1;
-    DiffDriveDynamics robot;
+    DiffDriveKinematics robot;
 
     print_title("1. Straight ahead");
     print_pose("start", robot);

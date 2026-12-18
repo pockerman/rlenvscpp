@@ -35,7 +35,7 @@ struct EKFUpdateResult
  * as `get_matrix("F")`, with respect to the state, and `get_matrix("L")`, with respect to the
  * process noise. The state has `as_vector()`, as a SysState does.
  *
- * DiffDriveDynamics and BicycleVehicleModelDynamics are such models, and so are the models of
+ * DiffDriveKinematics and BicycleKinematics are such models, and so are the models of
  * DiffDriveEKF and EKFSlam.
  */
 template <typename Model>

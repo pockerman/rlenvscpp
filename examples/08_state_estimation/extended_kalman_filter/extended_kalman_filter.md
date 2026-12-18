@@ -14,7 +14,7 @@ Nothing beyond bitsim itself; Python with `matplotlib` for the plots. See \ref b
 
 ## The motion model
 
-\ref bitsim::dynamics::DiffDriveDynamics "DiffDriveDynamics" is the model of the robot, see
+\ref bitsim::dynamics::DiffDriveKinematics "DiffDriveKinematics" is the model of the robot, see
 \ref bitsim_example_diff_drive_kinematics. Its state is \f$(x, y, \theta)\f$ and its input the speed
 \f$v\f$ and the rate of turn \f$\omega\f$. Over a step of \f$\Delta t\f$ it drives an arc of length
 \f$d = v\Delta t + e_0\f$ and turns by \f$\phi = \omega\Delta t + e_1\f$, where \f$e_0\f$ and

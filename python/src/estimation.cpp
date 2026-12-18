@@ -4,7 +4,7 @@
 
 #include "bitsim/estimation/magnetometer_calibration.h"
 
-#include "bitsim/dynamics/diff_drive_dynamics.h"
+#include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/estimation/diff_drive_ekf.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/estimation/ekf_slam.h"
@@ -354,11 +354,11 @@ void bind_filters(py::module_ &m)
                       std::optional<DynMat<real_t>>>(),
              py::arg("h"), py::arg("jacobian"), py::arg("M") = py::none());
 
-    using EKF = ExtendedKalmanFilter<dynamics::DiffDriveDynamics, PyObservationModel>;
+    using EKF = ExtendedKalmanFilter<dynamics::DiffDriveKinematics, PyObservationModel>;
     py::class_<EKF>(m, "ExtendedKalmanFilter",
-                    "The extended Kalman filter of a DiffDriveDynamics motion model, corrected "
+                    "The extended Kalman filter of a DiffDriveKinematics motion model, corrected "
                     "with an ObservationModel. Both must outlive it; the filter keeps them")
-        .def(py::init<dynamics::DiffDriveDynamics &, const PyObservationModel &>(),
+        .def(py::init<dynamics::DiffDriveKinematics &, const PyObservationModel &>(),
              py::arg("motion_model"), py::arg("observation_model"), py::keep_alive<1, 2>(),
              py::keep_alive<1, 3>())
         .def(

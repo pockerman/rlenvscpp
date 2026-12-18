@@ -1,6 +1,6 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/dynamics/bicycle_vehicle_model_dynamics.h"
+#include "bitsim/dynamics/bicycle_kinematics.h"
 #include "bitsim/dynamics/motion_model.h"
 #include "bitsim/dynamics/system_state.h"
 #include "bitsim/estimation/extended_kalman_filter.h"
@@ -14,13 +14,13 @@
 namespace
 {
 using bitsim::real_t;
-using bitsim::dynamics::BicycleVehicleModelDynamics;
+using bitsim::dynamics::BicycleKinematics;
 using bitsim::dynamics::BicycleInput;
-using bitsim::dynamics::BicycleVehicleModelDynamicsConfig;
+using bitsim::dynamics::BicycleKinematicsConfig;
 using bitsim::dynamics::SysState;
 
-static_assert(bitsim::dynamics::motion_model<BicycleVehicleModelDynamics, BicycleInput>);
-static_assert(bitsim::estimation::ekf_motion_model<BicycleVehicleModelDynamics>);
+static_assert(bitsim::dynamics::motion_model<BicycleKinematics, BicycleInput>);
+static_assert(bitsim::estimation::ekf_motion_model<BicycleKinematics>);
 
 const real_t PI = bitsim::consts::maths::PI;
 
@@ -31,14 +31,14 @@ BicycleInput input(real_t v, real_t delta, std::array<real_t, 2> errors = {})
 
 SysState<3> state(real_t x, real_t y, real_t theta)
 {
-    return BicycleVehicleModelDynamics::make_state(x, y, theta);
+    return BicycleKinematics::make_state(x, y, theta);
 }
 } // namespace
 
-TEST(TestBicycleDynamics, DrivesStraightWithTheWheelStraight)
+TEST(TestBicycleKinematics, DrivesStraightWithTheWheelStraight)
 {
     auto s = state(1.0, 2.0, PI / 4.0);
-    BicycleVehicleModelDynamics model({0.01, 0.5}, s);
+    BicycleKinematics model({0.01, 0.5}, s);
     for (int k = 0; k < 100; ++k)
     {
         model.evaluate(input(2.0, 0.0));
@@ -49,7 +49,7 @@ TEST(TestBicycleDynamics, DrivesStraightWithTheWheelStraight)
     EXPECT_NEAR(model.get_state()[2], PI / 4.0, 1.0e-12);
 }
 
-TEST(TestBicycleDynamics, TurnsAtVTanDeltaOverL)
+TEST(TestBicycleKinematics, TurnsAtVTanDeltaOverL)
 {
     // The heading changes at v tan(delta) / L, so a full circle takes 2 pi L / (v tan(delta))
     const real_t L = 0.5;
@@ -57,7 +57,7 @@ TEST(TestBicycleDynamics, TurnsAtVTanDeltaOverL)
     const real_t delta = 0.3;
     const real_t dt = 1.0e-4;
     auto s = state(0.0, 0.0, 0.0);
-    BicycleVehicleModelDynamics model({dt, L}, s);
+    BicycleKinematics model({dt, L}, s);
     const int n = static_cast<int>(std::round(2.0 * PI * L / (v * std::tan(delta)) / dt));
     for (int k = 0; k < n; ++k)
     {
@@ -69,14 +69,14 @@ TEST(TestBicycleDynamics, TurnsAtVTanDeltaOverL)
     EXPECT_NEAR(model.get_state()[1], 0.0, 1.0e-3);
 }
 
-TEST(TestBicycleDynamics, JacobiansMatchFiniteDifferences)
+TEST(TestBicycleKinematics, JacobiansMatchFiniteDifferences)
 {
-    const BicycleVehicleModelDynamicsConfig config{0.1, 0.5};
+    const BicycleKinematicsConfig config{0.1, 0.5};
     const auto u = input(1.5, 0.2, {0.05, -0.02});
     const std::array<real_t, 3> x0{0.3, -0.4, 0.7};
 
     auto s = state(x0[0], x0[1], x0[2]);
-    BicycleVehicleModelDynamics model(config, s);
+    BicycleKinematics model(config, s);
     // the Jacobians of a step are those at the state before it
     model.evaluate(u);
     const auto F = model.get_matrix("F");
@@ -86,7 +86,7 @@ TEST(TestBicycleDynamics, JacobiansMatchFiniteDifferences)
     const auto step = [&](std::array<real_t, 3> x, std::array<real_t, 2> e)
     {
         auto si = state(x[0], x[1], x[2]);
-        BicycleVehicleModelDynamics m(config, si);
+        BicycleKinematics m(config, si);
         m.evaluate(input(1.5, 0.2, e));
         return std::array<real_t, 3>{m.get_state()[0], m.get_state()[1], m.get_state()[2]};
     };
@@ -121,9 +121,9 @@ TEST(TestBicycleDynamics, JacobiansMatchFiniteDifferences)
     }
 }
 
-TEST(TestBicycleDynamics, StepsByAnyTimeAndKeepsTheTime)
+TEST(TestBicycleKinematics, StepsByAnyTimeAndKeepsTheTime)
 {
-    BicycleVehicleModelDynamics model({0.1, 0.5});
+    BicycleKinematics model({0.1, 0.5});
     model.evaluate(input(1.0, 0.0));
     model.step(input(1.0, 0.0), 0.3);
     EXPECT_NEAR(model.time(), 0.4, 1.0e-12);
