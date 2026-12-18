@@ -1,5 +1,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/pose3d.h"
+#include "bitsim/sensors/camera_line_detection.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/pinhole_camera.h"
 
@@ -15,11 +17,14 @@ namespace
 {
 
 using bitsim::real_t;
+using bitsim::RealColVec3d;
+using bitsim::geometry::Pose3D;
 using bitsim::sensors::DownwardCamera;
 using bitsim::sensors::FloorImage;
 using bitsim::sensors::PinholeCamera;
 
 const real_t PI = bitsim::consts::maths::PI;
+const real_t DEG = PI / 180.0;
 
 // A floor 6 m x 4 m, 1 cm per pixel, with a pattern that changes everywhere: any error in where
 // a camera looks shows in its image
@@ -37,8 +42,8 @@ PinholeCamera::Config straight_down()
     PinholeCamera::Config c;
     c.image_width = 160;
     c.image_height = 120;
-    c.height = 0.5;
-    c.field_of_view = 2.0 * std::atan(0.2 / c.height);
+    c.up = 0.5;
+    c.field_of_view = 2.0 * std::atan(0.2 / c.up);
     c.forward = 0.35;
     c.tilt = 0.5 * PI;
     return c;
@@ -47,11 +52,17 @@ PinholeCamera::Config straight_down()
 PinholeCamera::Config tilted(real_t tilt_degrees)
 {
     PinholeCamera::Config c;
-    c.height = 0.2;
+    c.up = 0.2;
     c.forward = 0.1;
-    c.tilt = tilt_degrees * PI / 180.0;
-    c.field_of_view = 60.0 * PI / 180.0;
+    c.tilt = tilt_degrees * DEG;
+    c.field_of_view = 60.0 * DEG;
     return c;
+}
+
+// A dark line 4 cm wide along x through y = 0.05
+FloorImage floor_with_line()
+{
+    return FloorImage::draw(6.0, 4.0, 0.005, [](real_t, real_t y) { return std::abs(y - 0.05) < 0.02; });
 }
 
 } // namespace
@@ -67,7 +78,7 @@ TEST(TestPinholeCamera, StraightDownItSeesWhatADownwardCameraSees)
                              std::array<real_t, 3>{-1.2, 0.9, -2.5}})
     {
         const cv::Mat a = downward.view(floor, pose[0], pose[1], pose[2]);
-        const cv::Mat b = pinhole.view(floor, pose[0], pose[1], pose[2]);
+        const cv::Mat b = pinhole.view(floor, Pose3D::planar(pose[0], pose[1], pose[2]));
         ASSERT_EQ(a.size(), b.size());
         // OpenCV interpolates at 1/32 of a pixel, and the affine and the perspective warp round
         // to it on their own: at the pattern's sharp edges a pixel may then differ by a step of
@@ -85,107 +96,82 @@ TEST(TestPinholeCamera, StraightDownItSeesWhatADownwardCameraSees)
     {
         for (const real_t row : {0.0, 60.0, 119.0})
         {
-            const auto p = pinhole.to_robot(column, row);
+            const auto p = pinhole.model().floor_point(column, row, Pose3D());
             ASSERT_TRUE(p.has_value());
             const auto q = downward.to_robot(column, row);
-            EXPECT_NEAR((*p)[0], q[0], 1.0e-12);
-            EXPECT_NEAR((*p)[1], q[1], 1.0e-12);
-        }
-    }
-    EXPECT_TRUE(std::isinf(pinhole.horizon_row()));
-}
-
-TEST(TestPinholeCamera, PixelsAndFloorPointsGoBothWays)
-{
-    for (const real_t tilt : {15.0, 40.0, 90.0})
-    {
-        auto config = tilted(tilt);
-        config.yaw = 0.3;
-        config.left = -0.05;
-        const PinholeCamera camera(config);
-        for (const real_t column : {0.0, 80.0, 159.0})
-        {
-            for (const real_t row : {70.0, 100.0, 119.0})
-            {
-                const auto p = camera.to_robot(column, row);
-                ASSERT_TRUE(p.has_value()) << "tilt " << tilt << ", row " << row;
-                const auto pixel = camera.to_pixel((*p)[0], (*p)[1]);
-                ASSERT_TRUE(pixel.has_value());
-                EXPECT_NEAR((*pixel)[0], column, 1.0e-9);
-                EXPECT_NEAR((*pixel)[1], row, 1.0e-9);
-            }
+            EXPECT_NEAR(p->x(), q[0], 1.0e-12);
+            EXPECT_NEAR(p->y(), q[1], 1.0e-12);
         }
     }
 }
 
-TEST(TestPinholeCamera, TheMiddleOfTheImageLooksWhereTheTiltPoints)
+TEST(TestPinholeCamera, WhereItSeesNoFloorItSeesTheSky)
 {
-    // At height h tilted t below the horizontal, the optical axis meets the floor h / tan(t)
-    // ahead of the camera
-    const auto config = tilted(30.0);
-    const PinholeCamera camera(config);
-    const auto p = camera.to_robot(79.5, 59.5);
-    ASSERT_TRUE(p.has_value());
-    EXPECT_NEAR((*p)[0], config.forward + config.height / std::tan(config.tilt), 1.0e-12);
-    EXPECT_NEAR((*p)[1], 0.0, 1.0e-12);
-
-    // Turned to the left, it looks to the left
-    auto turned = config;
-    turned.yaw = 0.5 * PI;
-    const auto q = PinholeCamera(turned).to_robot(79.5, 59.5);
-    ASSERT_TRUE(q.has_value());
-    EXPECT_NEAR((*q)[0], config.forward, 1.0e-12);
-    EXPECT_NEAR((*q)[1], config.height / std::tan(config.tilt), 1.0e-12);
-
-    // Further up the image is further away; the left of the image is the robot's left
-    const auto far = camera.to_robot(79.5, 40.0);
-    const auto left = camera.to_robot(10.0, 59.5);
-    ASSERT_TRUE(far && left);
-    EXPECT_GT((*far)[0], (*p)[0]);
-    EXPECT_GT((*left)[1], 0.0);
-}
-
-TEST(TestPinholeCamera, AboveTheHorizonItSeesTheSky)
-{
-    // Looking straight ahead the horizon is the middle of the image
-    const PinholeCamera level(tilted(0.0));
-    EXPECT_NEAR(level.horizon_row(), 59.5, 1.0e-12);
-    EXPECT_FALSE(level.to_robot(80.0, 50.0).has_value());
-    EXPECT_TRUE(level.to_robot(80.0, 70.0).has_value());
-    // A point behind the camera is in no pixel
-    EXPECT_FALSE(level.to_pixel(-1.0, 0.0).has_value());
-
-    // Tilted down by 10 degrees the horizon rises by f tan(10 degrees)
     auto config = tilted(10.0);
     config.sky = 0.5;
     const PinholeCamera camera(config);
-    const real_t horizon = 59.5 - camera.focal_length() * std::tan(config.tilt);
-    EXPECT_NEAR(camera.horizon_row(), horizon, 1.0e-9);
-
     const auto floor = patterned_floor();
-    const cv::Mat image = camera.view(floor, 0.0, 0.0, 0.0);
-    const int last_sky_row = static_cast<int>(std::floor(horizon));
-    for (int r = 0; r <= last_sky_row; ++r)
+
+    // On the ground, the rows on or above the horizon are the sky; below, the floor's pattern shows
+    const cv::Mat image = camera.view(floor, Pose3D());
+    const real_t horizon = 59.5 - camera.model().focal_length() * std::tan(config.tilt);
+    for (int r = 0; r <= static_cast<int>(std::floor(horizon)); ++r)
     {
         EXPECT_EQ(cv::countNonZero(image.row(r) != 128), 0) << "row " << r;
     }
-    // Below, the floor's pattern shows
     EXPECT_GT(cv::countNonZero(image.row(110) != 128), 0);
+
+    // On a drone that rolls, the sky is where the floor mask says there is no floor
+    const Pose3D rolled =
+        Pose3D::from_yaw_pitch_roll(RealColVec3d(0.5, 0.0, 1.5), 0.3, 0.0, 20.0 * DEG);
+    const cv::Mat tilted_view = camera.view(floor, rolled);
+    const cv::Mat mask = bitsim::sensors::floor_mask(camera.model(), rolled);
+    EXPECT_GT(cv::countNonZero(mask), 0);
+    EXPECT_LT(cv::countNonZero(mask), static_cast<int>(mask.total()));
+    cv::Mat sky;
+    cv::bitwise_not(mask, sky);
+    cv::Mat not_sky;
+    cv::bitwise_and(tilted_view != 128, sky, not_sky);
+    EXPECT_EQ(cv::countNonZero(not_sky), 0);
+    for (int r = 0; r < mask.rows; r += 7)
+    {
+        for (int c = 0; c < mask.cols; c += 7)
+        {
+            EXPECT_EQ(mask.at<uchar>(r, c) != 0,
+                      camera.model().floor_point(c, r, rolled).has_value())
+                << c << ", " << r;
+        }
+    }
+
+    // Under the floor it sees only sky
+    const Pose3D underground{RealColVec3d(0.0, 0.0, -1.0), bitsim::RealMat3d::Identity()};
+    EXPECT_EQ(cv::countNonZero(camera.view(floor, underground) != 128), 0);
 }
 
-TEST(TestPinholeCamera, FindsALineAhead)
+TEST(TestPinholeCamera, FindsALineAheadOnTheGroundAndFromADrone)
 {
-    // A dark line 4 cm wide along x through y = 0.05, seen from a camera tilted by 35 degrees
-    const auto floor =
-        FloorImage::draw(6.0, 4.0, 0.005, [](real_t, real_t y) { return std::abs(y - 0.05) < 0.02; });
+    const auto floor = floor_with_line();
     const PinholeCamera camera(tilted(35.0));
-    const cv::Mat image = camera.view(floor, 0.0, 0.0, 0.0);
-    const auto points = camera.line_points(image);
+    const cv::Mat image = camera.view(floor, Pose3D());
+    const auto points = bitsim::sensors::dark_line_points(image, camera.model(), Pose3D());
     ASSERT_GE(points.size(), 3u);
     for (const auto &p : points)
     {
         EXPECT_GT(p[0], 0.1);
         EXPECT_NEAR(p[1], 0.05, 0.01);
+    }
+
+    // From a drone 1 m up, rolled and pitched, the points are on the line in the world
+    PinholeCamera::Config down = tilted(60.0);
+    const PinholeCamera drone_camera(down);
+    const Pose3D drone =
+        Pose3D::from_yaw_pitch_roll(RealColVec3d(-0.5, 0.2, 1.0), -0.2, 5.0 * DEG, 8.0 * DEG);
+    const cv::Mat from_above = drone_camera.view(floor, drone);
+    const auto seen = bitsim::sensors::dark_line_points(from_above, drone_camera.model(), drone);
+    ASSERT_GE(seen.size(), 3u);
+    for (const auto &p : seen)
+    {
+        EXPECT_NEAR(p[1], 0.05, 0.02);
     }
 }
 
@@ -199,7 +185,7 @@ TEST(TestPinholeCamera, IsReadAsASensor)
 
     camera.set_floor(std::make_shared<FloorImage>(patterned_floor()));
     EXPECT_THROW(camera.read_values(), std::logic_error);
-    camera.set_pose([]() { return std::array<real_t, 3>{0.5, 0.2, 1.0}; });
+    camera.set_pose([]() { return Pose3D::planar(0.5, 0.2, 1.0); });
     const auto &values = camera.read_values();
     ASSERT_EQ(values.size(), 160u * 120u);
     for (const real_t v : values)
@@ -214,13 +200,14 @@ TEST(TestPinholeCamera, ReadsItsConfigInDegreesAndChecksIt)
 {
     PinholeCamera::Config config;
     config.read(nlohmann::json{{"field_of_view", 90.0}, {"tilt", 30.0}, {"yaw", -15.0},
-                               {"height", 0.25}, {"image_width", 320}});
+                               {"roll", 5.0}, {"up", 0.25}, {"image_width", 320}});
     EXPECT_NEAR(config.field_of_view, 0.5 * PI, 1.0e-12);
     EXPECT_NEAR(config.tilt, PI / 6.0, 1.0e-12);
     EXPECT_NEAR(config.yaw, -PI / 12.0, 1.0e-12);
-    EXPECT_DOUBLE_EQ(config.height, 0.25);
+    EXPECT_NEAR(config.roll, PI / 36.0, 1.0e-12);
+    EXPECT_DOUBLE_EQ(config.up, 0.25);
     EXPECT_EQ(config.image_width, 320u);
-    EXPECT_NEAR(PinholeCamera(config).focal_length(), 160.0, 1.0e-9);
+    EXPECT_NEAR(PinholeCamera(config).model().focal_length(), 160.0, 1.0e-9);
 
     const auto bad = [](auto change)
     {
@@ -228,10 +215,12 @@ TEST(TestPinholeCamera, ReadsItsConfigInDegreesAndChecksIt)
         change(c);
         return c;
     };
-    EXPECT_THROW(PinholeCamera(bad([](auto &c) { c.height = 0.0; })), std::logic_error);
-    EXPECT_THROW(PinholeCamera(bad([](auto &c) { c.tilt = -0.1; })), std::logic_error);
+    EXPECT_THROW(PinholeCamera::validate_config(bad([](auto &c) { c.tilt = -2.0; })),
+                 std::logic_error);
     EXPECT_THROW(PinholeCamera(bad([](auto &c) { c.tilt = 2.0; })), std::logic_error);
     EXPECT_THROW(PinholeCamera(bad([](auto &c) { c.field_of_view = PI; })), std::logic_error);
     EXPECT_THROW(PinholeCamera(bad([](auto &c) { c.image_width = 0; })), std::logic_error);
     EXPECT_THROW(PinholeCamera(bad([](auto &c) { c.sky = 1.5; })), std::logic_error);
+    EXPECT_THROW(PinholeCamera(bad([](auto &c) { c.update_rate = 0.0; })), std::logic_error);
+    EXPECT_NO_THROW(PinholeCamera(bad([](auto &c) { c.tilt = -0.3; })));
 }

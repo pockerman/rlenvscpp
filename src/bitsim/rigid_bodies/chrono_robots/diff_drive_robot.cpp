@@ -9,6 +9,7 @@
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/lidar_sensor.h"
+#include "bitsim/sensors/pinhole_camera.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
 
 #include <chrono/collision/ChCollisionShapeSphere.h>
@@ -447,11 +448,17 @@ void CHRONO_DiffDriveRobot::load(const json &j)
     is_loaded_ = true;
 
 #ifdef BITSIM_OPENCV
-    // The cameras see the floor from the axle centre of the robot
+    // The cameras see the floor from the axle centre of the robot. A pinhole camera's mount is
+    // given from that point dropped to the floor: its `up` is its height above the floor
     const auto pose = [this]()
     {
         const auto centre = axle_center();
         return std::array<real_t, 3>{centre.x(), centre.y(), heading()};
+    };
+    const auto pose_on_floor = [this]()
+    {
+        const auto centre = axle_center();
+        return geometry::Pose3D::planar(centre.x(), centre.y(), heading());
     };
     for (const auto &sensor : sensor_manager_)
     {
@@ -461,7 +468,7 @@ void CHRONO_DiffDriveRobot::load(const json &j)
         }
         else if (auto pinhole = std::dynamic_pointer_cast<sensors::PinholeCamera>(sensor))
         {
-            pinhole->set_pose(pose);
+            pinhole->set_pose(pose_on_floor);
         }
     }
 #endif

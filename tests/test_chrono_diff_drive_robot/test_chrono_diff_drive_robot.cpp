@@ -369,7 +369,7 @@ TEST(TestChronoDiffDriveRobotSensors, BuildsAPinholeCameraAndTellsItWhereTheRobo
                                       {
                                           sensors["tilted-camera"] = {{"type", "pinhole-camera"},
                                                                       {"name", "TiltedCamera"},
-                                                                      {"height", 0.15},
+                                                                      {"up", 0.15},
                                                                       {"tilt", 45.0},
                                                                       {"field_of_view", 70.0},
                                                                       {"update_rate", 10.0}};

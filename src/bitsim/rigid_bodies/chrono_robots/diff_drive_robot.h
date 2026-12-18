@@ -16,7 +16,6 @@
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/lidar_sensor.h"
-#include "bitsim/sensors/pinhole_camera.h"
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"

@@ -8,13 +8,15 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
+#include "bitsim/geometry/pose3d.h"
 #include "bitsim/sensors/downward_camera.h"
+#include "bitsim/sensors/pinhole_camera_model.h"
 #include "bitsim/sensors/sensor_base.h"
 
 #include <opencv2/core.hpp>
 
-#include <array>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -26,28 +28,28 @@ namespace sensors
 
 /**
  * @class PinholeCamera
- * @brief A pinhole camera on a robot, mounted at any height and tilt, that looks at a flat floor.
+ * @brief A pinhole camera on a ground robot or a drone that takes pictures of a flat floor, with
+ * OpenCV.
  *
- * The camera has square pixels and a horizontal field of view; its focal length in pixels is
- * \f$f = (W / 2) / \tan(\mathrm{fov} / 2)\f$ for an image W pixels wide, and the optical axis goes
- * through the middle of the image. It is mounted `forward` metres ahead of the robot's reference
- * point, usually the centre of its axle, `left` metres to its left and `height` metres above the
- * floor, turned `yaw` to the left of the robot's heading and tilted `tilt` below the horizontal:
- * 0 looks straight ahead, \f$\pi/2\f$ straight down.
+ * Its geometry is a PinholeCameraModel, model(), which needs no image library: where its pixels
+ * look, and the homography from the floor to the image. The camera is mounted `forward`, `left`
+ * and `up` of the body's origin, turned `yaw` to the left, tilted `tilt` down and rolled `roll`, as
+ * PinholeCameraModel::mount_from says.
  *
- * The ray of each pixel meets the floor at one point, if it points below the horizon, and the map
- * from the floor to the image is a homography: view() samples a FloorImage with it, so it costs
- * the same whatever the pose. Rows on or above the horizon show the sky, `sky` in brightness.
- * The camera sees only the floor: bodies in a Chrono world do not show in it.
+ * view() warps a FloorImage with the homography, so a picture costs the same whatever the pose,
+ * and no 3D renderer is needed. Pixels that do not see the floor, above the horizon or with the
+ * camera below the floor, show the sky, `sky` in brightness. The camera sees only the floor:
+ * bodies in a Chrono world do not show in it.
  *
- * Looking straight down at the floor, the homography is a scale and a rotation, and the camera
- * sees what a DownwardCamera with the same footprint sees: a DownwardCamera is this camera with
- * tilt \f$\pi/2\f$. Tilted forward, it sees in perspective, as a real camera on a line follower
- * does: further and with less detail towards the top of the image.
+ * On a ground robot the body's pose is geometry::Pose3D::planar, on the floor, and `up` is the
+ * camera's height above it; looking straight down the camera then sees what a DownwardCamera with
+ * the same footprint sees. On a drone the pose has a height, roll and pitch, and the horizon
+ * slants when the drone rolls.
  *
  * Like DownwardCamera it is a SensorBase that a SensorManager reads at its update rate; to be read
- * it needs a floor, set_floor(), and where the robot is, set_pose(). A CHRONO_DiffDriveRobot sets
- * the pose of its cameras itself.
+ * it needs a floor, set_floor(), and the body's pose, set_pose(). A CHRONO_DiffDriveRobot sets the
+ * pose of its cameras itself. dark_line_points(), in camera_line_detection.h, finds a line in
+ * its images.
  */
 class PinholeCamera : public SensorBase
 {
@@ -58,9 +60,9 @@ class PinholeCamera : public SensorBase
     static const std::string SENSOR_TYPE;
 
     ///
-    /// @brief Where the robot is: {x, y, yaw} of its reference point [m, m, rad]
+    /// @brief The pose of the body the camera is on, in the world
     ///
-    using PoseSource = std::function<std::array<real_t, 3>()>;
+    using PoseSource = std::function<geometry::Pose3D()>;
 
     ///
     /// @brief The camera's lens, image and mounting
@@ -75,20 +77,26 @@ class PinholeCamera : public SensorBase
         ///
         real_t field_of_view{1.2};
 
-        real_t forward{0.1}; ///< how far ahead of the reference point the camera is [m]
-        real_t left{0.0};    ///< how far to the left of it [m]
-        real_t height{0.2};  ///< how high above the floor [m]
+        real_t forward{0.1}; ///< how far ahead of the body's origin the camera is [m]
+        real_t left{0.0};    ///< how far to its left [m]
+        real_t up{0.2};      ///< how far above it; on a ground robot, above the floor [m]
 
         ///
-        /// @brief How far the camera is tilted below the horizontal, in [0, pi/2]: 0 looks ahead,
-        /// pi/2 straight down [rad]
+        /// @brief How far the camera is turned to the left of the body's x axis [rad]
+        ///
+        real_t yaw{0.0};
+
+        ///
+        /// @brief How far the camera is tilted below the body's x-y plane, in [-pi/2, pi/2]: 0
+        /// looks ahead, pi/2 straight down [rad]
         ///
         real_t tilt{0.7};
 
         ///
-        /// @brief How far the camera is turned to the left of the robot's heading [rad]
+        /// @brief How far the camera is rolled about its optical axis: positive lowers its right
+        /// [rad]
         ///
-        real_t yaw{0.0};
+        real_t roll{0.0};
 
         ///
         /// @brief The brightness of the sky, and of the floor outside the FloorImage, 0 to 1
@@ -101,11 +109,17 @@ class PinholeCamera : public SensorBase
         real_t update_rate{20.0};
 
         ///
-        /// @brief Read the values that the json gives. The angles field_of_view, tilt and yaw are
-        /// in degrees there
+        /// @brief Read the values that the json gives. The angles field_of_view, yaw, tilt and
+        /// roll are in degrees there
         ///
         void read(const nlohmann::json &j);
     };
+
+    ///
+    /// @brief Check a Config
+    /// @throws std::logic_error for an image, field of view, tilt, sky or rate out of range
+    ///
+    static void validate_config(const Config &config);
 
     ///
     /// @brief A camera with the default Config
@@ -114,7 +128,7 @@ class PinholeCamera : public SensorBase
 
     ///
     /// @brief A camera named name, read config.update_rate times a second
-    /// @throws std::logic_error for an image, field of view, height, tilt or rate out of range
+    /// @throws std::logic_error as validate_config
     ///
     explicit PinholeCamera(const Config &config,
                            const std::string &name = bitsim::consts::INVALID_STR);
@@ -122,9 +136,9 @@ class PinholeCamera : public SensorBase
     const Config &config() const noexcept { return config_; }
 
     ///
-    /// @brief The focal length [pixels]
+    /// @brief Where the camera's pixels look
     ///
-    real_t focal_length() const noexcept { return focal_; }
+    const PinholeCameraModel &model() const noexcept { return model_; }
 
     ///
     /// @brief Enable the camera; its values are the sky until the first read
@@ -132,7 +146,7 @@ class PinholeCamera : public SensorBase
     void init() override;
 
     ///
-    /// @brief Take an image of the floor from where the pose source says the robot is
+    /// @brief Take an image of the floor from where the pose source says the body is
     /// @return The brightness of each pixel, 0 to 1, row by row
     /// @throws std::logic_error if the camera has no floor or no pose source
     ///
@@ -152,54 +166,29 @@ class PinholeCamera : public SensorBase
     const cv::Mat &last_image() const noexcept { return image_; }
 
     ///
-    /// @brief What the camera sees with the robot at (x, y) heading yaw. Rows on or above the
-    /// horizon, and floor outside the image, show the sky
+    /// @brief What the camera sees with the body at pose. Pixels that do not see the floor, and
+    /// floor outside the image, show the sky
     ///
-    cv::Mat view(const FloorImage &floor, real_t x, real_t y, real_t yaw) const;
-
-    ///
-    /// @brief Where the ray of a pixel meets the floor, relative to the robot
-    /// @return {forward, left} [m], or nothing if the pixel is on or above the horizon
-    ///
-    std::optional<std::array<real_t, 2>> to_robot(real_t column, real_t row) const;
-
-    ///
-    /// @brief The pixel, with fractions, that sees the point of the floor forward metres ahead of
-    /// the robot and left metres to its left; nothing if the point is behind the camera
-    ///
-    std::optional<std::array<real_t, 2>> to_pixel(real_t forward, real_t left) const;
-
-    ///
-    /// @brief The row of the horizon, with fractions: rows below it, larger, see the floor.
-    /// Negative if the whole image sees the floor
-    ///
-    real_t horizon_row() const noexcept;
-
-    ///
-    /// @brief Where a dark line crosses the camera's image, as DownwardCamera::line_points finds
-    /// it: the image below the horizon is cut into n_bands bands, and for each band with enough
-    /// dark pixels, the middle of them, relative to the robot [m], forward and to its left
-    ///
-    std::vector<std::array<real_t, 2>> line_points(const cv::Mat &view, uint_t n_bands = 4,
-                                                   real_t dark_ratio = 0.6,
-                                                   real_t min_share = 0.02) const;
+    cv::Mat view(const FloorImage &floor, const geometry::Pose3D &body) const;
 
   private:
     Config config_;
-    real_t focal_{0.0};
-    // the rotation from the camera's frame (x right, y down, z along the optical axis) to the
-    // robot's (x forward, y left, z up), and where the camera is in the robot's frame
-    cv::Matx33d rotation_;
-    cv::Vec3d position_;
+    PinholeCameraModel model_;
     std::shared_ptr<const FloorImage> floor_;
     PoseSource pose_;
     cv::Mat image_;
 
-    // the ray of a pixel in the robot's frame
-    cv::Vec3d ray_(real_t column, real_t row) const;
-    // the homography from the floor, in the robot's frame (forward, left, 1), to the image
-    cv::Matx33d robot_to_image_() const;
+    // the model the config asks for, once validate_config has checked it
+    static PinholeCameraModel make_model_(const Config &config);
+    // throws if the camera cannot be read
+    void check_can_read_() const;
 };
+
+///
+/// @brief Which pixels of a camera's image see the floor, with the body at pose: 255 where they do,
+/// 0 elsewhere, 8 bit
+///
+cv::Mat floor_mask(const PinholeCameraModel &model, const geometry::Pose3D &body);
 
 } // namespace sensors
 } // namespace bitsim

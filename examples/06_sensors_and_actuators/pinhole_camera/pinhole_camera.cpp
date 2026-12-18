@@ -1,8 +1,9 @@
 // A pinhole camera on a small robot, looking at a line on the floor that bends to the left ahead
 // of it. The same camera, at the same height, is tilted three ways: straight down, as a
 // DownwardCamera looks, and forward at 45 and 20 degrees. For each the example prints how much
-// of the floor it sees and how finely, and finds the line in its image. It writes the three
-// images side by side to pinhole_camera_views.png.
+// of the floor it sees and how finely, and finds the line in its image. Then the camera goes on a
+// drone 1.5 m up that rolls, and the horizon slants. It writes the four images side by side to
+// pinhole_camera_views.png.
 //
 // Usage: pinhole_camera
 
@@ -12,6 +13,8 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/pose3d.h"
+#include "bitsim/sensors/camera_line_detection.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/pinhole_camera.h"
 #include "bitsim/utils/io/print_utils.h"
@@ -19,6 +22,7 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
+#include <array>
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -30,6 +34,8 @@ namespace pinhole_camera
 {
 
 using bitsim::real_t;
+using bitsim::RealColVec3d;
+using bitsim::geometry::Pose3D;
 using bitsim::sensors::FloorImage;
 using bitsim::sensors::PinholeCamera;
 using namespace bitsim::utils::io;
@@ -54,7 +60,7 @@ PinholeCamera camera(real_t tilt_degrees)
     c.image_width = 160;
     c.image_height = 120;
     c.field_of_view = 70.0 * DEG;
-    c.height = 0.15;
+    c.up = 0.15;
     c.forward = 0.1;
     c.tilt = tilt_degrees * DEG;
     return PinholeCamera(c);
@@ -69,15 +75,32 @@ struct Row
 
 std::optional<Row> row(const PinholeCamera &cam, real_t r)
 {
-    const real_t last = cam.config().image_width - 1.0;
-    const auto left = cam.to_robot(0.0, r);
-    const auto right = cam.to_robot(last, r);
-    const auto middle = cam.to_robot(0.5 * last, r);
+    // On the ground the robot's frame is the world's, at the origin
+    const auto &model = cam.model();
+    const real_t last = model.image_width() - 1.0;
+    const auto left = model.floor_point(0.0, r, Pose3D());
+    const auto right = model.floor_point(last, r, Pose3D());
+    const auto middle = model.floor_point(0.5 * last, r, Pose3D());
     if (!left || !right || !middle)
     {
         return std::nullopt;
     }
-    return Row{(*middle)[0], (*left)[1] - (*right)[1]};
+    return Row{middle->x(), left->y() - right->y()};
+}
+
+void print_line(const std::vector<std::array<real_t, 2>> &points, const std::string &where)
+{
+    std::cout << "  the line, " << where << " [m]:";
+    if (points.empty())
+    {
+        std::cout << " not seen";
+    }
+    for (const auto &p : points)
+    {
+        std::cout << " (" << std::fixed << std::setprecision(2) << clean(p[0]) << ", "
+                  << clean(p[1]) << ")";
+    }
+    std::cout << "\n";
 }
 
 cv::Mat look(real_t tilt_degrees, const FloorImage &floor)
@@ -87,8 +110,10 @@ cv::Mat look(real_t tilt_degrees, const FloorImage &floor)
     const real_t width = cam.config().image_width;
 
     print_title("Tilted " + std::to_string(static_cast<int>(tilt_degrees)) + " degrees down");
-    const real_t horizon = cam.horizon_row();
-    const bool sees_horizon = !std::isinf(horizon) && horizon >= 0.0;
+    // Without roll the horizon is a row, -c / b
+    const auto h = cam.model().horizon(Pose3D());
+    const bool sees_horizon = h.b != 0.0 && -h.c / h.b >= 0.0;
+    const real_t horizon = sees_horizon ? -h.c / h.b : 0.0;
 
     // The bottom row of the image, and the top row; or, if the horizon is in the image, a row 10
     // pixels below it: the rows next to the horizon see the floor all the way to infinity
@@ -112,20 +137,34 @@ cv::Mat look(real_t tilt_degrees, const FloorImage &floor)
         print_number("one pixel there [mm]", 1000.0 * far->across / width);
     }
 
-    const cv::Mat image = cam.view(floor, 0.0, 0.0, 0.0);
-    const auto points = cam.line_points(image, 6);
-    std::cout << "  the line, ahead and to the left [m]:";
-    if (points.empty())
-    {
-        std::cout << " not seen";
-    }
-    for (const auto &p : points)
-    {
-        std::cout << " (" << std::fixed << std::setprecision(2) << p[0] << ", " << clean(p[1])
-                  << ")";
-    }
-    std::cout << "\n";
+    const cv::Mat image = cam.view(floor, Pose3D());
+    print_line(bitsim::sensors::dark_line_points(image, cam.model(), Pose3D(), 6),
+               "ahead and to the left");
 
+    return image;
+}
+
+// The 20 degree camera on a drone 1.5 m up, over the start of the line, heading along it, rolled
+// 15 degrees to its right, right side down
+cv::Mat from_a_drone(const FloorImage &floor)
+{
+    const auto cam = camera(20.0);
+    const Pose3D drone =
+        Pose3D::from_yaw_pitch_roll(RealColVec3d(-0.4, 0.0, 1.5), 0.0, 0.0, 15.0 * DEG);
+
+    print_title("On a drone 1.5 m up, rolled 15 degrees");
+    const auto h = cam.model().horizon(drone);
+    print_number("horizon slant [deg]", std::atan2(-h.a, h.b) / DEG);
+    print_number("horizon row, left edge", -h.c / h.b);
+    const real_t last = cam.config().image_width - 1.0;
+    print_number("horizon row, right edge", -(h.a * last + h.c) / h.b);
+    const auto middle =
+        cam.model().floor_point(0.5 * last, 0.5 * (cam.config().image_height - 1.0), drone);
+    print_number("middle of the image, x [m]", middle->x());
+    print_number("middle of the image, y [m]", middle->y());
+
+    const cv::Mat image = cam.view(floor, drone);
+    print_line(bitsim::sensors::dark_line_points(image, cam.model(), drone, 6), "in the world");
     return image;
 }
 
@@ -144,10 +183,12 @@ void run()
         }
         views.push_back(look(tilt, floor));
     }
+    views.push_back(gap);
+    views.push_back(from_a_drone(floor));
     cv::Mat side_by_side;
     cv::hconcat(views, side_by_side);
     cv::imwrite("pinhole_camera_views.png", side_by_side);
-    std::cout << "\nwrote the three images, side by side, to pinhole_camera_views.png\n";
+    std::cout << "\nwrote the four images, side by side, to pinhole_camera_views.png\n";
 }
 
 } // namespace pinhole_camera
