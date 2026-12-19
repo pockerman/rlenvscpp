@@ -61,10 +61,10 @@ class SIM_IMUBackend final : public IMUBackendBase
     ///
     std::vector<real_t> read_values() override;
 
-    const worlds::WorldMount &mount() const noexcept { return mount_; }
+    const worlds::SensorMount &mount() const noexcept { return mount_; }
 
   private:
-    worlds::WorldMount mount_;
+    worlds::SensorMount mount_;
     errors_type errors_;
     std::mt19937 generator_;
 };

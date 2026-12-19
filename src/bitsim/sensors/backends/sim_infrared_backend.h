@@ -44,10 +44,10 @@ class SIM_InfraredBackend final : public InfraredBackendBase
     ///
     std::vector<real_t> read_values() override;
 
-    const worlds::WorldMount &mount() const noexcept { return mount_; }
+    const worlds::SensorMount &mount() const noexcept { return mount_; }
 
   private:
-    worlds::WorldMount mount_;
+    worlds::SensorMount mount_;
 };
 
 } // namespace sensors::backends

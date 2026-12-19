@@ -102,7 +102,7 @@ class WorldBase
 /// @ingroup bitsim_worlds
 /// @brief Where a simulated sensor is mounted: a body of a world
 ///
-class WorldMount
+class SensorMount
 {
   public:
     ///
@@ -110,7 +110,7 @@ class WorldMount
     /// @param body_name The body of the world the sensor is mounted on
     /// @throws std::invalid_argument With no world
     ///
-    WorldMount(std::shared_ptr<const WorldBase> world, const std::string &body_name);
+    SensorMount(std::shared_ptr<const WorldBase> world, const std::string &body_name);
 
     const WorldBase &world() const noexcept { return *world_; }
 
@@ -127,7 +127,8 @@ class WorldMount
     std::string body_name_;
 };
 
-inline WorldMount::WorldMount(std::shared_ptr<const WorldBase> world, const std::string &body_name)
+inline SensorMount::SensorMount(std::shared_ptr<const WorldBase> world,
+                                const std::string &body_name)
     : world_(std::move(world)), body_name_(body_name)
 {
     if (!world_)

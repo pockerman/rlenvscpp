@@ -68,10 +68,10 @@ class SIM_UltrasonicBackend final : public RangeSensorBackendBase
     ///
     std::vector<real_t> read_values() override;
 
-    const worlds::WorldMount &mount() const noexcept { return mount_; }
+    const worlds::SensorMount &mount() const noexcept { return mount_; }
 
   private:
-    worlds::WorldMount mount_;
+    worlds::SensorMount mount_;
     geometry::GeomPoint<3> position_; // the origin
     real_t beam_angle_{0.0};
     uint_t n_rays_{1};
