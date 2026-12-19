@@ -8,7 +8,7 @@ PYBIND11_MODULE(_bitsim, m)
 {
     namespace bp = bitsim::python;
     m.doc() = "pybind11 bindings of bitsim's core: dynamics, control, estimation, planning, "
-              "trajectories and actuators";
+              "worlds, trajectories and actuators";
     m.attr("__version__") = BITSIM_PYTHON_VERSION;
 
     bp::bind_dynamics(m.def_submodule("dynamics", "Motion models of robots and aircraft"));
@@ -23,6 +23,8 @@ PYBIND11_MODULE(_bitsim, m)
     bp::bind_fem(
         m.def_submodule("fem", "Finite elements on a mesh: the diffusion-reaction equation"));
 #endif
+    // before planning, whose potential field is over a BoxWorld
+    bp::bind_worlds(m.def_submodule("worlds", "The worlds robots move, plan and sense in"));
     bp::bind_planning(m.def_submodule("planning", "Grids, graph search, RRT, potential fields"));
     bp::bind_sensors(
         m.def_submodule("sensors", "Simulated sensors: a magnetometer, a GPS receiver"));

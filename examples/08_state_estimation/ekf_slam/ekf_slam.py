@@ -7,7 +7,7 @@ the posts are, at once. The robot drives a loop, through the door and back, and 
 compares SLAM with dead reckoning, the odometry alone, and shows the loop closing: when the robot
 sees the first posts again, its uncertainty collapses.
 
-The warehouse is bitsim.planning.BoxWorld.warehouse(); its shelves and walls hide posts from the
+The warehouse is bitsim.worlds.BoxWorld.warehouse(); its shelves and walls hide posts from the
 sensor, but the robot does not know where they are.
 
 The Python version of ekf_slam.cpp; it prints the same. It draws the noise with bitsim.random,
@@ -19,7 +19,7 @@ Usage: python ekf_slam.py
 import math
 
 from bitsim.estimation import EKFSlam
-from bitsim.planning import BoxWorld
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 from bitsim.random import MT19937, NormalDistribution
 

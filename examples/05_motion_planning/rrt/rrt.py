@@ -5,7 +5,7 @@ The tree does not cut the floor into cells: it grows branches into random points
 space until one reaches the goal. The example draws the tree and its path, shortens the path,
 and compares runs with different seeds and branch lengths with the path of A*.
 
-The warehouse is bitsim.planning.BoxWorld.warehouse(), shared with the grid_planning example.
+The warehouse is bitsim.worlds.BoxWorld.warehouse(), shared with the grid_planning example.
 
 The Python version of rrt.cpp; it prints the same.
 
@@ -14,7 +14,8 @@ Usage: python rrt.py
 
 import math
 
-from bitsim.planning import RRT, BoxWorld, a_star_grid
+from bitsim.planning import RRT, a_star_grid
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 
 CELL = 0.1

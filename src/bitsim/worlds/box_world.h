@@ -1,5 +1,5 @@
-#ifndef BITSIM_PLANNING_BOX_WORLD_H
-#define BITSIM_PLANNING_BOX_WORLD_H
+#ifndef BITSIM_WORLDS_BOX_WORLD_H
+#define BITSIM_WORLDS_BOX_WORLD_H
 
 #include "bitsim/bitsim_types.h"
 #include "bitsim/geometry/geom_point.h"
@@ -11,12 +11,12 @@
 
 namespace bitsim
 {
-namespace planning
+namespace worlds
 {
 
 /**
  * @class BoxWorld
- * @ingroup bitsim_planning
+ * @ingroup bitsim_worlds
  * @brief A rectangular slice of the plane with axis-aligned box obstacles, a start and a goal.
  *
  * The world is the rectangle [0, width] x [0, height]. Its obstacles are axis-aligned boxes, such
@@ -72,15 +72,15 @@ class BoxWorld
     bool is_free(const Point &p, real_t radius) const;
 
     ///
-    /// @brief The world as an OccupancyGrid of square cells, with the obstacles and the outer
-    /// walls grown by margin so a point planner stays clear of them. The default margin is the
-    /// robot's radius; a margin of zero gives the obstacles themselves
+    /// @brief The world as a planning::OccupancyGrid of square cells, with the obstacles and the
+    /// outer walls grown by margin so a point planner stays clear of them. The default margin is
+    /// the robot's radius; a margin of zero gives the obstacles themselves
     ///
-    OccupancyGrid occupancy_grid(real_t cell_size) const
+    planning::OccupancyGrid occupancy_grid(real_t cell_size) const
     {
         return occupancy_grid(cell_size, robot_radius_);
     }
-    OccupancyGrid occupancy_grid(real_t cell_size, real_t margin) const;
+    planning::OccupancyGrid occupancy_grid(real_t cell_size, real_t margin) const;
 
     ///
     /// @brief The world as an AdaptiveOccupancyMap: square root elements of root_size, split
@@ -88,12 +88,13 @@ class BoxWorld
     /// them, with the obstacles and walls grown by margin as for occupancy_grid(). The default
     /// margin is the robot's radius
     ///
-    AdaptiveOccupancyMap adaptive_map(real_t root_size, real_t min_size) const
+    planning::AdaptiveOccupancyMap adaptive_map(real_t root_size, real_t min_size) const
     {
         return adaptive_map(root_size, min_size, robot_radius_);
     }
 
-    AdaptiveOccupancyMap adaptive_map(real_t root_size, real_t min_size, real_t margin) const;
+    planning::AdaptiveOccupancyMap adaptive_map(real_t root_size, real_t min_size,
+                                                real_t margin) const;
 
     ///
     /// @brief Cast a ray from origin in the direction angle (radians, measured from the x axis)
@@ -117,7 +118,7 @@ class BoxWorld
     Point goal_;
 };
 
-} // namespace planning
+} // namespace worlds
 } // namespace bitsim
 
-#endif // BITSIM_PLANNING_BOX_WORLD_H
+#endif // BITSIM_WORLDS_BOX_WORLD_H

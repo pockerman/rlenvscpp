@@ -5,7 +5,7 @@ In an open room that is all it takes. Where the pull and the pushes cancel the r
 local minimum short of the goal: the example builds a cup that traps it, walks it out at random,
 and then crosses the warehouse of the grid_planning and rrt examples the same way.
 
-The field is bitsim.planning.PotentialField over a bitsim.planning.BoxWorld.
+The field is bitsim.planning.PotentialField over a bitsim.worlds.BoxWorld.
 
 The Python version of potential_field.cpp; it prints the same.
 
@@ -14,7 +14,8 @@ Usage: python potential_field.py
 
 import math
 
-from bitsim.planning import RRT, BoxWorld, PotentialField, a_star_grid
+from bitsim.planning import RRT, PotentialField, a_star_grid
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 
 Box = BoxWorld.Box

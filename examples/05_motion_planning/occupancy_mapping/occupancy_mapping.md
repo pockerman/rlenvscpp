@@ -22,7 +22,7 @@ Nothing beyond bitsim itself. See \ref bitsim_install.
 
 A map can be held in several ways, and bitsim has three of them:
 
-- **Geometry** (\ref bitsim::planning::BoxWorld "BoxWorld"): the obstacles as exact shapes. It is
+- **Geometry** (\ref bitsim::worlds::BoxWorld "BoxWorld"): the obstacles as exact shapes. It is
   compact and exact, and good for working out what a sensor would measure, but a robot cannot
   easily build it from noisy readings. Here it is the *true* warehouse the robot scans.
 - **A binary occupancy grid** (\ref bitsim::planning::OccupancyGrid "OccupancyGrid"): the floor
@@ -39,7 +39,7 @@ SLAM; and graphs of places and the ways between them.
 
 The robot visits a grid of points 50 cm apart across the free space, 88 of them, and at each takes
 a scan of 180 beams, one every 2 degrees, out to 6 m. A beam's true length is
-\ref bitsim::planning::BoxWorld::ray_cast "BoxWorld::ray_cast": the distance along it to the first
+\ref bitsim::worlds::BoxWorld::ray_cast "BoxWorld::ray_cast": the distance along it to the first
 shelf or wall. The sensor reports that with 2 cm of noise.
 
 ## The probabilistic occupancy grid

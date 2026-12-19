@@ -20,8 +20,8 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/estimation/ekf_slam.h"
 #include "bitsim/maths/math_utils.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <algorithm>
 #include <array>
@@ -41,7 +41,7 @@ using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::estimation::EKFSlam;
 using bitsim::maths::wrap_angle;
-using bitsim::planning::BoxWorld;
+using bitsim::worlds::BoxWorld;
 
 const real_t DT = 0.1;             // [s]
 const real_t SPEED = 0.3;          // [m/s]

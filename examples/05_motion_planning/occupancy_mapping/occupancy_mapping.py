@@ -15,7 +15,8 @@ Usage: python occupancy_mapping.py
 import copy
 import math
 
-from bitsim.planning import BoxWorld, GridCell, OccupancyGrid, ProbabilityGrid, a_star_grid
+from bitsim.planning import GridCell, OccupancyGrid, ProbabilityGrid, a_star_grid
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 from bitsim.random import MT19937, NormalDistribution
 

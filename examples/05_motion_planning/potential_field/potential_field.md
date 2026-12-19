@@ -7,7 +7,7 @@ downhill along the sum. The force at a point depends only on the goal and on the
 that point, so a robot can work it out as fast as it can sense. The catch is that the robot can
 roll into a hollow that is not the goal. This example shows both sides, with
 \ref bitsim::planning::PotentialField "PotentialField" over a
-\ref bitsim::planning::BoxWorld "BoxWorld".
+\ref bitsim::worlds::BoxWorld "BoxWorld".
 
 ![The robot rolling down the field, stuck in the cup, and walking out at random](potential_field_planning.gif)
 

@@ -13,10 +13,10 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/mesh/quad_mesh.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/planning/mesh_search.h"
 #include "bitsim/planning/potential_field.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <cmath>
 #include <iomanip>
@@ -31,6 +31,7 @@ using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::mesh::Point;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 using Obstacles = HarmonicPotential::Obstacles;
 
 const real_t ROOT = 1.0;   // the side of the root elements of the mesh [m]

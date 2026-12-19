@@ -1,6 +1,6 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
-#include "bitsim/planning/box_world.h"
+#include "bitsim/worlds/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/mesh_search.h"
 #include "bitsim/planning/occupancy_grid.h"
@@ -18,6 +18,7 @@ namespace
 {
 using bitsim::real_t;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 
 // A 20 x 20 grid of 0.1 m cells with a wall across the middle and a gap at the top
 OccupancyGrid wall_with_a_gap()

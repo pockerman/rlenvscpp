@@ -3,16 +3,16 @@
 // of the free space until one reaches the goal. The example draws the tree and its path, shortens
 // the path, and compares runs with different seeds and branch lengths with the path of A*.
 //
-// The warehouse is bitsim::planning::BoxWorld::warehouse(), shared with the grid_planning example.
+// The warehouse is bitsim::worlds::BoxWorld::warehouse(), shared with the grid_planning example.
 //
 // Usage: rrt
 
 #include "bitsim/planning/rrt.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <cmath>
 #include <iomanip>
@@ -26,6 +26,7 @@ namespace rrt
 using bitsim::real_t;
 using bitsim::uint_t;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 
 const real_t CELL = 0.1;
 

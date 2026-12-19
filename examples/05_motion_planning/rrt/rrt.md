@@ -3,7 +3,7 @@
 \ref bitsim_example_grid_planning cut the floor into cells and searched them. That gets slow when
 there are many dimensions, such as the six joints of an arm: the number of cells grows with the
 power of the dimension. A *rapidly exploring random tree* (RRT) does not cut the space up: it
-samples it. This example plans across the same warehouse, \ref bitsim::planning::BoxWorld::warehouse
+samples it. This example plans across the same warehouse, \ref bitsim::worlds::BoxWorld::warehouse
 "BoxWorld::warehouse", with one.
 
 ![The tree growing, its path, the path shortened, and A*](rrt_planning.gif)

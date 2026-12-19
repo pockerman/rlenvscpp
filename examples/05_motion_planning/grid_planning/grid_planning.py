@@ -6,14 +6,15 @@ several grid planners on the same warehouse and compares them: breadth-first sea
 A* (plain, weighted, and axes only), and Theta*, which plans at any angle rather than along the
 grid.
 
-The warehouse is bitsim.planning.BoxWorld.warehouse(), shared with the rrt example.
+The warehouse is bitsim.worlds.BoxWorld.warehouse(), shared with the rrt example.
 
 The Python version of grid_planning.cpp; it prints the same.
 
 Usage: python grid_planning.py
 """
 
-from bitsim.planning import BoxWorld, GridCell, a_star_grid, bfs_grid, theta_star_grid
+from bitsim.planning import GridCell, a_star_grid, bfs_grid, theta_star_grid
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 
 CELL = 0.1  # [m]
