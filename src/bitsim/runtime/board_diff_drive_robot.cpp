@@ -368,7 +368,7 @@ void BoardDiffDriveRobot::sync(real_t t)
     odometry_->update(left, right);
 }
 
-DiffDriveIO::Pose BoardDiffDriveRobot::odometry() const
+DiffDriveInterfaceBase::Pose BoardDiffDriveRobot::odometry() const
 {
     return odometry_ ? odometry_->pose() : Pose{};
 }

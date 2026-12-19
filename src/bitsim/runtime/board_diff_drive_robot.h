@@ -10,7 +10,7 @@
 #include "bitsim/boards/dc_motor_board_base.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
-#include "bitsim/runtime/diff_drive_io.h"
+#include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 
@@ -55,7 +55,7 @@ namespace runtime
 /// Call connect() before running; then sync() steps the motors, which sends the commands to the
 /// board and receives what it measured, and brings the odometry up to date.
 ///
-class BoardDiffDriveRobot final : public DiffDriveIO
+class BoardDiffDriveRobot final : public DiffDriveInterfaceBase
 {
   public:
     using json = nlohmann::json;

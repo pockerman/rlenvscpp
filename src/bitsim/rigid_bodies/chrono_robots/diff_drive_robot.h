@@ -10,7 +10,7 @@
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/rigid_bodies/chrono_robots/chrono_robot_pose.h"
-#include "bitsim/runtime/diff_drive_io.h"
+#include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/sensors/backends/chrono_infrared_backend.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/imu_sensor.h"
@@ -53,11 +53,11 @@ namespace rb::bitsim_chrono
  * The motors come from the "motors" section of the robot file. Without one, or
  * to use real motors, attach them with set_motor() before or after add_to_sys().
  *
- * It is a runtime::DiffDriveIO, so a runtime::Runner can run a robot application on it: the
- * application sees the robot's sensors, commands its velocity, and knows where it is from the
- * odometry of the motors' encoders, as on a real robot.
+ * It implements runtime::DiffDriveInterfaceBase, so a runtime::Runner can run a robot application
+ * on it: the application sees the robot's sensors, commands its velocity, and knows where it is
+ * from the odometry of the motors' encoders, as on a real robot.
  */
-class CHRONO_DiffDriveRobot : public runtime::DiffDriveIO
+class CHRONO_DiffDriveRobot : public runtime::DiffDriveInterfaceBase
 {
   public:
     using json = nlohmann::json;

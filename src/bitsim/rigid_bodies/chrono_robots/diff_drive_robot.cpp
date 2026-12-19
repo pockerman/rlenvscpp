@@ -614,7 +614,7 @@ void CHRONO_DiffDriveRobot::sync(real_t)
     odometry_->update(left, right);
 }
 
-runtime::DiffDriveIO::Pose CHRONO_DiffDriveRobot::odometry() const
+runtime::DiffDriveInterfaceBase::Pose CHRONO_DiffDriveRobot::odometry() const
 {
     return odometry_ ? odometry_->pose() : Pose{};
 }

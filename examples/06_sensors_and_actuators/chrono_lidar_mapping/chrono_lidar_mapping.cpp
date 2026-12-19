@@ -68,8 +68,7 @@ using bitsim::planning::GridCell;
 using bitsim::planning::OccupancyGrid;
 using bitsim::planning::ProbabilityGrid;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
-using bitsim::worlds::BoxWorld;
-using Pose = bitsim::runtime::DiffDriveIO::Pose;
+using Pose = bitsim::runtime::DiffDriveInterfaceBase::Pose;
 using Point = bitsim::geometry::GeomPoint<2>;
 
 const real_t PI = bitsim::consts::maths::PI;
@@ -218,7 +217,7 @@ class MappingApp : public bitsim::runtime::DiffDriveApp
         }
     }
 
-    void step(real_t, bitsim::runtime::DiffDriveIO &io) override
+    void step(real_t, bitsim::runtime::DiffDriveInterfaceBase &io) override
     {
         const Pose truth = true_pose_();
         const Pose odometry = odometry_pose_();
@@ -556,7 +555,7 @@ int run(const Options &options)
     if (options.render)
     {
         window.emplace(system, route);
-        runner.add_observer([&](real_t t, bitsim::runtime::DiffDriveIO &)
+        runner.add_observer([&](real_t t, bitsim::runtime::DiffDriveInterfaceBase &)
                             { return window->show(t, robot, *lidar, app.n_scans()); });
     }
 #endif
@@ -567,7 +566,7 @@ int run(const Options &options)
     {
         std::filesystem::create_directories(options.frames_dir);
         runner.add_observer(
-            [&](real_t t, bitsim::runtime::DiffDriveIO &)
+            [&](real_t t, bitsim::runtime::DiffDriveInterfaceBase &)
             {
                 if (t + 1.0e-9 >= next_frame)
                 {

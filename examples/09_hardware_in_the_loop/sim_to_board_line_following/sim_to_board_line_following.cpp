@@ -1,7 +1,7 @@
 // The same line following application in the simulation and on the board. The application,
 // LineFollowerApp in line_follower_app.h, sees the robot only through
-// bitsim::runtime::DiffDriveIO and time only through a bitsim::runtime::Runner, so the same code
-// runs on both:
+// bitsim::runtime::DiffDriveInterfaceBase and time only through a bitsim::runtime::Runner, so the
+// same code runs on both:
 //
 // - in the simulation, the robot is a CHRONO_DiffDriveRobot whose camera looks at a drawn track,
 //   and the clock is a SimulationClock: waiting for the next tick steps Chrono;
@@ -58,7 +58,7 @@
 namespace sim_to_board
 {
 
-using bitsim::runtime::DiffDriveIO;
+using bitsim::runtime::DiffDriveInterfaceBase;
 using bitsim::runtime::DiffDriveRunner;
 using bitsim::runtime::StopReason;
 
@@ -95,7 +95,7 @@ void print_header()
                  "omega [rad/s]";
 }
 
-void print_row(real_t t, const DiffDriveIO::Pose &odometry, const LineFollowerApp &app)
+void print_row(real_t t, const DiffDriveInterfaceBase::Pose &odometry, const LineFollowerApp &app)
 {
     std::cout << std::fixed << std::setprecision(2) << std::setw(8) << t << std::setprecision(3)
               << std::setw(17) << odometry.x << std::setw(8) << odometry.y << std::setprecision(1)
@@ -198,7 +198,7 @@ int run_simulation(const Options &options)
     real_t next_print = 0.0;
     bool lap = false;
     runner.add_observer(
-        [&](real_t t, DiffDriveIO &io)
+        [&](real_t t, DiffDriveInterfaceBase &io)
         {
             const auto centre = robot.axle_center();
             const real_t error = Track::distance(centre.x(), centre.y());
@@ -317,7 +317,7 @@ int run_board(const Options &options)
     DiffDriveRunner runner(clock, robot);
     real_t next_print = 0.0;
     runner.add_observer(
-        [&](real_t t, DiffDriveIO &io)
+        [&](real_t t, DiffDriveInterfaceBase &io)
         {
             if (t + 1e-9 >= next_print)
             {

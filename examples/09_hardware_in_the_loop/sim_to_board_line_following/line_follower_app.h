@@ -2,8 +2,8 @@
 #define BITSIM_EXAMPLES_SIM_TO_BOARD_LINE_FOLLOWER_APP_H
 
 // The line follower: the robot application that runs, unchanged, in the simulation and on the
-// board. It sees the robot only through bitsim::runtime::DiffDriveIO, and time only through the
-// times the runner gives it, so nothing in it knows which of the two it runs on.
+// board. It sees the robot only through bitsim::runtime::DiffDriveInterfaceBase, and time only
+// through the times the runner gives it, so nothing in it knows which of the two it runs on.
 //
 // It reads the robot's FrontCamera, a bitsim::sensors::DownwardCamera, whenever the runner has
 // read it, finds where the dark line is in the image, and steers to the middle of the line: the
@@ -13,7 +13,7 @@
 // gives up.
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/diff_drive_io.h"
+#include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/sensors/downward_camera.h"
 
@@ -58,7 +58,7 @@ class LineFollowerApp : public bitsim::runtime::DiffDriveApp
 
     real_t control_period() const override { return settings_.control_period; }
 
-    void setup(bitsim::runtime::DiffDriveIO &io) override
+    void setup(bitsim::runtime::DiffDriveInterfaceBase &io) override
     {
         camera_ = io.sensors().get<bitsim::sensors::DownwardCamera>(settings_.camera);
         if (!camera_)
@@ -89,7 +89,7 @@ class LineFollowerApp : public bitsim::runtime::DiffDriveApp
         }
     }
 
-    void step(real_t t, bitsim::runtime::DiffDriveIO &io) override
+    void step(real_t t, bitsim::runtime::DiffDriveInterfaceBase &io) override
     {
         if (!line_.found)
         {
