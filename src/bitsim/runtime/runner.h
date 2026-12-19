@@ -67,7 +67,7 @@ struct RunStats
 ///
 /// @details The same loop runs the application in a simulation and on a board; only the clock and
 /// the robot differ. Every tick, at the time t, it
-/// 1. syncs the robot, IO::sync(t);
+/// 1. syncs the robot, RobotInterface::sync(t);
 /// 2. reads the sensors that are due, and gives them to the application, RobotApp::on_sensors;
 /// 3. calls RobotApp::step when the control period has passed;
 /// 4. calls the observers, which see the robot but are not part of the application: a display,
@@ -78,7 +78,7 @@ struct RunStats
 /// The tick is the shortest of the application's control period and the sampling periods of the
 /// robot's sensors, unless Options::tick_period sets it.
 ///
-template <typename IO> class Runner
+template <typename RobotInterface> class Runner
 {
   public:
     struct Options
@@ -97,23 +97,23 @@ template <typename IO> class Runner
     ///
     /// @brief Sees the robot at the time t [s] after every tick; returns false to stop the run
     ///
-    using Observer = std::function<bool(real_t t, IO &io)>;
+    using Observer = std::function<bool(real_t t, RobotInterface &robot)>;
 
-    Runner(Clock &clock, IO &io) : clock_(clock), io_(io) {}
+    Runner(Clock &clock, RobotInterface &robot) : clock_(clock), robot_(robot) {}
 
     void add_observer(Observer observer) { observers_.push_back(std::move(observer)); }
 
     ///
     /// @brief The tick the runner would use for the application [s]
     ///
-    real_t tick_period(const RobotApp<IO> &app, const Options &options = {}) const
+    real_t tick_period(const RobotApp<RobotInterface> &app, const Options &options = {}) const
     {
         if (options.tick_period > 0.0)
         {
             return options.tick_period;
         }
         real_t tick = app.control_period();
-        for (const auto &sensor : io_.sensors())
+        for (const auto &sensor : robot_.sensors())
         {
             if (sensor->is_enabled() && sensor->sampling_period() > 0.0)
             {
@@ -129,7 +129,7 @@ template <typename IO> class Runner
     ///
     /// @throws std::invalid_argument if the control period is not positive
     ///
-    RunStats run(RobotApp<IO> &app, const Options &options = {})
+    RunStats run(RobotApp<RobotInterface> &app, const Options &options = {})
     {
         const real_t period = app.control_period();
         if (!(period > 0.0))
@@ -146,13 +146,13 @@ template <typename IO> class Runner
         real_t next_step = stats.start_time;
         real_t next_tick = stats.start_time;
 
-        app.setup(io_);
+        app.setup(robot_);
         while (true)
         {
             const real_t t = clock_.now();
-            io_.sync(t);
+            robot_.sync(t);
 
-            const auto &read = io_.sensors().update(t);
+            const auto &read = robot_.sensors().update(t);
             if (!read.empty())
             {
                 app.on_sensors(read, t);
@@ -160,7 +160,7 @@ template <typename IO> class Runner
 
             if (t + tolerance >= next_step)
             {
-                app.step(t, io_);
+                app.step(t, robot_);
                 ++stats.n_steps;
                 while (next_step <= t + tolerance)
                 {
@@ -172,7 +172,7 @@ template <typename IO> class Runner
             bool stopped = false;
             for (auto &observer : observers_)
             {
-                stopped = !observer(t, io_) || stopped;
+                stopped = !observer(t, robot_) || stopped;
             }
             if (stopped)
             {
@@ -200,15 +200,15 @@ template <typename IO> class Runner
             clock_.wait_until(std::min(next_tick, end));
         }
 
-        app.teardown(io_);
-        io_.sync(clock_.now());
+        app.teardown(robot_);
+        robot_.sync(clock_.now());
         stats.end_time = clock_.now();
         return stats;
     }
 
   private:
     Clock &clock_;
-    IO &io_;
+    RobotInterface &robot_;
     std::vector<Observer> observers_;
 };
 
@@ -216,7 +216,7 @@ template <typename IO> class Runner
 /// @ingroup bitsim_runtime
 /// @brief Runs applications for differential drive robots
 ///
-using DiffDriveRunner = Runner<DiffDriveIO>;
+using DiffDriveRunner = Runner<DiffDriveInterfaceBase>;
 
 } // namespace runtime
 } // namespace bitsim

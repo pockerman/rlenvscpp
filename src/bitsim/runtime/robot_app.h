@@ -2,7 +2,7 @@
 #define BITSIM_RUNTIME_ROBOT_APP_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/diff_drive_io.h"
+#include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/sensors/sensor_base.h"
 
 #include <memory>
@@ -25,13 +25,14 @@ namespace runtime
 ///
 /// When the run ends the runner calls teardown(), which stops the robot unless overridden.
 ///
-/// The application sees the robot only through IO, such as DiffDriveIO, and time only through the
-/// times it is given, so it never knows whether it runs in a simulation.
+/// The application sees the robot only through its interface, RobotInterface, which derives from
+/// RobotInterfaceBase, such as DiffDriveInterfaceBase, and time only through the times it is given,
+/// so it never knows whether it runs in a simulation.
 ///
-template <typename IO> class RobotApp
+template <typename RobotInterface> class RobotApp
 {
   public:
-    using io_type = IO;
+    using interface_type = RobotInterface;
     using sensor_ptr = std::shared_ptr<sensors::SensorBase>;
 
     virtual ~RobotApp() = default;
@@ -44,7 +45,7 @@ template <typename IO> class RobotApp
     ///
     /// @brief Called once before the first tick
     ///
-    virtual void setup(IO & /*io*/) {}
+    virtual void setup(RobotInterface & /*robot*/) {}
 
     ///
     /// @brief Called with the sensors read at the time t [s], when any were due
@@ -54,7 +55,7 @@ template <typename IO> class RobotApp
     ///
     /// @brief Decide and command the robot at the time t [s]
     ///
-    virtual void step(real_t t, IO &io) = 0;
+    virtual void step(real_t t, RobotInterface &robot) = 0;
 
     ///
     /// @brief Whether the application has finished
@@ -64,14 +65,14 @@ template <typename IO> class RobotApp
     ///
     /// @brief Called once when the run ends; stops the robot
     ///
-    virtual void teardown(IO &io) { io.stop(); }
+    virtual void teardown(RobotInterface &robot) { robot.stop(); }
 };
 
 ///
 /// @ingroup bitsim_runtime
 /// @brief An application for a differential drive robot
 ///
-using DiffDriveApp = RobotApp<DiffDriveIO>;
+using DiffDriveApp = RobotApp<DiffDriveInterfaceBase>;
 
 } // namespace runtime
 } // namespace bitsim

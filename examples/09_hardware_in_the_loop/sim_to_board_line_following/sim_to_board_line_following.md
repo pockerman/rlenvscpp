@@ -25,16 +25,16 @@ says the robot is, which no real robot knows. To run such a controller on the ro
 
 | Piece | What it does |
 | ----- | ------------ |
-| \ref bitsim::runtime::DiffDriveIO "DiffDriveIO" | what the controller sees of the robot: its sensors, `set_velocity(v, omega)`, and its odometry from the wheel encoders |
+| \ref bitsim::runtime::DiffDriveInterfaceBase "DiffDriveInterfaceBase" | what the controller sees of the robot: its sensors, `set_velocity(v, omega)`, and its odometry from the wheel encoders |
 | \ref bitsim::runtime::RobotApp "RobotApp" | the controller: `setup()`, `on_sensors()` whenever sensors were read, `step()` at its control rate, `done()` |
 | \ref bitsim::runtime::Clock "Clock" | time: `now()` and `wait_until(t)` |
 | \ref bitsim::runtime::Runner "Runner" | the loop, the same everywhere: sync the robot, read the sensors that are due, call the application, call the observers, wait for the next tick |
 
-In the simulation, the robot is a `CHRONO_DiffDriveRobot`, which is a `DiffDriveIO`, and the clock is
+In the simulation, the robot is a `CHRONO_DiffDriveRobot`, which implements `DiffDriveInterfaceBase`, and the clock is
 a `SimulationClock`, whose `wait_until` steps the motors and Chrono until the time comes. On the board
 the robot is a `BoardDiffDriveRobot`, built without Chrono from a robot file whose backends are real,
 and the clock is a `RealTimeClock`, whose `wait_until` sleeps. The application cannot tell the
-difference, because it only ever sees a `DiffDriveIO` and the times the runner gives it.
+difference, because it only ever sees a `DiffDriveInterfaceBase` and the times the runner gives it.
 
 What only the simulation knows, such as where the robot really is, goes in an **observer**: a
 function the runner calls after every tick, which sees the robot but is not part of the application.

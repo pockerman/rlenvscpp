@@ -1,7 +1,7 @@
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/runtime/clock.h"
-#include "bitsim/runtime/diff_drive_io.h"
+#include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/sensor_base.h"
@@ -41,7 +41,7 @@ namespace
 using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::runtime::DiffDriveApp;
-using bitsim::runtime::DiffDriveIO;
+using bitsim::runtime::DiffDriveInterfaceBase;
 using bitsim::runtime::DiffDriveRunner;
 using bitsim::runtime::RealTimeClock;
 using bitsim::runtime::SimulationClock;
@@ -158,7 +158,7 @@ class CountingSensor : public SensorBase
 };
 
 // A robot that moves along x at the commanded speed, at every sync
-class FakeRobot : public DiffDriveIO
+class FakeRobot : public DiffDriveInterfaceBase
 {
   public:
     SensorManager &sensors() override { return sensors_; }
@@ -199,14 +199,14 @@ class DriveApp : public DiffDriveApp
     DriveApp(real_t period, real_t distance) : period_(period), distance_(distance) {}
 
     real_t control_period() const override { return period_; }
-    void setup(DiffDriveIO &) override { ++n_setups; }
+    void setup(DiffDriveInterfaceBase &) override { ++n_setups; }
 
     void on_sensors(const std::vector<sensor_ptr> &read, real_t) override
     {
         n_sensor_reads += read.size();
     }
 
-    void step(real_t t, DiffDriveIO &io) override
+    void step(real_t t, DiffDriveInterfaceBase &io) override
     {
         step_times.push_back(t);
         x_ = io.odometry().x;
@@ -286,7 +286,7 @@ TEST(TestRunner, StopsWhenAnObserverSaysSo)
     DiffDriveRunner runner(clock, robot);
     std::vector<real_t> seen;
     runner.add_observer(
-        [&](real_t t, DiffDriveIO &)
+        [&](real_t t, DiffDriveInterfaceBase &)
         {
             seen.push_back(t);
             return t < 0.3 - 1e-9;
