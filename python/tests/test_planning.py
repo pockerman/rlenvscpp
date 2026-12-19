@@ -5,8 +5,9 @@ import math
 import numpy as np
 import pytest
 
-from bitsim.planning import (RRT, BoxWorld, GridCell, OccupancyGrid, PotentialField,
-                             ProbabilityGrid, a_star_grid, bfs_grid, theta_star_grid)
+from bitsim.planning import (RRT, GridCell, OccupancyGrid, PotentialField, ProbabilityGrid,
+                             a_star_grid, bfs_grid, theta_star_grid)
+from bitsim.worlds import BoxWorld
 
 
 def wall_grid():

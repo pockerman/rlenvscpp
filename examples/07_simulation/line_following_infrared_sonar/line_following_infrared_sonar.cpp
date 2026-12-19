@@ -20,12 +20,12 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/line_detour_driver.h"
-#include "bitsim/rigid_bodies/chrono_robots/line_following_world.h"
 #include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
 #include "bitsim/utils/render/irrlicht_scene.h"
 #include "bitsim/utils/render/irrlicht_utils.h"
+#include "bitsim/worlds/chrono_line_following_world.h"
 
 #include <chrono_irrlicht/ChVisualSystemIrrlicht.h>
 
@@ -60,7 +60,7 @@ using Point = std::array<real_t, 2>;
 
 // The track, the boxes on it and the robot, with their default settings: a rounded rectangle
 // drawn on paper, two boxes on it, and the robot of the chrono_diff_drive example
-using World = bitsim::rb::bitsim_chrono::CHRONO_LineFollowingWorld;
+using World = bitsim::worlds::CHRONO_LineFollowingWorld;
 
 const std::string WINDOW_TITLE = "Line following and obstacle avoidance";
 

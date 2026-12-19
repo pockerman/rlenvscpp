@@ -17,8 +17,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from bitsim.planning import (AdaptiveOccupancyMap, BoxWorld, a_star_mesh, bfs_mesh,
-                             theta_star_mesh)
+from bitsim.planning import AdaptiveOccupancyMap, a_star_mesh, bfs_mesh, theta_star_mesh
+from bitsim.worlds import BoxWorld
 
 ROOT = 1.0    # the side of the root elements [m]
 FINE = 0.125  # the finest elements [m]

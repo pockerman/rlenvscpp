@@ -4,17 +4,17 @@
 // a cup that traps it, walks it out at random, and then crosses the warehouse of the
 // grid_planning and rrt examples the same way.
 //
-// The field is bitsim::planning::PotentialField over a bitsim::planning::BoxWorld.
+// The field is bitsim::planning::PotentialField over a bitsim::worlds::BoxWorld.
 //
 // Usage: potential_field
 
 #include "bitsim/planning/potential_field.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/rrt.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <algorithm>
 #include <cmath>
@@ -29,6 +29,7 @@ namespace potential_field
 using bitsim::real_t;
 using bitsim::uint_t;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 using Point = PotentialField::Point;
 
 // An 8 x 5 m room with three boxes, none of them square across the way to the goal

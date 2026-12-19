@@ -5,9 +5,8 @@
  * @defgroup bitsim_planning bitsim::planning
  * @brief Motion planning: finding a path from a start to a goal that avoids obstacles.
  *
- * - BoxWorld: a rectangular world with box obstacles, a start and a goal, that builds either an
- *   OccupancyGrid for a grid planner or a point test for a sampling planner, and ray-casts the
- *   ranges a sensor would measure;
+ * The worlds the planners plan in, such as worlds::BoxWorld, are in \ref bitsim_worlds.
+ *
  * - OccupancyGrid: a map of the plane cut into square cells that are free or occupied;
  * - ProbabilityGrid: a map built from range scans, each cell the probability that it is
  *   occupied (log-odds), which thresholds into an OccupancyGrid;
@@ -22,7 +21,7 @@
  *   OccupancyGrid;
  * - RRT: a rapidly exploring random tree, which samples the free space instead of cutting it
  *   into cells;
- * - PotentialField: an artificial potential field over a BoxWorld, the goal pulling and the
+ * - PotentialField: an artificial potential field over a worlds::BoxWorld, the goal pulling and the
  *   obstacles pushing, and a planner that follows its force and walks out of local minima at
  *   random.
  */

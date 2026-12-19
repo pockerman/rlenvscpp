@@ -4,7 +4,7 @@
 // 12.5 cm. The example builds both maps of the same warehouse, runs A* and Theta* on each, and
 // compares how many cells they have, how long the paths are and how much work the searches do.
 //
-// The warehouse is bitsim::planning::BoxWorld::warehouse(), shared with the grid_planning and
+// The warehouse is bitsim::worlds::BoxWorld::warehouse(), shared with the grid_planning and
 // rrt examples.
 //
 // Usage: adaptive_mesh_planning
@@ -12,11 +12,11 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/mesh/quad_mesh.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/mesh_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <cmath>
 #include <iomanip>
@@ -31,6 +31,7 @@ using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::mesh::Point;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 
 const real_t ROOT = 1.0;   // the side of the root elements of the mesh [m]
 const real_t FINE = 0.125; // the finest elements, and the cells of the uniform grid [m]

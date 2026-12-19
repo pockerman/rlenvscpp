@@ -22,7 +22,6 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/probability_grid.h"
@@ -31,6 +30,7 @@
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/lidar_sensor.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -64,11 +64,11 @@ namespace chrono_lidar_mapping
 using bitsim::int_t;
 using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::planning::BoxWorld;
 using bitsim::planning::GridCell;
 using bitsim::planning::OccupancyGrid;
 using bitsim::planning::ProbabilityGrid;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
+using bitsim::worlds::BoxWorld;
 using Pose = bitsim::runtime::DiffDriveIO::Pose;
 using Point = bitsim::geometry::GeomPoint<2>;
 

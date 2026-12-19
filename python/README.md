@@ -11,7 +11,8 @@ matrices go in and come out as NumPy arrays.
 | `bitsim.estimation` | wheel odometry; heading from a gyro; magnetometer calibration and heading; the linear Kalman filter; the extended Kalman filter of a `DiffDriveKinematics`, with an observation model of Python functions; the EKF of a differential-drive robot; EKF-SLAM |
 | `bitsim.mesh` | meshes of quadrilateral elements: their nodes, neighbours and point location, and local refinement and coarsening; the planning grids are built on them |
 | `bitsim.fem` | finite elements on a mesh: Gauss quadrature, hanging-node constraints, and the diffusion-reaction equation, steady heat conduction among others |
-| `bitsim.planning` | occupancy and probability grids, and adaptive occupancy maps on a mesh; A*, BFS and Theta* on either; harmonic potentials, with the finite elements; RRT; potential fields |
+| `bitsim.planning` | occupancy and probability grids, and adaptive occupancy maps on a mesh; A*, BFS and Theta* on either; harmonic potentials, with the finite elements; RRT; potential fields over a box world |
+| `bitsim.worlds` | the box world: a rectangle with box obstacles, a start and a goal, that builds the grids and maps the planners search, tests points for a sampling planner and ray-casts the ranges a sensor measures |
 | `bitsim.geometry` | rotation matrices: the elementary rotations, their checks, and yaw, pitch and roll; straight segments and paths in the plane; WGS84 latitude, longitude and altitude, and east, north and up from a place |
 | `bitsim.trajectory` | cubic, quintic and trapezoidal time scaling; the rounded-rectangle track |
 | `bitsim.sensors` | a simulated magnetometer, with the hard and soft iron of the robot it is on; a simulated GPS receiver |

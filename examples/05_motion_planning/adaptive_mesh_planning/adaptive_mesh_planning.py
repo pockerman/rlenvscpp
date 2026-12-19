@@ -5,7 +5,7 @@ starts from 1 m elements and splits only those that an obstacle's edge passes th
 the same 12.5 cm. The example builds both maps of the same warehouse, runs A* and Theta* on each,
 and compares how many cells they have, how long the paths are and how much work the searches do.
 
-The warehouse is bitsim.planning.BoxWorld.warehouse(), shared with the grid_planning and rrt
+The warehouse is bitsim.worlds.BoxWorld.warehouse(), shared with the grid_planning and rrt
 examples.
 
 The Python version of adaptive_mesh_planning.cpp; it prints the same.
@@ -15,8 +15,8 @@ Usage: python adaptive_mesh_planning.py
 
 import math
 
-from bitsim.planning import (BoxWorld, a_star_grid, a_star_mesh, bfs_mesh, theta_star_grid,
-                             theta_star_mesh)
+from bitsim.planning import a_star_grid, a_star_mesh, bfs_mesh, theta_star_grid, theta_star_mesh
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 
 ROOT = 1.0    # the side of the root elements of the mesh [m]

@@ -27,7 +27,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
 from bitsim.estimation import EKFSlam
-from bitsim.planning import BoxWorld
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 from bitsim.random import MT19937, NormalDistribution
 

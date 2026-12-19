@@ -8,11 +8,11 @@
 // Usage: occupancy_mapping
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/probability_grid.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <cmath>
 #include <iomanip>
@@ -29,6 +29,7 @@ using bitsim::int_t;
 using bitsim::real_t;
 using bitsim::uint_t;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 
 const real_t CELL = 0.1;   // [m]
 const real_t MARGIN = 0.5; // [m] the map reaches this far past the walls, to capture them

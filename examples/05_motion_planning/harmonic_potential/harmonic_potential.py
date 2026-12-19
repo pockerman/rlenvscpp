@@ -14,7 +14,8 @@ Usage: python harmonic_potential.py
 
 import math
 
-from bitsim.planning import BoxWorld, HarmonicPotential, PotentialField, theta_star_mesh
+from bitsim.planning import HarmonicPotential, PotentialField, theta_star_mesh
+from bitsim.worlds import BoxWorld
 from bitsim.printing import print_title
 
 Box = BoxWorld.Box

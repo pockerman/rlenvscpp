@@ -1,6 +1,6 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
-#include "bitsim/planning/box_world.h"
+#include "bitsim/worlds/box_world.h"
 #include "bitsim/planning/harmonic_potential.h"
 #include "bitsim/planning/potential_field.h"
 
@@ -18,6 +18,7 @@ using bitsim::uint_t;
 using bitsim::mesh::Point;
 namespace mesh = bitsim::mesh;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 
 using Obstacles = HarmonicPotential::Obstacles;
 

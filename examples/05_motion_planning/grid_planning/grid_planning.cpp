@@ -4,15 +4,15 @@
 // warehouse and compares them: breadth-first search, Dijkstra, A* (plain, weighted, and axes
 // only), and Theta*, which plans at any angle rather than along the grid.
 //
-// The warehouse is bitsim::planning::BoxWorld::warehouse(), shared with the rrt example.
+// The warehouse is bitsim::worlds::BoxWorld::warehouse(), shared with the rrt example.
 //
 // Usage: grid_planning
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/planning/box_world.h"
 #include "bitsim/planning/grid_search.h"
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <iomanip>
 #include <iostream>
@@ -26,6 +26,7 @@ namespace grid_planning
 using bitsim::int_t;
 using bitsim::real_t;
 using namespace bitsim::planning;
+using bitsim::worlds::BoxWorld;
 
 const real_t CELL = 0.1; // [m]
 

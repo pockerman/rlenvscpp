@@ -35,7 +35,7 @@ nothing reads a stream, so any OpenCV will do. The example needs no network, bro
 | \ref bitsim::control::InfraredLineFollower "InfraredLineFollower" | bitsim | follows the line with the elements |
 | \ref bitsim::trajectory::RoundedRectangle "RoundedRectangle" | bitsim | the track |
 | \ref bitsim::rb::bitsim_chrono::ContactCounter "ContactCounter" | bitsim | counts the contacts with the boxes |
-| \ref bitsim::rb::bitsim_chrono::CHRONO_LineFollowingWorld "CHRONO_LineFollowingWorld" | bitsim | the track, the boxes on it and the robot, in Chrono |
+| \ref bitsim::worlds::CHRONO_LineFollowingWorld "CHRONO_LineFollowingWorld" | bitsim | the track, the boxes on it and the robot, in Chrono |
 | \ref bitsim::control::LineDetourDriver "LineDetourDriver" | bitsim | follows the line and goes around the boxes |
 
 ## The sensors

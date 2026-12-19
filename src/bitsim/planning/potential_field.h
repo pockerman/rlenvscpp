@@ -3,7 +3,7 @@
 
 #include "bitsim/bitsim_types.h"
 #include "bitsim/geometry/geom_point.h"
-#include "bitsim/planning/box_world.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <array>
 #include <random>
@@ -17,7 +17,7 @@ namespace planning
 /**
  * @class PotentialField
  * @ingroup bitsim_planning
- * @brief An artificial potential field over a BoxWorld, and a planner that rolls down it.
+ * @brief An artificial potential field over a worlds::BoxWorld, and a planner that rolls down it.
  *
  * The goal pulls and the obstacles push. The potential is the sum of
  *
@@ -81,9 +81,9 @@ class PotentialField
     /// @param world The obstacles, outer walls, robot radius and goal
     /// @param parameters The gains, and how to follow the field
     ///
-    PotentialField(const BoxWorld &world, const Parameters &parameters);
+    PotentialField(const worlds::BoxWorld &world, const Parameters &parameters);
 
-    PotentialField(const BoxWorld &world) : PotentialField(world, Parameters{}) {}
+    PotentialField(const worlds::BoxWorld &world) : PotentialField(world, Parameters{}) {}
 
     ///
     /// @brief The attractive potential at p
@@ -136,7 +136,7 @@ class PotentialField
     Result plan() { return plan(world_.start()); }
 
     const Parameters &parameters() const noexcept { return p_; }
-    const BoxWorld &world() const noexcept { return world_; }
+    const worlds::BoxWorld &world() const noexcept { return world_; }
 
     ///
     /// @brief The path with its loops cut out: whenever the path comes back within cell of a
@@ -160,7 +160,7 @@ class PotentialField
     };
     std::vector<Nearest> nearby_(const Point &p, real_t reach) const;
 
-    BoxWorld world_;
+    worlds::BoxWorld world_;
     Parameters p_;
     std::mt19937 rng_;
 };

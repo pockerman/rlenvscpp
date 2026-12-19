@@ -1,4 +1,4 @@
-#include "bitsim/rigid_bodies/chrono_robots/line_following_world.h"
+#include "bitsim/worlds/chrono_line_following_world.h"
 
 #if defined(BITSIM_CHRONO) && defined(BITSIM_OPENCV)
 
@@ -10,9 +10,7 @@
 
 namespace bitsim
 {
-namespace rb
-{
-namespace bitsim_chrono
+namespace worlds
 {
 
 namespace
@@ -58,7 +56,7 @@ CHRONO_LineFollowingWorld::CHRONO_LineFollowingWorld(const LineFollowingWorldCon
         system_.Add(box);
         obstacles_.push_back(box);
     }
-    contacts_ = std::make_shared<ContactCounter>(obstacles_);
+    contacts_ = std::make_shared<rb::bitsim_chrono::ContactCounter>(obstacles_);
 
     robot_.load(std::filesystem::path(config_.robot_file));
     if (!robot_.get_line_sensor() || !robot_.get_sonar())
@@ -99,8 +97,7 @@ real_t CHRONO_LineFollowingWorld::ir_ahead() const
     return ahead.x() * std::cos(heading()) + ahead.y() * std::sin(heading());
 }
 
-} // namespace bitsim_chrono
-} // namespace rb
+} // namespace worlds
 } // namespace bitsim
 
 #endif // BITSIM_CHRONO && BITSIM_OPENCV
