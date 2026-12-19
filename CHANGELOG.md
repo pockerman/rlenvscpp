@@ -1,5 +1,16 @@
 # Changelog
 
+## [17.0.0](https://github.com/pockerman/bitsim/compare/v16.2.0...v17.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **worlds:** the worlds in a directory of their own, bitsim::worlds ([#398](https://github.com/pockerman/bitsim/issues/398))
+
+### Refactoring
+
+* **worlds:** the worlds in a directory of their own, bitsim::worlds ([#398](https://github.com/pockerman/bitsim/issues/398)) ([cf9a1fd](https://github.com/pockerman/bitsim/commit/cf9a1fd98e22db6749b926ab12b74b471af49ac0))
+
 ## [16.2.0](https://github.com/pockerman/bitsim/compare/v16.1.0...v16.2.0) (2026-12-18)
 
 
