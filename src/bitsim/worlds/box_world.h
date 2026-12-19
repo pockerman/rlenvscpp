@@ -5,6 +5,7 @@
 #include "bitsim/geometry/geom_point.h"
 #include "bitsim/planning/adaptive_occupancy_map.h"
 #include "bitsim/planning/occupancy_grid.h"
+#include "bitsim/worlds/world_base.h"
 
 #include <array>
 #include <vector>
@@ -39,12 +40,9 @@ class BoxWorld
         real_t x0, y0, x1, y1;
     };
 
-    /// What a range beam found: whether it struck anything within reach, and how far away
-    struct RayHit
-    {
-        bool hit;        ///< false if the beam reached max_range without striking anything
-        real_t distance; ///< the distance to the obstacle or wall, or max_range on a miss [m]
-    };
+    /// What a range beam found: whether it struck anything within reach, and how far away; on a
+    /// miss the distance is max_range
+    using RayHit = worlds::RayHit;
 
     ///
     /// @param width The width of the world, along x [m]

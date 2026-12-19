@@ -16,10 +16,13 @@ namespace sensors
 {
 const std::string UltrasonicSensor::SENSOR_TYPE = "UltrasonicSensor";
 
-std::shared_ptr<UltrasonicSensor> UltrasonicSensor::create(const std::string &backend_type,
-                                                           const std::string &name)
+std::shared_ptr<UltrasonicSensor>
+UltrasonicSensor::create(const std::string &backend_type, const std::string &name,
+                         std::shared_ptr<const worlds::WorldBase> world,
+                         const std::string &body_name)
 {
-    auto backend = sensors::backends::RangeSensorBackendBase::create(backend_type);
+    auto backend = sensors::backends::RangeSensorBackendBase::create(backend_type, std::move(world),
+                                                                     body_name);
     return std::make_shared<UltrasonicSensor>(backend, name);
 }
 

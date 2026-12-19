@@ -29,8 +29,8 @@
 #include "bitsim/estimation/diff_drive_ekf.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/estimation/gyro_heading.h"
-#include "bitsim/sensors/backends/chrono_imu_backend.h"
-#include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
+#include "bitsim/sensors/backends/sim_imu_backend.h"
+#include "bitsim/sensors/backends/sim_ultrasound_backend.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
@@ -189,13 +189,14 @@ std::array<real_t, 2> from_axle(const World &world, const chrono::ChVector3d &on
 DiffDriveEKF::RangeSensor range_sensor(const World &world, const UltrasonicSensor &sonar)
 {
     const auto backend =
-        std::dynamic_pointer_cast<bitsim::sensors::backends::CHRONO_UltrasonicBackend>(
+        std::dynamic_pointer_cast<bitsim::sensors::backends::SIM_UltrasonicBackend>(
             sonar.range_backend());
     if (!backend)
     {
         throw std::runtime_error("The sonars must have the SIMULATION backend");
     }
-    const auto where = from_axle(world, backend->position());
+    const auto &p = backend->position();
+    const auto where = from_axle(world, chrono::ChVector3d(p[0], p[1], p[2]));
     return {where[0],
             where[1],
             backend->yaw(),
@@ -281,13 +282,15 @@ class Display
     {
         const auto &frame = world_.robot().get_chassis()->GetFrameRefToAbs();
         const auto backend =
-            std::dynamic_pointer_cast<bitsim::sensors::backends::CHRONO_UltrasonicBackend>(
+            std::dynamic_pointer_cast<bitsim::sensors::backends::SIM_UltrasonicBackend>(
                 sensor.range_backend());
         if (!backend)
         {
             return;
         }
-        const chrono::ChVector3d start = frame.TransformPointLocalToParent(backend->position());
+        const auto &p = backend->position();
+        const chrono::ChVector3d start =
+            frame.TransformPointLocalToParent(chrono::ChVector3d(p[0], p[1], p[2]));
         const chrono::ChVector3d dir = frame.TransformDirectionLocalToParent(
             {std::cos(backend->yaw()), std::sin(backend->yaw()), 0.0});
         const auto colour = range < backend->max_distance() - 1e-6
@@ -677,7 +680,7 @@ int run(const Options &options)
               << ", times it touched a box or a wall: " << n_hits << "\n";
 
     const auto imu_backend =
-        std::dynamic_pointer_cast<bitsim::sensors::backends::CHRONO_IMUBackend>(imu.imu_backend());
+        std::dynamic_pointer_cast<bitsim::sensors::backends::SIM_IMUBackend>(imu.imu_backend());
     if (imu_backend)
     {
         std::cout << std::setprecision(4)

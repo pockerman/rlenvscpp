@@ -311,10 +311,10 @@ TEST(TestChronoDiffDriveRobotSensors, SeveralOfATypeAndRegisteredTypes)
     EXPECT_TRUE(Manager::is_registered("ultrasonic-range"));
     EXPECT_FALSE(Manager::is_registered("height"));
     Manager::register_type("height",
-                           [](const nlohmann::json &entry, auto body)
+                           [](const nlohmann::json &entry, const Manager::Mount &mount)
                            {
                                auto sensor = std::make_shared<HeightSensor>(
-                                   entry.value("name", bitsim::consts::INVALID_STR), body);
+                                   entry.value("name", bitsim::consts::INVALID_STR), mount.body);
                                sensor->init();
                                return sensor;
                            });

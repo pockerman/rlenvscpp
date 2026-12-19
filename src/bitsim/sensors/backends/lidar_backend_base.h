@@ -5,6 +5,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/sensors/backends/sensor_backend_base.h"
+#include "bitsim/worlds/world_base.h"
 
 #include <array>
 #include <memory>
@@ -41,11 +42,18 @@ class LidarBackendBase : public SensorBackendBase
   public:
     ///
     /// @brief Create a backend by the name a robot file gives it
-    /// @param backend_type SIMULATION (or CHRONO) for a lidar simulated with Chrono
+    /// @param backend_type SIMULATION (or its old name CHRONO) for a lidar simulated in a world,
+    /// the only kind there is
+    /// @param world The world a simulated backend measures
+    /// @param body_name The body of the world a simulated backend is mounted on
+    /// @throws std::invalid_argument For SIMULATION without a world
     /// @throws std::runtime_error If the type is unknown, or bitsim was built without what the
     /// backend needs
     ///
-    static std::shared_ptr<LidarBackendBase> create(const std::string &backend_type);
+    static std::shared_ptr<LidarBackendBase>
+    create(const std::string &backend_type,
+           std::shared_ptr<const worlds::WorldBase> world = nullptr,
+           const std::string &body_name = "");
 
     ///
     /// @brief Set the beams of a scan
@@ -116,6 +124,17 @@ class LidarBackendBase : public SensorBackendBase
     /// Backends read their own keys as well
     ///
     virtual void load(const nlohmann::json &j);
+
+#ifdef BITSIM_CHRONO
+    ///
+    /// @brief Draw the lidar in Irrlicht as a cylinder at position() on the Chrono body set with
+    /// set_chrono_body(): the properties "chrono::ChColor", and "x_length" (the diameter) and
+    /// "z_length" (the height)
+    /// @throws std::logic_error If no Chrono body is set
+    ///
+    void
+    add_visual_shape(const std::unordered_map<std::string, std::any> &shape_properties) override;
+#endif
 
   protected:
     /// @brief Constructor

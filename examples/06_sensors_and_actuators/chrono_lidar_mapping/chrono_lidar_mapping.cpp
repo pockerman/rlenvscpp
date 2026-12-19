@@ -68,6 +68,7 @@ using bitsim::planning::GridCell;
 using bitsim::planning::OccupancyGrid;
 using bitsim::planning::ProbabilityGrid;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
+using bitsim::worlds::BoxWorld;
 using Pose = bitsim::runtime::DiffDriveInterfaceBase::Pose;
 using Point = bitsim::geometry::GeomPoint<2>;
 

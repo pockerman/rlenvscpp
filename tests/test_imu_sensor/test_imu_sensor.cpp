@@ -1,10 +1,11 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
-#include "bitsim/sensors/backends/chrono_imu_backend.h"
 #include "bitsim/sensors/backends/imu_backend_base.h"
+#include "bitsim/sensors/backends/sim_imu_backend.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/messages/imu.h"
+#include "bitsim/worlds/chrono_world.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -21,7 +22,8 @@ namespace
 using bitsim::real_t;
 using bitsim::sensors::IMUMessage;
 using bitsim::sensors::IMUSensor;
-using bitsim::sensors::backends::CHRONO_IMUBackend;
+using bitsim::sensors::backends::SIM_IMUBackend;
+using bitsim::worlds::CHRONO_World;
 using bitsim::sensors::backends::IMUBackendBase;
 
 const real_t G = bitsim::consts::maths::G;
@@ -30,11 +32,14 @@ struct World
 {
     chrono::ChSystemNSC system;
     std::shared_ptr<chrono::ChBody> body = chrono_types::make_shared<chrono::ChBody>();
+    // The world the IMU measures: the system, with the body as "body"
+    std::shared_ptr<CHRONO_World> sensed = std::make_shared<CHRONO_World>();
 
     World()
     {
         system.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, -G));
         system.Add(body);
+        sensed->add_body("body", body);
     }
 };
 
@@ -44,7 +49,7 @@ TEST(TestIMUSensor, AStillIMUFeelsGravityUpwards)
 {
     World world;
     world.body->SetFixed(true);
-    CHRONO_IMUBackend imu(world.body);
+    SIM_IMUBackend imu(world.sensed, "body");
 
     const auto v = imu.read_values();
     ASSERT_EQ(v.size(), 6u);
@@ -63,7 +68,7 @@ TEST(TestIMUSensor, ReadsAlongTheAxesOfTheBody)
     World world;
     world.body->SetFixed(true);
     world.body->SetRot(chrono::QuatFromAngleX(bitsim::consts::maths::PI / 2.0));
-    CHRONO_IMUBackend imu(world.body);
+    SIM_IMUBackend imu(world.sensed, "body");
 
     const auto v = imu.read_values();
     EXPECT_NEAR(v[1], G, 1e-9);
@@ -74,7 +79,7 @@ TEST(TestIMUSensor, ASpinningIMUReadsItsRateAndTheCentripetalAcceleration)
 {
     World world;
     world.body->SetAngVelParent(chrono::ChVector3d(0.0, 0.0, 2.0));
-    CHRONO_IMUBackend imu(world.body);
+    SIM_IMUBackend imu(world.sensed, "body");
     imu.set_position({0.5, 0.0, 0.0});
 
     const auto v = imu.read_values();
@@ -88,8 +93,8 @@ TEST(TestIMUSensor, TheGyroHasItsBiasAndNoise)
 {
     World world;
     world.body->SetFixed(true);
-    CHRONO_IMUBackend imu(world.body);
-    CHRONO_IMUBackend::Errors errors;
+    SIM_IMUBackend imu(world.sensed, "body");
+    SIM_IMUBackend::errors_type errors;
     errors.gyro_bias = {0.0, 0.0, 0.01};
     errors.gyro_noise = 0.002;
     errors.accel_noise = 0.05;
@@ -111,7 +116,7 @@ TEST(TestIMUSensor, TheGyroHasItsBiasAndNoise)
     EXPECT_NEAR(std::sqrt(accel_sum2 / n), 0.05, 2e-3);
 
     // The same seed, the same readings
-    CHRONO_IMUBackend again(world.body);
+    SIM_IMUBackend again(world.sensed, "body");
     again.set_errors(errors);
     imu.set_errors(errors);
     EXPECT_EQ(imu.read_values(), again.read_values());
@@ -120,30 +125,31 @@ TEST(TestIMUSensor, TheGyroHasItsBiasAndNoise)
     EXPECT_THROW(imu.set_errors(errors), std::logic_error);
 }
 
-TEST(TestIMUSensor, NeedsABodyInASystem)
+TEST(TestIMUSensor, NeedsAWorldWithItsBody)
 {
-    CHRONO_IMUBackend imu;
-    EXPECT_THROW(imu.read_values(), std::logic_error);
-    imu.set_chrono_body(chrono_types::make_shared<chrono::ChBody>());
-    EXPECT_THROW(imu.read_values(), std::logic_error);
+    EXPECT_THROW(SIM_IMUBackend(nullptr, "body"), std::invalid_argument);
+    SIM_IMUBackend imu(std::make_shared<CHRONO_World>(), "body");
+    EXPECT_THROW(imu.read_values(), std::out_of_range);
 }
 
 TEST(TestIMUSensor, PicksOutAccelerationAndAngularVelocity)
 {
     World world;
     world.body->SetFixed(true);
-    IMUSensor sensor(std::make_shared<CHRONO_IMUBackend>(world.body), "imu");
+    IMUSensor sensor(std::make_shared<SIM_IMUBackend>(world.sensed, "body"), "imu");
     sensor.init();
     EXPECT_EQ(sensor.angular_velocity()[2], 0.0);
     sensor.read_values();
     EXPECT_NEAR(sensor.acceleration()[2], G, 1e-12);
-    EXPECT_EQ(IMUBackendBase::create("SIMULATION")->backend_type_str(), "SIMULATION");
+    EXPECT_EQ(IMUBackendBase::create("SIMULATION", world.sensed, "body")->backend_type_str(),
+              "SIMULATION");
+    EXPECT_THROW(IMUBackendBase::create("SIMULATION"), std::invalid_argument); // no world
     EXPECT_THROW(IMUBackendBase::create("NO_SUCH_BACKEND"), std::runtime_error);
 }
 
 TEST(TestIMUSensor, LoadsItsSettingsFromJson)
 {
-    CHRONO_IMUBackend imu;
+    SIM_IMUBackend imu(std::make_shared<CHRONO_World>(), "body");
     imu.load(nlohmann::json::parse(R"({"frame_pos": [0.1, 0.0, 0.05], "update_rate": 200,
         "gyro_bias": [0, 0, 0.003], "gyro_noise": 0.002, "accel_noise": 0.04, "seed": 7})"));
     EXPECT_DOUBLE_EQ(imu.position()[0], 0.1);

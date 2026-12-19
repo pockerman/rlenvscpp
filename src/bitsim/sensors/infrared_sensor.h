@@ -26,7 +26,7 @@ namespace sensors
  * read_values() gives the reflectance under each element, from 0 for black to
  * 1 for white. An element whose reflectance is below threshold() is over
  * something dark; see is_dark(). Where the values come from is up to the
- * backend: backends::CHRONO_InfraredBackend simulates the elements, and
+ * backend: backends::SIM_InfraredBackend simulates the elements, and
  * backends::MQTT_InfraredBackend reads real ones on a board.
  */
 class InfraredSensor final : public SensorBase
@@ -41,8 +41,10 @@ class InfraredSensor final : public SensorBase
     /// @brief A sensor with a new backend of the given type, see
     /// backends::InfraredBackendBase::create
     ///
-    static std::shared_ptr<InfraredSensor> create(const std::string &backend_type,
-                                                  const std::string &name);
+    static std::shared_ptr<InfraredSensor>
+    create(const std::string &backend_type, const std::string &name,
+           std::shared_ptr<const worlds::WorldBase> world = nullptr,
+           const std::string &body_name = "");
 
     explicit InfraredSensor(std::shared_ptr<backends::InfraredBackendBase> backend,
                             const std::string &name = consts::INVALID_STR);

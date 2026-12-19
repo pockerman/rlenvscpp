@@ -3,6 +3,8 @@
 
 #include "bitsim/bitsim_types.h"
 
+#include <ostream>
+
 namespace bitsim
 {
 namespace estimation
@@ -97,6 +99,11 @@ class DiffDriveOdometry
     real_t right_{0.0};
     real_t distance_{0.0};
 };
+
+///
+/// @brief Print the pose as "x = ... m, y = ... m, yaw = ... deg", the yaw in degrees
+///
+std::ostream &operator<<(std::ostream &out, const DiffDriveOdometry::Pose &pose);
 
 } // namespace estimation
 } // namespace bitsim

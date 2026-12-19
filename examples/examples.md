@@ -143,6 +143,14 @@ Solving partial differential equations on a mesh, refined where the solution nee
 
 - \ref bitsim_example_heat_conduction
 
+## 15. The robot's software stack {#bitsim_examples_software_stack}
+
+The robot's software apart from where it runs: an application that sees the robot only through its
+interface, its sensors and a clock, run first on an ideal computer and then on a simulated one,
+with tasks that take time, processes, cores and clocks of their own.
+
+- \ref bitsim_example_first_robot_app
+
 ## The robotics course {#bitsim_examples_course}
 
 The lessons of the robotics course are examples of the sections above. In the order of the course:

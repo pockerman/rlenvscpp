@@ -9,11 +9,12 @@ namespace sensors
 
 const std::string InfraredSensor::SENSOR_TYPE = "InfraredSensor";
 
-std::shared_ptr<InfraredSensor> InfraredSensor::create(const std::string &backend_type,
-                                                       const std::string &name)
+std::shared_ptr<InfraredSensor>
+InfraredSensor::create(const std::string &backend_type, const std::string &name,
+                       std::shared_ptr<const worlds::WorldBase> world, const std::string &body_name)
 {
-    return std::make_shared<InfraredSensor>(backends::InfraredBackendBase::create(backend_type),
-                                            name);
+    return std::make_shared<InfraredSensor>(
+        backends::InfraredBackendBase::create(backend_type, std::move(world), body_name), name);
 }
 
 InfraredSensor::InfraredSensor(std::shared_ptr<backends::InfraredBackendBase> backend,

@@ -34,8 +34,10 @@ class LidarSensor final : public SensorBase
     /// @brief Create a lidar with a backend of the given type, see
     /// backends::LidarBackendBase::create()
     ///
-    static std::shared_ptr<LidarSensor> create(const std::string &backend_type,
-                                               const std::string &name);
+    static std::shared_ptr<LidarSensor>
+    create(const std::string &backend_type, const std::string &name,
+           std::shared_ptr<const worlds::WorldBase> world = nullptr,
+           const std::string &body_name = "");
 
     ///
     /// @param backend The backend that scans

@@ -213,10 +213,11 @@ void run()
     // a factory for it before loading the file: it builds the sensor from its entry in the file
     CHRONO_DiffDriveRobot::RobotSensorManager::register_type(
         "speedometer",
-        [](const nlohmann::json &entry, std::shared_ptr<chrono::ChBody> chassis)
+        [](const nlohmann::json &entry,
+           const CHRONO_DiffDriveRobot::RobotSensorManager::Mount &mount)
         {
             auto sensor = std::make_shared<Speedometer>(
-                entry.value("name", bitsim::consts::INVALID_STR), chassis);
+                entry.value("name", bitsim::consts::INVALID_STR), mount.body);
             sensor->init();
             return sensor;
         });

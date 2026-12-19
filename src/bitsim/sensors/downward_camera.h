@@ -92,8 +92,8 @@ class FloorImage
     ///
     /// @brief How bright the floor is at a point, from 0 for black to 1 for
     /// white: the brightness of the pixel there. Outside the image the floor is
-    /// white. An infrared element looking at the floor reads this, see
-    /// backends::CHRONO_InfraredBackend
+    /// white. A simulated infrared element looking at the floor reads this, see
+    /// backends::SIM_InfraredBackend and worlds::WorldBase::floor_reflectance
     ///
     real_t reflectance(real_t x, real_t y) const;
 
