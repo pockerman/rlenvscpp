@@ -7,7 +7,8 @@ import bitsim.planning as planning
 if not hasattr(planning, "HarmonicPotential"):
     pytest.skip("bitsim was built without the finite elements", allow_module_level=True)
 
-from bitsim.planning import BoxWorld, HarmonicPotential  # noqa: E402
+from bitsim.planning import HarmonicPotential  # noqa: E402
+from bitsim.worlds import BoxWorld  # noqa: E402
 
 Status = HarmonicPotential.Status
 

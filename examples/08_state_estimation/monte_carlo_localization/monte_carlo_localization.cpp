@@ -13,7 +13,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/estimation/particle_filter.h"
 #include "bitsim/maths/math_utils.h"
-#include "bitsim/planning/box_world.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <algorithm>
 #include <array>
@@ -33,7 +33,7 @@ using bitsim::uint_t;
 using bitsim::estimation::ParticleFilter;
 using bitsim::estimation::ParticleFilterConfig;
 using bitsim::maths::wrap_angle;
-using bitsim::planning::BoxWorld;
+using bitsim::worlds::BoxWorld;
 
 const real_t PI = 3.14159265358979323846;
 const real_t DT = 0.1;           // [s]

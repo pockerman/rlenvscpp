@@ -1,0 +1,26 @@
+#ifndef BITSIM_WORLDS_WORLDS_MODULE_H
+#define BITSIM_WORLDS_WORLDS_MODULE_H
+
+/**
+ * @defgroup bitsim_worlds bitsim::worlds
+ * @brief The worlds robots move, plan and sense in.
+ *
+ * - BoxWorld: a rectangle of the plane with axis-aligned box obstacles, a start and a goal. It
+ *   builds a planning::OccupancyGrid for a grid planner, a planning::AdaptiveOccupancyMap for a
+ *   mesh planner, or a point test for a sampling planner, and ray-casts the ranges a sensor would
+ *   measure;
+ * - CHRONO_LineFollowingWorld: a track drawn on a Chrono floor, boxes standing on it, and a
+ *   CHRONO_DiffDriveRobot that follows the line. It needs Chrono and OpenCV.
+ */
+
+namespace bitsim
+{
+///
+/// @brief The worlds robots move, plan and sense in
+///
+namespace worlds
+{
+}
+} // namespace bitsim
+
+#endif // BITSIM_WORLDS_WORLDS_MODULE_H

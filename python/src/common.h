@@ -53,6 +53,7 @@ void bind_dynamics(py::module_ m);
 void bind_control(py::module_ m);
 void bind_estimation(py::module_ m);
 void bind_planning(py::module_ m);
+void bind_worlds(py::module_ m);
 void bind_trajectory(py::module_ m);
 void bind_actuators(py::module_ m);
 void bind_random(py::module_ m);

@@ -19,7 +19,7 @@ namespace
 constexpr real_t MIN_CLEARANCE = 1.0e-3;
 } // namespace
 
-PotentialField::PotentialField(const BoxWorld &world, const Parameters &parameters)
+PotentialField::PotentialField(const worlds::BoxWorld &world, const Parameters &parameters)
     : world_(world), p_(parameters), rng_(parameters.seed)
 {
     if (p_.zeta < 0.0 || p_.eta < 0.0)

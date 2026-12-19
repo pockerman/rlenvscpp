@@ -11,9 +11,9 @@ Nothing beyond bitsim itself. See \ref bitsim_install.
 
 ## The warehouse
 
-\ref bitsim::planning::BoxWorld "BoxWorld" holds the warehouse: its size, 8 x 5 m, the shelves and
+\ref bitsim::worlds::BoxWorld "BoxWorld" holds the warehouse: its size, 8 x 5 m, the shelves and
 the wall as boxes, the robot's radius, 25 cm, and the start and goal.
-\ref bitsim::planning::BoxWorld::warehouse "BoxWorld::warehouse" is the layout this example and
+\ref bitsim::worlds::BoxWorld::warehouse "BoxWorld::warehouse" is the layout this example and
 \ref bitsim_example_rrt both plan across, so the two share one map. It builds an OccupancyGrid for
 a grid planner, or tests a single point for a sampling planner such as RRT.
 

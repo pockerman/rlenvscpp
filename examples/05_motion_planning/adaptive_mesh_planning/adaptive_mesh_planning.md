@@ -14,7 +14,7 @@ Nothing beyond bitsim itself. See \ref bitsim_install.
 
 \ref bitsim::planning::AdaptiveOccupancyMap "AdaptiveOccupancyMap" lays the floor out as a
 \ref bitsim::mesh::QuadMesh "QuadMesh" of 8 x 5 root elements, each 1 m square.
-\ref bitsim::planning::BoxWorld::adaptive_map "BoxWorld::adaptive_map" adds the shelves and the
+\ref bitsim::worlds::BoxWorld::adaptive_map "BoxWorld::adaptive_map" adds the shelves and the
 walls, grown by the robot's radius as for the uniform grid, one at a time:
 
 - an element the obstacle covers entirely is occupied;

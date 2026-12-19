@@ -13,7 +13,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from bitsim.planning import BoxWorld, HarmonicPotential, PotentialField
+from bitsim.planning import HarmonicPotential, PotentialField
+from bitsim.worlds import BoxWorld
 
 ROOT = 1.0    # the side of the root elements [m]
 FINE = 0.125  # the finest elements [m]

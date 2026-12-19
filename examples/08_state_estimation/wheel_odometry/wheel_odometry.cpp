@@ -27,7 +27,6 @@
 #include "bitsim/control/line_detour_driver.h"
 #include "bitsim/estimation/diff_drive_odometry.h"
 #include "bitsim/estimation/gyro_heading.h"
-#include "bitsim/rigid_bodies/chrono_robots/line_following_world.h"
 #include "bitsim/sensors/backends/chrono_imu_backend.h"
 #include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
 #include "bitsim/sensors/imu_sensor.h"
@@ -35,6 +34,7 @@
 #include "bitsim/sensors/ultrasonic_sensor.h"
 #include "bitsim/utils/render/irrlicht_scene.h"
 #include "bitsim/utils/render/irrlicht_utils.h"
+#include "bitsim/worlds/chrono_line_following_world.h"
 
 #include <chrono_irrlicht/ChVisualSystemIrrlicht.h>
 
@@ -73,7 +73,7 @@ using Command = bitsim::control::DiffDriveCommand;
 using Point = std::array<real_t, 2>;
 
 // The track, the boxes on it and the robot of the line following example
-using World = bitsim::rb::bitsim_chrono::CHRONO_LineFollowingWorld;
+using World = bitsim::worlds::CHRONO_LineFollowingWorld;
 
 const std::string WINDOW_TITLE = "Odometry from the wheel encoders";
 

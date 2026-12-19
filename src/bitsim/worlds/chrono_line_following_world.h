@@ -1,5 +1,5 @@
-#ifndef BITSIM_RIGID_BODIES_CHRONO_ROBOTS_LINE_FOLLOWING_WORLD_H
-#define BITSIM_RIGID_BODIES_CHRONO_ROBOTS_LINE_FOLLOWING_WORLD_H
+#ifndef BITSIM_WORLDS_CHRONO_LINE_FOLLOWING_WORLD_H
+#define BITSIM_WORLDS_CHRONO_LINE_FOLLOWING_WORLD_H
 
 #include "bitsim/bitsim_config.h"
 
@@ -25,9 +25,7 @@
 
 namespace bitsim
 {
-namespace rb
-{
-namespace bitsim_chrono
+namespace worlds
 {
 
 ///
@@ -81,7 +79,7 @@ struct LineFollowingWorldConfig
 
 /**
  * @class CHRONO_LineFollowingWorld
- * @ingroup rb_chrono
+ * @ingroup bitsim_worlds
  * @brief A differential drive robot on a track drawn on paper, with boxes standing on it.
  *
  * The track is a dark line along a rounded rectangle. The robot's infrared elements read the
@@ -143,8 +141,8 @@ class CHRONO_LineFollowingWorld : private boost::noncopyable
     ///
     const std::shared_ptr<chrono::ChBodyEasyBox> &ground() const noexcept { return ground_; }
 
-    CHRONO_DiffDriveRobot &robot() noexcept { return robot_; }
-    const CHRONO_DiffDriveRobot &robot() const noexcept { return robot_; }
+    rb::bitsim_chrono::CHRONO_DiffDriveRobot &robot() noexcept { return robot_; }
+    const rb::bitsim_chrono::CHRONO_DiffDriveRobot &robot() const noexcept { return robot_; }
     chrono::ChSystemNSC &system() noexcept { return system_; }
     const LineFollowingWorldConfig &config() const noexcept { return config_; }
 
@@ -155,16 +153,15 @@ class CHRONO_LineFollowingWorld : private boost::noncopyable
     chrono::ChSystemNSC system_;
     std::shared_ptr<chrono::ChBodyEasyBox> ground_;
     std::vector<std::shared_ptr<chrono::ChBody>> obstacles_;
-    std::shared_ptr<ContactCounter> contacts_;
-    CHRONO_DiffDriveRobot robot_;
+    std::shared_ptr<rb::bitsim_chrono::ContactCounter> contacts_;
+    rb::bitsim_chrono::CHRONO_DiffDriveRobot robot_;
     bool touching_{false};
     real_t driven_{0.0};
     std::array<real_t, 2> last_position_{0.0, 0.0};
 };
 
-} // namespace bitsim_chrono
-} // namespace rb
+} // namespace worlds
 } // namespace bitsim
 
 #endif // BITSIM_CHRONO && BITSIM_OPENCV
-#endif // BITSIM_RIGID_BODIES_CHRONO_ROBOTS_LINE_FOLLOWING_WORLD_H
+#endif // BITSIM_WORLDS_CHRONO_LINE_FOLLOWING_WORLD_H

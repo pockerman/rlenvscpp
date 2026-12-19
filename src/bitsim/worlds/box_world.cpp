@@ -1,4 +1,4 @@
-#include "bitsim/planning/box_world.h"
+#include "bitsim/worlds/box_world.h"
 
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 
 namespace bitsim
 {
-namespace planning
+namespace worlds
 {
 
 BoxWorld::BoxWorld(real_t width, real_t height, std::vector<Box> obstacles, real_t robot_radius,
@@ -45,10 +45,10 @@ bool BoxWorld::is_free(const Point &p, real_t radius) const
     return true;
 }
 
-OccupancyGrid BoxWorld::occupancy_grid(real_t cell_size, real_t margin) const
+planning::OccupancyGrid BoxWorld::occupancy_grid(real_t cell_size, real_t margin) const
 {
-    OccupancyGrid grid(static_cast<uint_t>(width_ / cell_size),
-                       static_cast<uint_t>(height_ / cell_size), cell_size);
+    planning::OccupancyGrid grid(static_cast<uint_t>(width_ / cell_size),
+                                 static_cast<uint_t>(height_ / cell_size), cell_size);
     for (const auto &b : obstacles_)
     {
         grid.add_rectangle(b.x0 - margin, b.y0 - margin, b.x1 + margin, b.y1 + margin);
@@ -61,10 +61,12 @@ OccupancyGrid BoxWorld::occupancy_grid(real_t cell_size, real_t margin) const
     return grid;
 }
 
-AdaptiveOccupancyMap BoxWorld::adaptive_map(real_t root_size, real_t min_size, real_t margin) const
+planning::AdaptiveOccupancyMap BoxWorld::adaptive_map(real_t root_size, real_t min_size,
+                                                      real_t margin) const
 {
-    AdaptiveOccupancyMap map(static_cast<uint_t>(width_ / root_size),
-                             static_cast<uint_t>(height_ / root_size), root_size, min_size);
+    planning::AdaptiveOccupancyMap map(static_cast<uint_t>(width_ / root_size),
+                                       static_cast<uint_t>(height_ / root_size), root_size,
+                                       min_size);
     for (const auto &b : obstacles_)
     {
         map.add_rectangle(b.x0 - margin, b.y0 - margin, b.x1 + margin, b.y1 + margin);
@@ -177,5 +179,5 @@ BoxWorld BoxWorld::warehouse()
     return BoxWorld(8.0, 5.0, obstacles, 0.25, {0.5, 0.5}, {7.5, 4.5});
 }
 
-} // namespace planning
+} // namespace worlds
 } // namespace bitsim
