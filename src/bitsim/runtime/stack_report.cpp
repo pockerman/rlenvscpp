@@ -191,10 +191,13 @@ std::string StackReport::chart(const std::vector<std::string> &names, real_t fro
     // In the order of TaskState
     static const std::array<char, 3> marks{'.', '-', '#'};
 
+    // Each line labelled with its task and its core
+    std::vector<std::string> labels;
     uint_t width = 6;
     for (const auto &name : names)
     {
-        width = std::max<uint_t>(width, name.size());
+        labels.push_back(name + " (" + task(name).core + ")");
+        width = std::max<uint_t>(width, labels.back().size());
     }
     width += 2;
 
@@ -206,8 +209,9 @@ std::string StackReport::chart(const std::vector<std::string> &names, real_t fro
     }
     text << '\n';
 
-    for (const auto &name : names)
+    for (uint_t i = 0; i < names.size(); ++i)
     {
+        const auto &name = names[i];
         // The state in the middle of each column, walking along the timeline once
         const auto changes = timeline(name);
         uint_t next = 0;
@@ -231,8 +235,8 @@ std::string StackReport::chart(const std::vector<std::string> &names, real_t fro
                 line[static_cast<uint_t>(column)] = '!';
             }
         }
-        text << std::setw(static_cast<int>(width)) << name << std::string(line.begin(), line.end())
-             << '\n';
+        text << std::setw(static_cast<int>(width)) << labels[i]
+             << std::string(line.begin(), line.end()) << '\n';
     }
     return text.str();
 }

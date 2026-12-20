@@ -1,10 +1,13 @@
 \page bitsim_example_processes_and_policies Processes, executors, policies and cores
 
-On a robot, tasks do not get the core by priority alone: they run in processes, a process runs
-its tasks on threads by its executor, each thread has a scheduling policy, and processes are pinned
-to cores. This example is only about scheduling, so no robot is simulated: it takes the three tasks
-of \ref bitsim_example_task_scheduling and places them as a robot's software is placed, four ways,
-with a \ref bitsim::runtime::StackSimulation "StackSimulation".
+In \ref bitsim_example_task_scheduling each task had a thread of its own, with a fixed priority
+chosen by hand. On a robot, tasks do not get the core by priority alone: they run in processes, a
+process runs its tasks on threads by its executor, each thread has a scheduling policy, and
+processes are pinned to cores. This example takes the same three tasks, so that the results compare
+directly, and places them as a robot's software is placed, four ways, with a
+\ref bitsim::runtime::StackSimulation "StackSimulation": the first three on one core, `core0`, the
+last on two, `core0` and `core1`. Like the previous example it is only about scheduling, so no
+robot is simulated.
 
 ## What it introduces
 
@@ -14,11 +17,11 @@ with a \ref bitsim::runtime::StackSimulation "StackSimulation".
 | \ref bitsim::runtime::Executor "Executor" | how a process runs its tasks: `THREAD_PER_TASK`, or `SINGLE_THREADED`, one job at a time, as the default executor of ROS 2 | `robot_node` is single-threaded |
 | `SchedulingPolicy::NORMAL` | what a process gets unless it asks for another: Linux's fair scheduler, a share of the core weighted by the nice value, after every real-time thread | the default of every process here but two |
 | \ref bitsim::runtime::CoreConfig "CoreConfig" | a core, and the settings of its fair scheduler | one core, then two |
-| \ref bitsim::runtime::StackReport::chart "StackReport::chart" | the tasks' states over a stretch of time, drawn as text | the charts below |
+| \ref bitsim::runtime::StackReport::chart "StackReport::chart" | the tasks' states over a stretch of time, drawn as text, each line labelled with its core | the charts below |
 
-The tasks are those of \ref bitsim_example_task_scheduling. An IMU driver runs every 5 ms and computes for
-0.5 ms, a controller every 10 ms for 2 ms, and a planner every 100 ms for 30 ms. Each deadline is
-the task's period.
+The tasks are those of \ref bitsim_example_task_scheduling. An IMU driver runs every 5 ms and
+computes for 0.5 ms, a controller every 10 ms for 2 ms, and a planner every 100 ms for 30 ms. Each
+deadline is the task's period.
 
 ## How to run
 
@@ -29,12 +32,12 @@ the task's period.
 The output:
 
 ```
-1. A process each, all NORMAL
+1. A process each, all NORMAL, all on core0
 
-t [ms]      200       205       210       215       220       225       230       235       240       245       
-imu_driver  ----#.....#.........#.........#.........#.........#.........#.........#.........#.........#.........
-controller  -----------####.....-####...............-####...............-####...............-####...............
-planner     ####-#####-----#####-----#####-#########-----#####-#########-----#####-#########-----####...........
+t [ms]              200       205       210       215       220       225       230       235       240       245       
+imu_driver (core0)  ----#.....#.........#.........#.........#.........#.........#.........#.........#.........#.........
+controller (core0)  -----------####.....-####...............-####...............-####...............-####...............
+planner (core0)     ####-#####-----#####-----#####-#########-----#####-#########-----#####-#########-----####...........
 
 The run: 1.00 s
 
@@ -46,12 +49,12 @@ planner              navigation      core0        11    10     0                
 core       load [%]  context switches
 core0          60.0               350
 
-2. The controller and the planner in one single-threaded process
+2. The controller and the planner in one single-threaded process, all on core0
 
-t [ms]      200       205       210       215       220       225       230       235       240       245       
-imu_driver  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
-controller  --------------------!-------------------!-------------------!------###-#########!########...........
-planner     -#########-#########-#########-#########-#########-#########-######.................................
+t [ms]              200       205       210       215       220       225       230       235       240       245       
+imu_driver (core0)  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
+controller (core0)  --------------------!-------------------!-------------------!------###-#########!########...........
+planner (core0)     -#########-#########-#########-#########-#########-#########-######.................................
 
 The run: 1.00 s
 
@@ -63,12 +66,12 @@ planner              robot_node      core0        11    10     0                
 core       load [%]  context switches
 core0          60.0               282
 
-3. The IMU driver and the controller FIFO, the planner NORMAL
+3. The IMU driver and the controller FIFO, the planner NORMAL, all on core0
 
-t [ms]      200       205       210       215       220       225       230       235       240       245       
-imu_driver  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
-controller  -####...............-####...............-####...............-####...............-####...............
-planner     -----#####-#########-----#####-#########-----#####-#########-----#####-#########-----####...........
+t [ms]              200       205       210       215       220       225       230       235       240       245       
+imu_driver (core0)  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
+controller (core0)  -####...............-####...............-####...............-####...............-####...............
+planner (core0)     -----#####-#########-----#####-#########-----#####-#########-----#####-#########-----####...........
 
 The run: 1.00 s
 
@@ -80,12 +83,12 @@ planner              navigation      core0        11    10     0                
 core       load [%]  context switches
 core0          60.0               331
 
-4. As 1, the planner on a second core
+4. As 1, but on two cores: the IMU driver and the controller on core0, the planner on core1
 
-t [ms]      200       205       210       215       220       225       230       235       240       245       
-imu_driver  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
-controller  -####...............-####...............-####...............-####...............-####...............
-planner     ############################################################........................................
+t [ms]              200       205       210       215       220       225       230       235       240       245       
+imu_driver (core0)  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
+controller (core0)  -####...............-####...............-####...............-####...............-####...............
+planner (core1)     ############################################################........................................
 
 The run: 1.00 s
 
@@ -99,6 +102,7 @@ core0          30.0               201
 core1          30.0                 1
 ```
 
+Each run's heading says which cores it uses, and each line of its chart names the task's core.
 The charts show 200 to 250 ms, after the planner's third release; a column is 0.5 ms: `#` running,
 `-` ready and waiting for the core, `.` sleeping, `!` a missed deadline. At 0 every thread starts
 level, and the fair scheduler has had no chance yet to tell them apart; by 200 ms it has.
@@ -122,9 +126,10 @@ level, and the fair scheduler has had no chance yet to tell them apart; by 200 m
   left `NORMAL`. Real-time threads run before every `NORMAL` one, and among themselves by priority:
   the responses are those of \ref bitsim_example_task_scheduling, 0.5, 2.5 and 44.5 ms, every
   time.
-- **4. The planner on a second core**, everything `NORMAL` again. The planner no longer shares a
-  core: it responds in its own 30 ms, and the drivers and the controller have core 0, 30 % loaded,
-  to themselves.
+- **4. The planner on a second core**, everything `NORMAL` again. The IMU driver and the controller
+  stay on `core0` and the planner moves to `core1`, as the chart's labels and the summary's core
+  column show. The planner no longer shares a core: it responds in its own 30 ms, and the drivers
+  and the controller have `core0`, 30 % loaded, to themselves.
 
 ## Summary
 
@@ -136,3 +141,9 @@ level, and the fair scheduler has had no chance yet to tell them apart; by 200 m
   the process, and no priority can help.
 - Real-time policies for the drivers and the control loop, and long work at `NORMAL` or on another
   core, are the usual remedies; the simulator shows what each costs before it is tried on a board.
+
+## Next
+
+So far the tasks only take time. The next step gives them something to say: tasks that publish
+messages on topics, with stamps, queues and latencies, tasks woken by a message rather than a
+clock, and a clock for each process; and then a robot at the end of the chain.

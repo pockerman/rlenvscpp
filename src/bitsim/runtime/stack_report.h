@@ -191,8 +191,8 @@ struct StackReport
 
     ///
     /// @brief A chart of the tasks' states from the time from to the time to [s], a column every
-    /// step [s], a line per task: '#' running, '-' ready, '.' sleeping, '!' a missed deadline;
-    /// with a time axis in milliseconds every ten columns
+    /// step [s], a line per task, labelled with the task and its core: '#' running, '-' ready,
+    /// '.' sleeping, '!' a missed deadline; with a time axis in milliseconds every ten columns
     /// @throws as timeline()
     ///
     std::string chart(const std::vector<std::string> &tasks, real_t from, real_t to,

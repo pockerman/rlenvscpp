@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cmath>
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <optional>
 #include <queue>
@@ -87,8 +89,10 @@ class EventQueue
     uint_t n_pushed_{0};
 };
 
-// The weight of a NORMAL thread by its nice value, from -20 to 19, as Linux's sched_prio_to_weight:
-// nice 0 weighs 1024, and each step is about 1.25 times
+// The weight of a NORMAL thread by its nice value, from -20 to 19: Linux's sched_prio_to_weight,
+// in kernel/sched/core.c. Nice 0 weighs 1024 and each step about 1.25 times, so that one step of
+// nice moves about 10 % of the CPU between two competing threads. The values are copied, not
+// computed, so that the shares are the kernel's
 constexpr std::array<Time, 40> NICE_TO_WEIGHT{
     88761, 71755, 56483, 46273, 36291, 29154, 23254, 18705, 14949, 11916, 9548, 7620, 6100, 4904,
     3906,  3121,  2501,  1991,  1586,  1277,  1024,  820,   655,   526,   423,  335,  272,  215,
@@ -217,17 +221,17 @@ class Context final : public TaskContextBase
     const std::string &name_;
 };
 
+// The index of the element of that name
 template <typename T>
 std::optional<uint_t> find_named(const std::vector<T> &items, const std::string &name)
 {
-    for (uint_t i = 0; i < items.size(); ++i)
+    const auto found = std::find_if(items.begin(), items.end(),
+                                    [&](const T &item) { return item.config.name == name; });
+    if (found == items.end())
     {
-        if (items[i].config.name == name)
-        {
-            return i;
-        }
+        return std::nullopt;
     }
-    return std::nullopt;
+    return static_cast<uint_t>(std::distance(items.begin(), found));
 }
 
 void check_core(const CoreConfig &config, const std::vector<Core> &cores)
@@ -323,7 +327,7 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
     }
     if (config.priority != 0)
     {
-        const auto &process_config = processes[*process].config;
+        const auto &process_config = processes.at(*process).config;
         if (process_config.executor != Executor::THREAD_PER_TASK ||
             !is_real_time(process_config.policy))
         {
@@ -362,6 +366,34 @@ struct StackSimulation::Impl
     void count_time(Core &core);
     void record(TraceEventType type, const Task &task, uint_t job);
 
+    // The elements by index. The indices are the simulation's own, valid by construction, and
+    // these run for every event: they are checked in Debug builds only
+    Core &core_at(uint_t index)
+    {
+        assert(index < cores.size());
+        return cores[index];
+    }
+    Process &process_at(uint_t index)
+    {
+        assert(index < processes.size());
+        return processes[index];
+    }
+    Thread &thread_at(uint_t index)
+    {
+        assert(index < threads.size());
+        return threads[index];
+    }
+    const Thread &thread_at(uint_t index) const
+    {
+        assert(index < threads.size());
+        return threads[index];
+    }
+    Task &task_at(uint_t index)
+    {
+        assert(index < tasks.size());
+        return tasks[index];
+    }
+
     // The handlers of the events, in the order of EventKind
     static constexpr std::array<void (Impl::*)(const Event &), N_EVENT_KINDS> HANDLERS{
         &Impl::finish, &Impl::end_slice, &Impl::check_deadline, &Impl::release};
@@ -392,7 +424,7 @@ void StackSimulation::Impl::record(TraceEventType type, const Task &task, uint_t
     if (options.trace)
     {
         trace.push_back({to_seconds(now), type, task.config.name, job, task.config.process,
-                         cores[threads[task.thread].core].config.name});
+                         core_at(thread_at(task.thread).core).config.name});
     }
 }
 
@@ -401,7 +433,7 @@ void StackSimulation::Impl::start()
     started = true;
     for (uint_t i = 0; i < tasks.size(); ++i)
     {
-        auto &task = tasks[i];
+        auto &task = task_at(i);
         if (task.code)
         {
             Context context(now, 0, task.offset, task.config.name);
@@ -420,8 +452,8 @@ void StackSimulation::Impl::release(const Event &event)
 {
     const uint_t index = event.index;
     const uint_t job = event.value;
-    auto &task = tasks[index];
-    auto &thread = threads[task.thread];
+    auto &task = task_at(index);
+    auto &thread = thread_at(task.thread);
     const Time execution = to_time(task.config.execution->draw(generator));
     const bool asleep = thread.jobs.empty();
     thread.jobs.push_back({index, job, now, execution});
@@ -440,20 +472,20 @@ void StackSimulation::Impl::release(const Event &event)
 
 void StackSimulation::Impl::wake(uint_t index)
 {
-    auto &thread = threads[index];
-    auto &core = cores[thread.core];
+    auto &thread = thread_at(index);
+    auto &core = core_at(thread.core);
     if (!is_real_time(thread.policy))
     {
         // A thread that slept is credited at most half a latency: it may run soon, but cannot
         // bank the time it slept
         thread.virtual_runtime =
             std::max(thread.virtual_runtime, core.min_virtual_runtime - core.latency / 2);
-        if (core.running && !is_real_time(threads[*core.running].policy))
+        if (core.running && !is_real_time(thread_at(*core.running).policy))
         {
             const Time granularity = core.wakeup_granularity * NICE_0_WEIGHT / thread.weight;
             core.wakeup_preemption =
                 core.wakeup_preemption ||
-                threads[*core.running].virtual_runtime - thread.virtual_runtime > granularity;
+                thread_at(*core.running).virtual_runtime - thread.virtual_runtime > granularity;
         }
     }
     make_ready(index, false);
@@ -461,8 +493,8 @@ void StackSimulation::Impl::wake(uint_t index)
 
 void StackSimulation::Impl::make_ready(uint_t index, bool preempted)
 {
-    auto &thread = threads[index];
-    auto &core = cores[thread.core];
+    auto &thread = thread_at(index);
+    auto &core = core_at(thread.core);
     if (!is_real_time(thread.policy))
     {
         core.normal_ready.insert({thread.virtual_runtime, index});
@@ -484,7 +516,7 @@ void StackSimulation::Impl::make_ready(uint_t index, bool preempted)
 void StackSimulation::Impl::check_deadline(const Event &event)
 {
     // A task's jobs finish in the order they were released
-    auto &task = tasks[event.index];
+    auto &task = task_at(event.index);
     if (event.value >= task.stats.n_finished)
     {
         ++task.stats.n_deadline_misses;
@@ -494,16 +526,16 @@ void StackSimulation::Impl::check_deadline(const Event &event)
 
 void StackSimulation::Impl::finish(const Event &event)
 {
-    auto &core = cores[event.index];
+    auto &core = core_at(event.index);
     if (event.value != core.dispatch)
     {
         return; // the job was preempted before this time
     }
     const uint_t running = *core.running;
-    auto &thread = threads[running];
+    auto &thread = thread_at(running);
     const auto job = thread.jobs.front();
     thread.jobs.pop_front();
-    auto &task = tasks[job.task];
+    auto &task = task_at(job.task);
     ++task.stats.n_finished;
     task.stats.response_times.push_back(to_seconds(now - job.release));
     record(TraceEventType::FINISH, task, job.number);
@@ -523,13 +555,13 @@ void StackSimulation::Impl::finish(const Event &event)
 
 void StackSimulation::Impl::end_slice(const Event &event)
 {
-    auto &core = cores[event.index];
+    auto &core = core_at(event.index);
     if (event.value != core.dispatch)
     {
         return; // the thread was preempted before this time
     }
     const uint_t running = *core.running;
-    auto &thread = threads[running];
+    auto &thread = thread_at(running);
     const auto &job = thread.jobs.front();
 
     bool gives_way = false;
@@ -551,7 +583,7 @@ void StackSimulation::Impl::end_slice(const Event &event)
         run_on(event.index, running);
         return;
     }
-    record(TraceEventType::PREEMPT, tasks[job.task], job.number);
+    record(TraceEventType::PREEMPT, task_at(job.task), job.number);
     core.running.reset();
     ++core.dispatch;
     make_ready(running, false);
@@ -564,7 +596,7 @@ Time StackSimulation::Impl::normal_slice(const Core &core, const Thread &thread)
     Time total_weight = thread.weight;
     for (const auto &[virtual_runtime, index] : core.normal_ready)
     {
-        total_weight += threads[index].weight;
+        total_weight += thread_at(index).weight;
     }
     const auto n_threads = static_cast<Time>(core.normal_ready.size() + 1);
     const Time period = std::max(core.latency, n_threads * core.min_granularity);
@@ -573,7 +605,7 @@ Time StackSimulation::Impl::normal_slice(const Core &core, const Thread &thread)
 
 bool StackSimulation::Impl::should_preempt(Core &core) const
 {
-    const auto &running = threads[*core.running];
+    const auto &running = thread_at(*core.running);
     const bool wakeup_preemption = core.wakeup_preemption;
     core.wakeup_preemption = false;
     if (!core.ready.empty())
@@ -587,7 +619,7 @@ bool StackSimulation::Impl::should_preempt(Core &core) const
 
 void StackSimulation::Impl::dispatch(uint_t index)
 {
-    auto &core = cores[index];
+    auto &core = core_at(index);
     while (!core.ready.empty() && core.ready.begin()->second.empty())
     {
         core.ready.erase(core.ready.begin());
@@ -599,8 +631,8 @@ void StackSimulation::Impl::dispatch(uint_t index)
             return;
         }
         const uint_t running = *core.running;
-        const auto &job = threads[running].jobs.front();
-        record(TraceEventType::PREEMPT, tasks[job.task], job.number);
+        const auto &job = thread_at(running).jobs.front();
+        record(TraceEventType::PREEMPT, task_at(job.task), job.number);
         core.running.reset();
         make_ready(running, true);
     }
@@ -617,7 +649,7 @@ void StackSimulation::Impl::dispatch(uint_t index)
     {
         next = core.normal_ready.begin()->second;
         core.normal_ready.erase(core.normal_ready.begin());
-        threads[next].slice_left = normal_slice(core, threads[next]);
+        thread_at(next).slice_left = normal_slice(core, thread_at(next));
     }
     else
     {
@@ -628,10 +660,10 @@ void StackSimulation::Impl::dispatch(uint_t index)
 
 void StackSimulation::Impl::run_on(uint_t index, uint_t thread_index)
 {
-    auto &core = cores[index];
-    auto &thread = threads[thread_index];
+    auto &core = core_at(index);
+    auto &thread = thread_at(thread_index);
     auto &job = thread.jobs.front();
-    auto &task = tasks[job.task];
+    auto &task = task_at(job.task);
 
     core.running = thread_index;
     core.segment_start = now;
@@ -670,7 +702,7 @@ void StackSimulation::Impl::count_time(Core &core)
 {
     if (core.running)
     {
-        auto &thread = threads[*core.running];
+        auto &thread = thread_at(*core.running);
         const Time elapsed = now - core.segment_start;
         thread.jobs.front().remaining -= elapsed;
         thread.slice_left -= elapsed;
@@ -678,16 +710,16 @@ void StackSimulation::Impl::count_time(Core &core)
         {
             thread.virtual_runtime += elapsed * NICE_0_WEIGHT / thread.weight;
         }
-        tasks[thread.jobs.front().task].stats.cpu_time += to_seconds(elapsed);
+        task_at(thread.jobs.front().task).stats.cpu_time += to_seconds(elapsed);
         core.stats.busy_time += to_seconds(elapsed);
         core.segment_start = now;
     }
 
     // The least virtual runtime of the NORMAL threads, running or ready, which never goes back
     std::optional<Time> least;
-    if (core.running && !is_real_time(threads[*core.running].policy))
+    if (core.running && !is_real_time(thread_at(*core.running).policy))
     {
-        least = threads[*core.running].virtual_runtime;
+        least = thread_at(*core.running).virtual_runtime;
     }
     if (!core.normal_ready.empty())
     {
@@ -728,7 +760,7 @@ void StackSimulation::add_process(const ProcessConfig &config)
         auto &process = impl_->processes.back();
         process.thread = impl_->threads.size();
         impl_->threads.emplace_back(process, impl_->processes.size() - 1, config.priority,
-                                    impl_->cores[core].round_robin_slice);
+                                    impl_->core_at(core).round_robin_slice);
     }
 }
 
@@ -736,7 +768,7 @@ void StackSimulation::add_task(const TaskConfig &config, std::shared_ptr<TaskBas
 {
     impl_->check_not_started();
     const uint_t process_index = check_task(config, impl_->processes, impl_->tasks);
-    const auto &process = impl_->processes[process_index];
+    const auto &process = impl_->process_at(process_index);
     uint_t thread = 0;
     if (process.thread)
     {
@@ -748,10 +780,10 @@ void StackSimulation::add_task(const TaskConfig &config, std::shared_ptr<TaskBas
         impl_->threads.emplace_back(process, process_index,
                                     config.priority != 0 ? config.priority
                                                          : process.config.priority,
-                                    impl_->cores[process.core].round_robin_slice);
+                                    impl_->core_at(process.core).round_robin_slice);
     }
     impl_->tasks.emplace_back(config, std::move(code), process_index, thread,
-                              impl_->cores[process.core].config.name);
+                              impl_->core_at(process.core).config.name);
 }
 
 void StackSimulation::run_until(real_t t)

@@ -174,3 +174,8 @@ The trajectory is in first_robot_app.csv
   application.
 - Here the computer is ideal: the application takes no time, and its readings arrive the moment
   they are taken. The next examples of this section put applications on a simulated software stack.
+
+## Next
+
+\ref bitsim_example_task_scheduling leaves the robot aside and gives the computer a cost: tasks
+whose jobs take time and share a core, and how their priorities decide when each one answers.

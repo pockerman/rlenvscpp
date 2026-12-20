@@ -3,7 +3,7 @@
 // The same three tasks as task_scheduling, an IMU driver (every 5 ms, 0.5 ms), a controller
 // (every 10 ms, 2 ms) and a planner (every 100 ms, 30 ms), now placed as a robot's software is:
 // in processes, pinned to cores, with the policy a process gets unless it asks for another. Four
-// placements, each run for a second:
+// placements, each run for a second, the first three on one core and the last on two:
 //
 // 1. Each task a process of its own, all at the default NORMAL policy: the fair scheduler shares
 //    the core, and the short tasks, which sleep between their jobs, get ahead of the planner when
@@ -157,9 +157,13 @@ void show(const std::string &title, const StackReport &report)
 
 int main()
 {
-    show("1. A process each, all NORMAL", all_normal());
-    show("2. The controller and the planner in one single-threaded process", one_node());
-    show("3. The IMU driver and the controller FIFO, the planner NORMAL", real_time_control());
-    show("4. As 1, the planner on a second core", two_cores());
+    show("1. A process each, all NORMAL, all on core0", all_normal());
+    show("2. The controller and the planner in one single-threaded process, all on core0",
+         one_node());
+    show("3. The IMU driver and the controller FIFO, the planner NORMAL, all on core0",
+         real_time_control());
+    show("4. As 1, but on two cores: the IMU driver and the controller on core0, the planner on "
+         "core1",
+         two_cores());
     return 0;
 }

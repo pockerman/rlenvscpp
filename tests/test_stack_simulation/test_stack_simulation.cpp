@@ -670,8 +670,8 @@ TEST(TestStackReport, TheStatesOfATasksThread)
     EXPECT_THROW(report.timeline("nobody"), std::out_of_range);
 }
 
-// The same run as a chart, a column a second: low runs, waits, runs three, sleeps; high runs once.
-// From 1 s on, the columns start a second later
+// The same run as a chart, a column a second, each line labelled with the task and its core: low
+// runs, waits, runs three, sleeps; high runs once. From 1 s on, the columns start a second later
 TEST(TestStackReport, ChartsTheStates)
 {
     auto sim = one_core();
@@ -684,15 +684,15 @@ TEST(TestStackReport, ChartsTheStates)
     std::getline(chart, axis);
     std::getline(chart, low);
     std::getline(chart, high);
-    EXPECT_EQ(axis.substr(0, 8), "t [ms]  ");
-    EXPECT_EQ(low, "low     #-###.");
-    EXPECT_EQ(high, "high    .#....");
+    EXPECT_EQ(axis.substr(0, 14), "t [ms]        ");
+    EXPECT_EQ(low, "low (core0)   #-###.");
+    EXPECT_EQ(high, "high (core0)  .#....");
 
     std::istringstream later(report.chart({"low"}, 1.0, 3.0, 1.0));
     std::getline(later, axis);
     std::getline(later, low);
-    EXPECT_EQ(axis.substr(8, 4), "1000");
-    EXPECT_EQ(low, "low     -#");
+    EXPECT_EQ(axis.substr(13, 4), "1000");
+    EXPECT_EQ(low, "low (core0)  -#");
 }
 
 // A task's jobs pile up: it stays ready between them, and never sleeps
