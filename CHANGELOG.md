@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.1.0](https://github.com/pockerman/bitsim/compare/v18.0.0...v18.1.0) (2026-12-20)
+
+
+### Features
+
+* **examples:** first_robot_app shows the run in a window, with its ticks, clocks, sensor reads and decisions ([#403](https://github.com/pockerman/bitsim/issues/403)) ([2f74bff](https://github.com/pockerman/bitsim/commit/2f74bff8436a44ec12a9a67b94eb6bc27d613ca0))
+
 ## [18.0.0](https://github.com/pockerman/bitsim/compare/v17.0.0...v18.0.0) (2026-12-20)
 
 
