@@ -11,13 +11,16 @@
 // the odometry, so the run shows how far the odometry drifts from the truth.
 //
 // While it runs, the application prints what it decides, when it decides it, and the observer
-// prints every second where the robot is and where its odometry thinks it is.
+// prints every second where the robot is, where its odometry thinks it is, the tick and the
+// wall-clock time.
 //
-// Usage: first_robot_app [--side <m>] [--csv <file>] [--render] [--record <dir>]
+// Usage: first_robot_app [--side <m>] [--csv <file>] [--render] [--record <dir>] [--trace]
 //
 // --render shows the run in a window, in real time: the square the application means to drive,
 // the path the robot really takes, the path its odometry thinks it takes, and the sonar's beam.
 // --record <dir> also writes the window to <dir>, RECORD_RATE pictures a second of simulation.
+// --trace prints every tick: the clocks, the sensors read and, when step() ran, what it decided
+// and how long it took. The window shows the same in its top left corner.
 
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_consts.h"
@@ -47,8 +50,10 @@
 #include <chrono/physics/ChSystemNSC.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -102,9 +107,33 @@ const real_t STOP_DISTANCE = 0.25;     // [m] the sonar stops the robot closer t
 /// whose gyroscope it integrates into a heading of its own, to compare with the odometry's, and the
 /// sonar. step() decides and commands, every CONTROL_PERIOD.
 ///
+/// It also keeps a record of itself, as a robot's software would to be debugged: which sensors it
+/// was handed last, and, for its last decision, what it decided from, what it commanded and how
+/// long that took on the wall clock.
+///
 class SquareApp final : public DiffDriveApp
 {
   public:
+    /// @brief What step() sends to the robot; none keeps the last command
+    struct Command
+    {
+        real_t v{0.0};
+        real_t omega{0.0};
+        bool stop{false};
+    };
+
+    /// @brief The last decision: when, from what, what it commanded and how long it took
+    struct Decision
+    {
+        uint_t n{0};
+        real_t t{-1.0};
+        Pose odometry;
+        real_t sonar_distance{0.0};
+        real_t sonar_time{-1.0};
+        std::optional<Command> command;
+        real_t duration{0.0}; // [s] on the wall clock
+    };
+
     explicit SquareApp(real_t side) : side_(side) {}
 
     real_t control_period() const override { return CONTROL_PERIOD; }
@@ -120,9 +149,16 @@ class SquareApp final : public DiffDriveApp
     /// @return What the application is doing, in words
     std::string state() const;
 
+    /// @return The names of the sensors last handed to on_sensors(), and when
+    const std::vector<std::string> &last_read() const noexcept { return last_read_; }
+    real_t last_read_time() const noexcept { return last_read_time_; }
+
+    const Decision &last_decision() const noexcept { return decision_; }
+
   private:
-    void turn_(real_t t, const Pose &pose, DiffDriveInterfaceBase &robot);
-    void drive_(real_t t, const Pose &pose, DiffDriveInterfaceBase &robot);
+    std::optional<Command> decide_(real_t t, const Pose &pose);
+    std::optional<Command> turn_(real_t t, const Pose &pose);
+    Command drive_(real_t t, const Pose &pose);
 
     real_t side_;
     std::shared_ptr<bitsim::sensors::IMUSensor> imu_;
@@ -134,8 +170,12 @@ class SquareApp final : public DiffDriveApp
     real_t gyro_heading_{0.0};
     real_t last_imu_time_{-1.0};
     real_t sonar_distance_{0.0};
+    real_t sonar_time_{-1.0};
     bool too_close_{false};
     bool stopped_early_{false};
+    std::vector<std::string> last_read_;
+    real_t last_read_time_{-1.0};
+    Decision decision_;
 };
 
 // What the application decides, as it decides it
@@ -180,8 +220,11 @@ std::string SquareApp::state() const
 
 void SquareApp::on_sensors(const std::vector<sensor_ptr> &read, real_t t)
 {
+    last_read_.clear();
+    last_read_time_ = t;
     for (const auto &sensor : read)
     {
+        last_read_.push_back(sensor->sensor_name());
         if (sensor == imu_)
         {
             if (last_imu_time_ >= 0.0)
@@ -193,6 +236,7 @@ void SquareApp::on_sensors(const std::vector<sensor_ptr> &read, real_t t)
         else if (sensor == sonar_)
         {
             sonar_distance_ = sonar_->distance();
+            sonar_time_ = t;
             too_close_ = sonar_distance_ < STOP_DISTANCE;
         }
     }
@@ -200,28 +244,41 @@ void SquareApp::on_sensors(const std::vector<sensor_ptr> &read, real_t t)
 
 void SquareApp::step(real_t t, DiffDriveInterfaceBase &robot)
 {
-    if (too_close_)
+    const auto start = std::chrono::steady_clock::now();
+    const auto pose = robot.odometry();
+    const auto command = decide_(t, pose);
+    if (command && command->stop)
     {
         robot.stop();
+    }
+    else if (command)
+    {
+        robot.set_velocity(command->v, command->omega);
+    }
+    const auto duration =
+        std::chrono::duration<real_t>(std::chrono::steady_clock::now() - start).count();
+    decision_ = {decision_.n + 1, t, pose, sonar_distance_, sonar_time_, command, duration};
+}
+
+std::optional<SquareApp::Command> SquareApp::decide_(real_t t, const Pose &pose)
+{
+    if (too_close_)
+    {
         stopped_early_ = true;
         std::ostringstream what;
         what << "the sonar hears something " << std::setprecision(2) << sonar_distance_
              << " m ahead: stopping";
         say(t, what.str());
-        return;
+        return Command{0.0, 0.0, true};
     }
-    const auto pose = robot.odometry();
     if (turning_)
     {
-        turn_(t, pose, robot);
+        return turn_(t, pose);
     }
-    else
-    {
-        drive_(t, pose, robot);
-    }
+    return drive_(t, pose);
 }
 
-void SquareApp::turn_(real_t t, const Pose &pose, DiffDriveInterfaceBase &robot)
+std::optional<SquareApp::Command> SquareApp::turn_(real_t t, const Pose &pose)
 {
     const auto error = wrap_angle(heading_ - pose.yaw);
     if (std::abs(error) < HEADING_TOLERANCE)
@@ -231,24 +288,139 @@ void SquareApp::turn_(real_t t, const Pose &pose, DiffDriveInterfaceBase &robot)
         say(t, done() ? std::string("the odometry says the turn is done; the square is done")
                       : "the odometry says the turn is done; side " + std::to_string(n_sides_ + 1) +
                             " of 4: driving " + degrees(heading_));
-        return;
+        return std::nullopt;
     }
-    robot.set_velocity(0.0, std::clamp(TURN_GAIN * error, -MAX_TURN_RATE, MAX_TURN_RATE));
+    return Command{0.0, std::clamp(TURN_GAIN * error, -MAX_TURN_RATE, MAX_TURN_RATE)};
 }
 
-void SquareApp::drive_(real_t t, const Pose &pose, DiffDriveInterfaceBase &robot)
+SquareApp::Command SquareApp::drive_(real_t t, const Pose &pose)
 {
     if (std::hypot(pose.x - start_.x, pose.y - start_.y) >= side_)
     {
         ++n_sides_;
         heading_ = wrap_angle(heading_ + PI / 2.0);
         turning_ = true;
-        robot.set_velocity(0.0, 0.0);
         say(t, "the odometry says side " + std::to_string(n_sides_) + " is done; turning to " +
                    degrees(heading_));
-        return;
+        return Command{0.0, 0.0};
     }
-    robot.set_velocity(SPEED, HEADING_GAIN * wrap_angle(heading_ - pose.yaw));
+    return Command{SPEED, HEADING_GAIN * wrap_angle(heading_ - pose.yaw)};
+}
+
+/// @brief What the observer knows of the run besides the robot: the tick, the simulation time,
+/// and how much wall-clock and CPU time the run has taken so far [s]
+struct TickInfo
+{
+    uint_t n{0};
+    real_t t{0.0};
+    real_t wall{0.0};
+    real_t cpu{0.0};
+};
+
+bool same_time(real_t a, real_t b) { return std::abs(a - b) < 1.0e-9; }
+
+// The sensors the application was handed at the time t, by name
+std::string read_at(const SquareApp &app, real_t t)
+{
+    if (!same_time(app.last_read_time(), t) || app.last_read().empty())
+    {
+        return "nothing";
+    }
+    std::string names;
+    for (const auto &name : app.last_read())
+    {
+        names += (names.empty() ? "" : ", ") + name;
+    }
+    return names;
+}
+
+std::string command_text(const std::optional<SquareApp::Command> &command)
+{
+    if (!command)
+    {
+        return "nothing new, the last command stands";
+    }
+    if (command->stop)
+    {
+        return "stop";
+    }
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(2) << "v = " << command->v
+         << " m/s, omega = " << command->omega << " rad/s";
+    return text.str();
+}
+
+#ifdef BITSIM_IRRLICHT
+// The tick, the clocks, the sensors read and the last decision, a line each
+std::vector<std::string> describe(const TickInfo &tick, const SquareApp &app)
+{
+    std::vector<std::string> lines;
+    std::ostringstream line;
+    line << std::fixed << std::setprecision(2) << "tick " << tick.n << "   simulation " << tick.t
+         << " s   wall clock " << tick.wall << " s   CPU " << tick.cpu << " s   ("
+         << (tick.wall > 0.0 ? tick.t / tick.wall : 0.0) << " x real time)";
+    lines.push_back(line.str());
+    lines.push_back("read at this tick: " + read_at(app, tick.t));
+
+    const auto &decision = app.last_decision();
+    if (decision.t < 0.0)
+    {
+        lines.emplace_back("no step() yet");
+        return lines;
+    }
+    line.str("");
+    line << std::fixed << std::setprecision(2) << "last step(): #" << decision.n << " at "
+         << decision.t << " s, " << std::setprecision(0) << 1000.0 * (tick.t - decision.t)
+         << " ms ago, took " << std::setprecision(1) << 1.0e6 * decision.duration
+         << " us on the wall clock";
+    lines.push_back(line.str());
+    line.str("");
+    line << std::fixed << std::setprecision(3) << "  decided from: odometry ("
+         << decision.odometry.x << ", " << decision.odometry.y << ") m, "
+         << degrees(decision.odometry.yaw);
+    if (decision.sonar_time >= 0.0)
+    {
+        line << std::setprecision(2) << "; FrontSonar " << decision.sonar_distance << " m, read "
+             << std::setprecision(0) << 1000.0 * (decision.t - decision.sonar_time) << " ms before";
+    }
+    lines.push_back(line.str());
+    lines.push_back("  commanded: " + command_text(decision.command));
+    lines.push_back("  now: " + app.state());
+    lines.emplace_back("  not used to decide: the IMU (its gyroscope is integrated, to compare), "
+                       "LineSensor, RearSonar, FrontCamera");
+    return lines;
+}
+#endif
+
+// Where the robot is and where its odometry thinks it is, once a second
+void print_where(const TickInfo &tick, const Pose &truth, const Pose &odometry)
+{
+    std::cout << "[sim]  t = " << std::fixed << std::setprecision(2) << std::setw(5) << tick.t
+              << " s  tick " << std::setw(4) << tick.n << "  wall " << std::setw(5) << tick.wall
+              << " s  truth (" << std::setprecision(3) << std::setw(6) << truth.x << ", "
+              << std::setw(6) << truth.y << ") m " << std::setprecision(1) << std::setw(6)
+              << truth.yaw * 180.0 / PI << " deg   odometry (" << std::setprecision(3)
+              << std::setw(6) << odometry.x << ", " << std::setw(6) << odometry.y << ") m "
+              << std::setprecision(1) << std::setw(6) << odometry.yaw * 180.0 / PI
+              << " deg   off by " << std::setprecision(0) << std::setw(3)
+              << 1000.0 * std::hypot(odometry.x - truth.x, odometry.y - truth.y) << " mm"
+              << std::endl;
+}
+
+// One tick: the clocks, the sensors read and, if step() ran, the decision
+void print_trace(const TickInfo &tick, const SquareApp &app)
+{
+    std::cout << "[tick] " << std::setw(5) << tick.n << "  t = " << std::fixed
+              << std::setprecision(3) << std::setw(6) << tick.t << " s  wall " << std::setw(6)
+              << tick.wall << " s  cpu " << std::setw(6) << tick.cpu << " s  read "
+              << read_at(app, tick.t);
+    const auto &decision = app.last_decision();
+    if (same_time(decision.t, tick.t))
+    {
+        std::cout << "  | step #" << decision.n << " took " << std::setprecision(1)
+                  << 1.0e6 * decision.duration << " us: " << command_text(decision.command);
+    }
+    std::cout << '\n';
 }
 
 // Where the robot really is, as a pose in the plane
@@ -271,11 +443,12 @@ class Display
     Display(chrono::ChSystem &system, const CHRONO_DiffDriveRobot &robot, real_t side,
             const std::string &record);
 
-    /// @brief Show the robot at the time t [s]; false once the window is closed
-    bool show(real_t t, const SquareApp &app, const Pose &truth, const Pose &odometry);
+    /// @brief Show the robot at a tick; false once the window is closed
+    bool show(const TickInfo &tick, const SquareApp &app, const Pose &truth, const Pose &odometry);
 
   private:
     void draw_square_();
+    void draw_panel_(const std::vector<std::string> &lines);
     void draw_sonar_(real_t distance);
 
     const CHRONO_DiffDriveRobot &robot_;
@@ -304,8 +477,10 @@ Display::Display(chrono::ChSystem &system, const CHRONO_DiffDriveRobot &robot, r
                              chrono::ChColor(0.55f, 0.55f, 0.55f));
 }
 
-bool Display::show(real_t t, const SquareApp &app, const Pose &truth, const Pose &odometry)
+bool Display::show(const TickInfo &tick, const SquareApp &app, const Pose &truth,
+                   const Pose &odometry)
 {
+    const real_t t = tick.t;
     if (!vis_.Run())
     {
         return false;
@@ -323,6 +498,7 @@ bool Display::show(real_t t, const SquareApp &app, const Pose &truth, const Pose
     true_trail_.draw(vis_, chrono::ChColor(1.0f, 0.8f, 0.0f), 3.0);
     odometry_trail_.draw(vis_, chrono::ChColor(0.9f, 0.1f, 0.9f), 2.0);
     draw_sonar_(app.sonar_distance());
+    draw_panel_(describe(tick, app));
 
     std::ostringstream text;
     text << std::fixed << std::setprecision(1) << "t = " << t << " s   " << app.state()
@@ -347,6 +523,32 @@ void Display::draw_square_()
     {
         bitsim::utils::render::irr_draw_line(vis_, corners[i], corners[(i + 1) % corners.size()],
                                              chrono::ChColor(0.35f, 0.35f, 0.35f), 2.0);
+    }
+}
+
+// The lines on a light panel in the top left corner
+void Display::draw_panel_(const std::vector<std::string> &lines)
+{
+    auto *driver = vis_.GetVideoDriver();
+    auto *font = vis_.GetGUIEnvironment()->getSkin()->getFont();
+    const int line_height = static_cast<int>(font->getDimension(L"Ag").Height) + 4;
+    int width = 0;
+    for (const auto &line : lines)
+    {
+        const std::wstring text(line.begin(), line.end());
+        width = std::max(width, static_cast<int>(font->getDimension(text.c_str()).Width));
+    }
+    driver->draw2DRectangle(
+        irr::video::SColor(200, 250, 250, 250),
+        irr::core::rect<irr::s32>(0, 0, width + 20,
+                                  line_height * static_cast<int>(lines.size()) + 12));
+    int y = 8;
+    for (const auto &line : lines)
+    {
+        const std::wstring text(line.begin(), line.end());
+        font->draw(text.c_str(), irr::core::rect<irr::s32>(10, y, width + 20, y + line_height),
+                   irr::video::SColor(255, 20, 20, 20));
+        y += line_height;
     }
 }
 
@@ -377,6 +579,7 @@ int main(int argc, char **argv)
     real_t side = 1.0;
     std::string csv = "first_robot_app.csv";
     bool render = false;
+    bool trace = false;
     std::string record;
     for (int i = 1; i < argc; ++i)
     {
@@ -393,6 +596,10 @@ int main(int argc, char **argv)
         {
             render = true;
         }
+        else if (option == "--trace")
+        {
+            trace = true;
+        }
         else if (option == "--record" && i + 1 < argc)
         {
             render = true;
@@ -401,7 +608,7 @@ int main(int argc, char **argv)
         else
         {
             std::cerr << "Usage: first_robot_app [--side <m>] [--csv <file>] [--render] "
-                         "[--record <dir>]\n";
+                         "[--record <dir>] [--trace]\n";
             return 1;
         }
     }
@@ -461,42 +668,46 @@ int main(int argc, char **argv)
     std::cout << "A square of " << side << " m sides, driven by the odometry"
               << (render ? ", in a window, in real time" : "") << "\n\n";
 
-    // The observer: what only the simulation knows. It logs the truth next to the odometry every
-    // LOG_EVERY ticks, prints it every PRINT_PERIOD and, with --render, shows it
+    // The observer: what only the simulation knows. It counts the ticks and times the run, logs the
+    // truth next to the odometry every LOG_EVERY ticks, prints it every PRINT_PERIOD, with --trace
+    // prints every tick and, with --render, shows it all
     std::ofstream log(csv);
     log << "t,x,y,yaw,odometry_x,odometry_y,odometry_yaw\n";
-    uint_t n_ticks = 0;
+    TickInfo tick;
     real_t next_print = PRINT_PERIOD;
     real_t next_frame = 0.0;
+    const auto wall_start = std::chrono::steady_clock::now();
+    const auto cpu_start = std::clock();
     runner.add_observer(
         [&](real_t t, DiffDriveInterfaceBase &robot_interface)
         {
+            ++tick.n;
+            tick.t = t;
+            tick.wall = std::chrono::duration<real_t>(std::chrono::steady_clock::now() - wall_start)
+                            .count();
+            tick.cpu = static_cast<real_t>(std::clock() - cpu_start) / CLOCKS_PER_SEC;
+
             const auto truth = true_pose(robot);
             const auto odometry = robot_interface.odometry();
-            if (n_ticks++ % LOG_EVERY == 0)
+            if ((tick.n - 1) % LOG_EVERY == 0)
             {
                 log << t << ',' << truth.x << ',' << truth.y << ',' << truth.yaw << ','
                     << odometry.x << ',' << odometry.y << ',' << odometry.yaw << '\n';
             }
+            if (trace)
+            {
+                print_trace(tick, app);
+            }
             if (t + 1.0e-9 >= next_print)
             {
                 next_print += PRINT_PERIOD;
-                std::cout << "[sim]  t = " << std::fixed << std::setprecision(2) << std::setw(5)
-                          << t << " s  truth (" << std::setprecision(3) << std::setw(6) << truth.x
-                          << ", " << std::setw(6) << truth.y << ") m " << std::setprecision(1)
-                          << std::setw(6) << truth.yaw * 180.0 / PI << " deg   odometry ("
-                          << std::setprecision(3) << std::setw(6) << odometry.x << ", "
-                          << std::setw(6) << odometry.y << ") m " << std::setprecision(1)
-                          << std::setw(6) << odometry.yaw * 180.0 / PI << " deg   off by "
-                          << std::setprecision(0) << std::setw(3)
-                          << 1000.0 * std::hypot(odometry.x - truth.x, odometry.y - truth.y)
-                          << " mm" << std::endl;
+                print_where(tick, truth, odometry);
             }
 #ifdef BITSIM_IRRLICHT
             if (display && t + 1.0e-9 >= next_frame)
             {
                 next_frame += 1.0 / RENDER_RATE;
-                return display->show(t, app, truth, odometry);
+                return display->show(tick, app, truth, odometry);
             }
 #else
             (void)next_frame;
