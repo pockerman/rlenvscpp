@@ -144,6 +144,6 @@ level, and the fair scheduler has had no chance yet to tell them apart; by 200 m
 
 ## Next
 
-So far the tasks only take time. The next step gives them something to say: tasks that publish
-messages on topics, with stamps, queues and latencies, tasks woken by a message rather than a
-clock, and a clock for each process; and then a robot at the end of the chain.
+So far the tasks only take time. \ref bitsim_example_messages_and_clocks gives them something to
+say: messages on topics, with stamps, queues and latencies, a task woken by a message rather than
+a clock, and a clock for each process.

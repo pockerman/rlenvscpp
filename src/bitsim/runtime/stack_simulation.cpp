@@ -14,6 +14,7 @@
 #include <set>
 #include <stdexcept>
 #include <tuple>
+#include <typeindex>
 #include <utility>
 #include <vector>
 
@@ -39,11 +40,12 @@ enum class EventKind : uint_t
 {
     FINISH,
     SLICE_END,
+    DELIVER,
     DEADLINE,
     RELEASE
 };
 
-constexpr uint_t N_EVENT_KINDS = 4;
+constexpr uint_t N_EVENT_KINDS = 5;
 
 struct Event
 {
@@ -51,7 +53,8 @@ struct Event
     EventKind kind;
     // the order events were queued in, so that equal times are always handled in the same order
     uint_t sequence;
-    // the core of a FINISH or SLICE_END, the task of a DEADLINE or RELEASE
+    // the core of a FINISH or SLICE_END, the delivery of a DELIVER, the task of a DEADLINE or
+    // RELEASE
     uint_t index;
     // the core's dispatch of a FINISH or SLICE_END, the job of a DEADLINE or RELEASE
     uint_t value;
@@ -104,6 +107,50 @@ Time weight_of(int_t nice) { return NICE_TO_WEIGHT.at(static_cast<uint_t>(nice -
 
 bool is_real_time(SchedulingPolicy policy) { return policy != SchedulingPolicy::NORMAL; }
 
+// A process's clock: c(t) = offset + rate t, plus noise on each reading
+struct Clock
+{
+    explicit Clock(const ClockConfig &config)
+        : offset(config.offset), rate(1.0 + 1.0e-6 * config.drift_ppm), jitter(config.jitter)
+    {
+    }
+
+    // What the clock shows at the true time t, without noise
+    real_t at(Time t) const { return offset + rate * to_seconds(t); }
+
+    // A reading of the clock at the true time t, with its noise
+    real_t read(Time t, ExecutionTimeBase::generator_type &generator) const
+    {
+        return jitter > 0.0 ? at(t) + std::normal_distribution<real_t>(0.0, jitter)(generator)
+                            : at(t);
+    }
+
+    // The true time at which the clock shows c
+    Time when(real_t c) const { return to_time((c - offset) / rate); }
+
+    real_t offset;
+    real_t rate;
+    real_t jitter;
+};
+
+// A message as the simulation keeps it, whatever its type
+struct Stored
+{
+    std::shared_ptr<const void> data;
+    real_t stamp;
+    Time origin;
+    uint_t sequence;
+};
+
+// What a job publishes, held until it finishes
+struct Held
+{
+    uint_t publisher;
+    std::shared_ptr<const void> data;
+    real_t stamp;
+    Time origin;
+};
+
 struct Job
 {
     uint_t task;
@@ -111,6 +158,55 @@ struct Job
     Time release;
     Time remaining;
     bool started{false};
+    // the oldest origin of the messages the job read
+    std::optional<Time> read_origin;
+    std::vector<Held> held;
+};
+
+struct Topic
+{
+    explicit Topic(const TopicConfig &config, bool configured)
+        : config(config), configured(configured),
+          same_process(to_time(config.same_process_latency)),
+          same_core(to_time(config.same_core_latency)),
+          other_core(to_time(config.other_core_latency))
+    {
+        stats.name = config.name;
+    }
+
+    TopicConfig config;
+    // added with add_topic(), not only used
+    bool configured;
+    Time same_process;
+    Time same_core;
+    Time other_core;
+    std::optional<std::type_index> type;
+    std::vector<uint_t> subscriptions;
+    TopicStats stats;
+};
+
+// A task's subscription to a topic, and the messages it has queued
+struct Subscriber
+{
+    uint_t task;
+    uint_t topic;
+    // whether a message releases a job of the task
+    bool trigger{false};
+    std::deque<Stored> queue;
+};
+
+struct PublisherSlot
+{
+    uint_t task;
+    uint_t topic;
+};
+
+// A message on its way to a subscriber
+struct Delivery
+{
+    uint_t subscription;
+    Stored message;
+    Time published;
 };
 
 struct Core
@@ -148,10 +244,14 @@ struct Core
 
 struct Process
 {
-    Process(const ProcessConfig &config, uint_t core) : config(config), core(core) {}
+    Process(const ProcessConfig &config, uint_t core)
+        : config(config), core(core), clock(config.clock)
+    {
+    }
 
     ProcessConfig config;
     uint_t core;
+    Clock clock;
     // the thread of a SINGLE_THREADED process
     std::optional<uint_t> thread;
 };
@@ -183,8 +283,8 @@ struct Task
     Task(const TaskConfig &config, std::shared_ptr<TaskBase> code, uint_t process, uint_t thread,
          const std::string &core)
         : config(config), code(std::move(code)), process(process), thread(thread),
-          period(to_time(config.period)), offset(to_time(config.offset)),
-          deadline(config.deadline == 0.0 ? period : to_time(config.deadline))
+          periodic(config.period > 0.0),
+          deadline(config.deadline == 0.0 ? to_time(config.period) : to_time(config.deadline))
     {
         stats.name = config.name;
         stats.process = config.process;
@@ -195,30 +295,10 @@ struct Task
     std::shared_ptr<TaskBase> code;
     uint_t process;
     uint_t thread;
-    Time period;
-    Time offset;
+    bool periodic;
+    // from a job's release; 0 for none
     Time deadline;
     TaskStats stats;
-};
-
-class Context final : public TaskContextBase
-{
-  public:
-    Context(Time now, uint_t job, Time release, const std::string &name)
-        : now_(to_seconds(now)), job_(job), release_(to_seconds(release)), name_(name)
-    {
-    }
-
-    real_t now() const override { return now_; }
-    uint_t job() const override { return job_; }
-    real_t release_time() const override { return release_; }
-    const std::string &task_name() const override { return name_; }
-
-  private:
-    real_t now_;
-    uint_t job_;
-    real_t release_;
-    const std::string &name_;
 };
 
 // The index of the element of that name
@@ -285,6 +365,10 @@ uint_t check_process(const ProcessConfig &config, const std::vector<Core> &cores
     {
         fail("has a nice value that is not from -20 to 19");
     }
+    if (!(config.clock.drift_ppm > -1.0e6) || !(config.clock.jitter >= 0.0))
+    {
+        fail("has a clock that does not move forward, or a negative jitter");
+    }
     const auto core = find_named(cores, config.core);
     if (!core)
     {
@@ -308,9 +392,21 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
     {
         fail("is there twice");
     }
-    if (to_time(config.period) <= 0)
+    const bool periodic = to_time(config.period) > 0;
+    if (periodic == !config.triggers.empty())
     {
-        fail("needs a positive period");
+        fail("needs either a positive period or triggers");
+    }
+    if (to_time(config.period) < 0)
+    {
+        fail("has a negative period");
+    }
+    for (const auto &trigger : config.triggers)
+    {
+        if (trigger.empty())
+        {
+            fail("has a trigger with no name");
+        }
     }
     if (to_time(config.offset) < 0 || to_time(config.deadline) < 0)
     {
@@ -342,6 +438,30 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
     return *process;
 }
 
+void check_topic(const TopicConfig &config)
+{
+    const auto fail = [&](const std::string &what)
+    { throw std::invalid_argument("StackSimulation: topic " + config.name + " " + what); };
+
+    if (config.name.empty())
+    {
+        throw std::invalid_argument("StackSimulation: a topic needs a name");
+    }
+    if (config.depth == 0)
+    {
+        fail("needs a depth of at least 1");
+    }
+    if (!(config.same_process_latency >= 0.0) || !(config.same_core_latency >= 0.0) ||
+        !(config.other_core_latency >= 0.0))
+    {
+        fail("has a negative latency");
+    }
+    if (!(config.loss >= 0.0) || !(config.loss < 1.0))
+    {
+        fail("has a loss outside [0, 1)");
+    }
+}
+
 } // namespace
 
 struct StackSimulation::Impl
@@ -350,12 +470,23 @@ struct StackSimulation::Impl
     {
     }
 
+    class Context;
+
     void check_not_started() const;
     void start();
     void handle(const Event &event);
     void release(const Event &event);
+    void release_job(uint_t task);
+    void push_periodic_release(uint_t task, uint_t period);
     void check_deadline(const Event &event);
     void finish(const Event &event);
+    void publish(const Task &task, uint_t job, const Held &held);
+    void deliver(const Event &event);
+    uint_t topic_named(const std::string &name);
+    uint_t subscribe(uint_t task, const std::string &topic, std::optional<std::type_index> type);
+    uint_t advertise(uint_t task, const std::string &topic, std::type_index type);
+    void set_type(Topic &topic, std::type_index type);
+    Time latency(const Topic &topic, uint_t from, uint_t to) const;
     void end_slice(const Event &event);
     void wake(uint_t thread);
     void make_ready(uint_t thread, bool preempted);
@@ -364,7 +495,7 @@ struct StackSimulation::Impl
     Time normal_slice(const Core &core, const Thread &thread) const;
     void run_on(uint_t core, uint_t thread);
     void count_time(Core &core);
-    void record(TraceEventType type, const Task &task, uint_t job);
+    void record(TraceEventType type, const Task &task, uint_t job, const std::string &topic = {});
 
     // The elements by index. The indices are the simulation's own, valid by construction, and
     // these run for every event: they are checked in Debug builds only
@@ -393,10 +524,30 @@ struct StackSimulation::Impl
         assert(index < tasks.size());
         return tasks[index];
     }
+    const Task &task_at(uint_t index) const
+    {
+        assert(index < tasks.size());
+        return tasks[index];
+    }
+    Topic &topic_at(uint_t index)
+    {
+        assert(index < topics.size());
+        return topics[index];
+    }
+    Subscriber &subscription_at(uint_t index)
+    {
+        assert(index < subscriptions.size());
+        return subscriptions[index];
+    }
+    PublisherSlot &publisher_at(uint_t index)
+    {
+        assert(index < publishers.size());
+        return publishers[index];
+    }
 
     // The handlers of the events, in the order of EventKind
     static constexpr std::array<void (Impl::*)(const Event &), N_EVENT_KINDS> HANDLERS{
-        &Impl::finish, &Impl::end_slice, &Impl::check_deadline, &Impl::release};
+        &Impl::finish, &Impl::end_slice, &Impl::deliver, &Impl::check_deadline, &Impl::release};
 
     StackSimulationOptions options;
     ExecutionTimeBase::generator_type generator;
@@ -404,6 +555,12 @@ struct StackSimulation::Impl
     std::vector<Process> processes;
     std::vector<Thread> threads;
     std::vector<Task> tasks;
+    std::vector<Topic> topics;
+    std::vector<Subscriber> subscriptions;
+    std::vector<PublisherSlot> publishers;
+    // the messages on their way, by delivery
+    std::map<uint_t, Delivery> deliveries;
+    uint_t n_deliveries{0};
     EventQueue events;
     Time now{0};
     bool started{false};
@@ -414,17 +571,146 @@ void StackSimulation::Impl::check_not_started() const
 {
     if (started)
     {
-        throw std::logic_error("StackSimulation: cores, processes and tasks are added before it "
-                               "starts");
+        throw std::logic_error("StackSimulation: cores, processes, topics and tasks are added "
+                               "before it starts");
     }
 }
 
-void StackSimulation::Impl::record(TraceEventType type, const Task &task, uint_t job)
+// What a task's code sees: its process's clock, its job, and its topics. In setup() it may
+// subscribe and advertise; in run() read and publish
+class StackSimulation::Impl::Context final : public TaskContextBase
+{
+  public:
+    // For setup()
+    Context(Impl &sim, uint_t task) : sim_(sim), task_(task), job_(nullptr)
+    {
+        const auto &clock = sim_.process_at(sim_.task_at(task_).process).clock;
+        now_ = clock.at(sim_.now);
+        release_ = now_;
+    }
+
+    // For run(), at the start of the job
+    Context(Impl &sim, uint_t task, Job &job) : sim_(sim), task_(task), job_(&job)
+    {
+        const auto &clock = sim_.process_at(sim_.task_at(task_).process).clock;
+        now_ = clock.read(sim_.now, sim_.generator);
+        release_ = clock.at(job.release);
+    }
+
+    real_t now() const override { return now_; }
+    uint_t job() const override { return job_ ? job_->number : 0; }
+    real_t release_time() const override { return release_; }
+    const std::string &task_name() const override { return sim_.task_at(task_).config.name; }
+
+  protected:
+    uint_t subscribe_(const std::string &topic, std::type_index type) override
+    {
+        in_setup_("subscribe to " + topic);
+        return sim_.subscribe(task_, topic, type);
+    }
+
+    uint_t advertise_(const std::string &topic, std::type_index type) override
+    {
+        in_setup_("advertise " + topic);
+        return sim_.advertise(task_, topic, type);
+    }
+
+    std::vector<RawMessage> take_(uint_t subscription) override
+    {
+        auto &queue = own_subscription_(subscription).queue;
+        std::vector<RawMessage> messages;
+        for (auto &message : queue)
+        {
+            messages.push_back(read_(subscription, message));
+        }
+        queue.clear();
+        return messages;
+    }
+
+    std::optional<RawMessage> latest_(uint_t subscription) override
+    {
+        auto &queue = own_subscription_(subscription).queue;
+        if (queue.empty())
+        {
+            return std::nullopt;
+        }
+        while (queue.size() > 1)
+        {
+            queue.pop_front();
+        }
+        return read_(subscription, queue.back());
+    }
+
+    void publish_(uint_t publisher, std::shared_ptr<const void> data) override
+    {
+        in_run_("publish");
+        if (publisher >= sim_.publishers.size() || sim_.publisher_at(publisher).task != task_)
+        {
+            throw std::invalid_argument("StackSimulation: task " + task_name() +
+                                        " publishes with a publisher that is not its own");
+        }
+        // The outputs come from the oldest input read so far; with none, from this job
+        const Time origin = job_->read_origin ? *job_->read_origin : sim_.now;
+        job_->held.push_back({publisher, std::move(data), now_, origin});
+    }
+
+  private:
+    void in_setup_(const std::string &what) const
+    {
+        if (job_)
+        {
+            throw std::logic_error("StackSimulation: task " + task_name() + " can " + what +
+                                   " only in setup()");
+        }
+    }
+
+    void in_run_(const std::string &what) const
+    {
+        if (!job_)
+        {
+            throw std::logic_error("StackSimulation: task " + task_name() + " can " + what +
+                                   " only in run()");
+        }
+    }
+
+    Subscriber &own_subscription_(uint_t subscription)
+    {
+        in_run_("read messages");
+        if (subscription >= sim_.subscriptions.size() ||
+            sim_.subscription_at(subscription).task != task_)
+        {
+            throw std::invalid_argument("StackSimulation: task " + task_name() +
+                                        " reads a subscription that is not its own");
+        }
+        return sim_.subscription_at(subscription);
+    }
+
+    // A message read: its age is counted, and its origin passes to what the job publishes
+    RawMessage read_(uint_t subscription, const Stored &message)
+    {
+        auto &stats = sim_.topic_at(sim_.subscription_at(subscription).topic).stats;
+        const real_t age = to_seconds(sim_.now - message.origin);
+        stats.ages.push_back(age);
+        sim_.task_at(task_).stats.input_ages[stats.name].push_back(age);
+        job_->read_origin =
+            job_->read_origin ? std::min(*job_->read_origin, message.origin) : message.origin;
+        return {message.data, message.stamp, to_seconds(message.origin), message.sequence};
+    }
+
+    Impl &sim_;
+    uint_t task_;
+    Job *job_;
+    real_t now_{0.0};
+    real_t release_{0.0};
+};
+
+void StackSimulation::Impl::record(TraceEventType type, const Task &task, uint_t job,
+                                   const std::string &topic)
 {
     if (options.trace)
     {
         trace.push_back({to_seconds(now), type, task.config.name, job, task.config.process,
-                         core_at(thread_at(task.thread).core).config.name});
+                         core_at(thread_at(task.thread).core).config.name, topic});
     }
 }
 
@@ -433,14 +719,33 @@ void StackSimulation::Impl::start()
     started = true;
     for (uint_t i = 0; i < tasks.size(); ++i)
     {
-        auto &task = task_at(i);
-        if (task.code)
+        if (task_at(i).code)
         {
-            Context context(now, 0, task.offset, task.config.name);
-            task.code->setup(context);
+            Context context(*this, i);
+            task_at(i).code->setup(context);
         }
-        events.push(task.offset, EventKind::RELEASE, i, 0);
     }
+    for (uint_t i = 0; i < tasks.size(); ++i)
+    {
+        const auto &task = task_at(i);
+        if (!task.periodic)
+        {
+            continue;
+        }
+        // The first release the process's clock reaches at or after the true time 0
+        const auto &clock = process_at(task.process).clock;
+        const real_t first = std::ceil((clock.at(0) - task.config.offset) / task.config.period);
+        push_periodic_release(i, static_cast<uint_t>(std::max(first, 0.0)));
+    }
+}
+
+// The release of period k, when the process's clock reads offset + k period
+void StackSimulation::Impl::push_periodic_release(uint_t index, uint_t k)
+{
+    const auto &task = task_at(index);
+    const auto &clock = process_at(task.process).clock;
+    const Time time = clock.when(task.config.offset + static_cast<real_t>(k) * task.config.period);
+    events.push(std::max<Time>(time, now), EventKind::RELEASE, index, k);
 }
 
 void StackSimulation::Impl::handle(const Event &event)
@@ -450,20 +755,27 @@ void StackSimulation::Impl::handle(const Event &event)
 
 void StackSimulation::Impl::release(const Event &event)
 {
-    const uint_t index = event.index;
-    const uint_t job = event.value;
+    release_job(event.index);
+    push_periodic_release(event.index, event.value + 1);
+}
+
+// Jobs are numbered as they are released: 0, 1, 2, ...
+void StackSimulation::Impl::release_job(uint_t index)
+{
     auto &task = task_at(index);
     auto &thread = thread_at(task.thread);
+    const uint_t job = task.stats.n_released;
     const Time execution = to_time(task.config.execution->draw(generator));
     const bool asleep = thread.jobs.empty();
-    thread.jobs.push_back({index, job, now, execution});
+    Job released{index, job, now, execution};
+    thread.jobs.push_back(std::move(released));
     ++task.stats.n_released;
     record(TraceEventType::RELEASE, task, job);
 
-    events.push(now + task.deadline, EventKind::DEADLINE, index, job);
-    events.push(task.offset + static_cast<Time>(job + 1) * task.period, EventKind::RELEASE, index,
-                job + 1);
-
+    if (task.deadline > 0)
+    {
+        events.push(now + task.deadline, EventKind::DEADLINE, index, job);
+    }
     if (asleep)
     {
         wake(task.thread);
@@ -539,6 +851,11 @@ void StackSimulation::Impl::finish(const Event &event)
     ++task.stats.n_finished;
     task.stats.response_times.push_back(to_seconds(now - job.release));
     record(TraceEventType::FINISH, task, job.number);
+    // What the job published leaves now
+    for (const auto &held : job.held)
+    {
+        publish(task, job.number, held);
+    }
 
     if (!thread.jobs.empty())
     {
@@ -551,6 +868,125 @@ void StackSimulation::Impl::finish(const Event &event)
     thread.slice_left = core.round_robin_slice;
     core.running.reset();
     ++core.dispatch;
+}
+
+void StackSimulation::Impl::publish(const Task &task, uint_t job, const Held &held)
+{
+    auto &topic = topic_at(publisher_at(held.publisher).topic);
+    const Stored message{held.data, held.stamp, held.origin, topic.stats.n_published++};
+    record(TraceEventType::PUBLISH, task, job, topic.config.name);
+
+    const uint_t publisher_task = publisher_at(held.publisher).task;
+    for (const uint_t index : topic.subscriptions)
+    {
+        const auto &subscription = subscription_at(index);
+        if (topic.config.loss > 0.0 &&
+            std::uniform_real_distribution<real_t>(0.0, 1.0)(generator) < topic.config.loss)
+        {
+            ++topic.stats.n_lost;
+            record(TraceEventType::LOSS, task_at(subscription.task), message.sequence,
+                   topic.config.name);
+            continue;
+        }
+        const uint_t delivery = n_deliveries++;
+        deliveries.emplace(delivery, Delivery{index, message, now});
+        events.push(now + latency(topic, publisher_task, subscription.task), EventKind::DELIVER,
+                    delivery, 0);
+    }
+}
+
+// The time from one task to another, by where their processes are
+Time StackSimulation::Impl::latency(const Topic &topic, uint_t from, uint_t to) const
+{
+    const auto &sender = task_at(from);
+    const auto &receiver = task_at(to);
+    if (sender.process == receiver.process)
+    {
+        return topic.same_process;
+    }
+    if (thread_at(sender.thread).core == thread_at(receiver.thread).core)
+    {
+        return topic.same_core;
+    }
+    return topic.other_core;
+}
+
+void StackSimulation::Impl::deliver(const Event &event)
+{
+    const auto found = deliveries.find(event.index);
+    assert(found != deliveries.end());
+    const Delivery delivery = found->second;
+    deliveries.erase(found);
+
+    auto &subscription = subscription_at(delivery.subscription);
+    auto &topic = topic_at(subscription.topic);
+    const auto &task = task_at(subscription.task);
+    if (subscription.queue.size() >= topic.config.depth)
+    {
+        ++topic.stats.n_dropped;
+        record(TraceEventType::DROP, task, subscription.queue.front().sequence, topic.config.name);
+        subscription.queue.pop_front();
+    }
+    subscription.queue.push_back(delivery.message);
+    ++topic.stats.n_delivered;
+    topic.stats.latencies.push_back(to_seconds(now - delivery.published));
+    record(TraceEventType::DELIVER, task, delivery.message.sequence, topic.config.name);
+
+    if (subscription.trigger)
+    {
+        release_job(subscription.task);
+    }
+}
+
+uint_t StackSimulation::Impl::topic_named(const std::string &name)
+{
+    if (const auto found = find_named(topics, name))
+    {
+        return *found;
+    }
+    TopicConfig config;
+    config.name = name;
+    topics.emplace_back(config, false);
+    return topics.size() - 1;
+}
+
+void StackSimulation::Impl::set_type(Topic &topic, std::type_index type)
+{
+    if (topic.type && *topic.type != type)
+    {
+        throw std::invalid_argument("StackSimulation: topic " + topic.config.name +
+                                    " is used with two types of message");
+    }
+    topic.type = type;
+}
+
+uint_t StackSimulation::Impl::subscribe(uint_t task, const std::string &name,
+                                        std::optional<std::type_index> type)
+{
+    const uint_t topic = topic_named(name);
+    if (type)
+    {
+        set_type(topic_at(topic), *type);
+    }
+    // One subscription a task and topic: a trigger's, or the one the task made already
+    for (const uint_t index : topic_at(topic).subscriptions)
+    {
+        if (subscription_at(index).task == task)
+        {
+            return index;
+        }
+    }
+    subscriptions.push_back({task, topic});
+    topic_at(topic).subscriptions.push_back(subscriptions.size() - 1);
+    return subscriptions.size() - 1;
+}
+
+uint_t StackSimulation::Impl::advertise(uint_t task, const std::string &name, std::type_index type)
+{
+    const uint_t topic = topic_named(name);
+    set_type(topic_at(topic), type);
+    publishers.push_back({task, topic});
+    return publishers.size() - 1;
 }
 
 void StackSimulation::Impl::end_slice(const Event &event)
@@ -681,7 +1117,7 @@ void StackSimulation::Impl::run_on(uint_t index, uint_t thread_index)
         record(TraceEventType::START, task, job.number);
         if (task.code)
         {
-            Context context(now, job.number, job.release, task.config.name);
+            Context context(*this, job.task, job);
             task.code->run(context);
         }
     }
@@ -784,6 +1220,33 @@ void StackSimulation::add_task(const TaskConfig &config, std::shared_ptr<TaskBas
     }
     impl_->tasks.emplace_back(config, std::move(code), process_index, thread,
                               impl_->core_at(process.core).config.name);
+    // A trigger is a subscription that releases a job; its type comes from the tasks that use it
+    for (const auto &trigger : config.triggers)
+    {
+        impl_->subscription_at(impl_->subscribe(impl_->tasks.size() - 1, trigger, std::nullopt))
+            .trigger = true;
+    }
+}
+
+void StackSimulation::add_topic(const TopicConfig &config)
+{
+    impl_->check_not_started();
+    check_topic(config);
+    if (const auto found = find_named(impl_->topics, config.name))
+    {
+        auto &topic = impl_->topic_at(*found);
+        if (topic.configured)
+        {
+            throw std::invalid_argument("StackSimulation: topic " + config.name +
+                                        " is added twice");
+        }
+        // Used by a trigger already: set how it behaves
+        Topic configured(config, true);
+        configured.subscriptions = topic.subscriptions;
+        topic = configured;
+        return;
+    }
+    impl_->topics.emplace_back(config, true);
 }
 
 void StackSimulation::run_until(real_t t)
@@ -843,6 +1306,10 @@ StackReport StackSimulation::report() const
     for (const auto &core : impl_->cores)
     {
         report.cores.push_back(core.stats);
+    }
+    for (const auto &topic : impl_->topics)
+    {
+        report.topics.push_back(topic.stats);
     }
     return report;
 }

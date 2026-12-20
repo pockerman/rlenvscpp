@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace bitsim
 {
@@ -101,6 +102,57 @@ struct CoreConfig
 
 ///
 /// @ingroup bitsim_runtime
+/// @brief The clock of a process: c(t) = offset + (1 + drift) t + jitter, at the true time t
+///
+/// @details Each process reads its own clock. Its periodic tasks are released by it, and the
+/// messages it publishes are stamped with it, so two processes whose clocks differ disagree on
+/// when things happened, as on a real robot. The defaults are a perfect clock.
+///
+struct ClockConfig
+{
+    /// @brief What the clock reads at the true time 0 [s]
+    real_t offset{0.0};
+
+    /// @brief How much faster than the true time the clock runs, in parts per million
+    real_t drift_ppm{0.0};
+
+    /// @brief The standard deviation of the noise on each reading [s]
+    real_t jitter{0.0};
+};
+
+///
+/// @ingroup bitsim_runtime
+/// @brief A topic: how many messages a subscriber queues, how long they take to arrive, and how
+/// many are lost
+///
+/// @details A message takes the time to its subscriber that the two tasks' places give: a copy
+/// within a process, a context switch between processes on one core, an inter-process or network
+/// transfer between cores. A subscriber queues at most depth messages; when the queue is full
+/// the oldest is dropped. A topic that is not added has the defaults: a depth of 10, no latency,
+/// no losses.
+///
+struct TopicConfig
+{
+    std::string name;
+
+    /// @brief The messages a subscriber queues, at least 1
+    uint_t depth{10};
+
+    /// @brief The time a message takes to a subscriber in the same process [s]
+    real_t same_process_latency{0.0};
+
+    /// @brief ... in another process on the same core [s]
+    real_t same_core_latency{0.0};
+
+    /// @brief ... in a process on another core [s]
+    real_t other_core_latency{0.0};
+
+    /// @brief The probability that a message to a subscriber is lost, in [0, 1)
+    real_t loss{0.0};
+};
+
+///
+/// @ingroup bitsim_runtime
 /// @brief A process: its core, how it runs its tasks, and how its threads are scheduled
 ///
 struct ProcessConfig
@@ -121,14 +173,18 @@ struct ProcessConfig
 
     /// @brief The nice value of its threads, from MIN_NICE to MAX_NICE, for NORMAL
     int_t nice{0};
+
+    /// @brief The process's clock
+    ClockConfig clock{};
 };
 
 ///
 /// @ingroup bitsim_runtime
-/// @brief A periodic task: its process, when its jobs are released and how long they take
+/// @brief A task: its process, when its jobs are released and how long they take
 ///
-/// @details Job k is released at offset + k period, and should finish by its release plus the
-/// deadline.
+/// @details A task is periodic or triggered. A periodic task's job k is released when its
+/// process's clock reads offset + k period. A triggered task's job is released each time a message
+/// arrives on one of its triggers. A job should finish by its release plus the deadline.
 ///
 struct TaskConfig
 {
@@ -137,13 +193,18 @@ struct TaskConfig
     /// @brief The process the task runs in
     std::string process;
 
-    /// @brief The time between two releases [s], positive
+    /// @brief The time between two releases on the process's clock [s]; positive for a periodic
+    /// task, 0 for a triggered one
     real_t period{0.0};
 
-    /// @brief When the first job is released [s]
+    /// @brief When the first job is released, on the process's clock [s]
     real_t offset{0.0};
 
-    /// @brief The time a job has from its release to finish [s]; 0 for the period
+    /// @brief The topics whose messages release a job; empty for a periodic task
+    std::vector<std::string> triggers;
+
+    /// @brief The time a job has from its release to finish [s]; 0 for the period, or for a
+    /// triggered task, no deadline
     real_t deadline{0.0};
 
     /// @brief A priority of the task's own thread, in a THREAD_PER_TASK process of a real-time
@@ -221,6 +282,15 @@ class StackSimulation
     void add_process(const ProcessConfig &config);
 
     ///
+    /// @brief Set how a topic queues, delays and loses its messages; a topic not added has the
+    /// defaults of TopicConfig
+    /// @throws std::invalid_argument for an empty or repeated name, a depth of 0, a negative
+    /// latency, or a loss outside [0, 1)
+    /// @throws std::logic_error once the simulation has started
+    ///
+    void add_topic(const TopicConfig &config);
+
+    ///
     /// @brief Add a task, with its code; with no code its jobs only take time
     /// @throws std::invalid_argument for an empty or repeated name, an unknown process, a period
     /// that is not positive, a negative offset or deadline, a priority out of range or where the
@@ -230,8 +300,11 @@ class StackSimulation
     void add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code = nullptr);
 
     ///
-    /// @brief Handle every event up to the time t [s]; the first call sets up the tasks
-    /// @throws std::invalid_argument for a time before now()
+    /// @brief Handle every event up to the true time t [s]; the first call sets up the tasks
+    /// @throws std::invalid_argument for a time before now(), or, from a task's setup(), for a
+    /// topic used with two types
+    /// @throws std::logic_error from a task that subscribes or advertises outside setup(), or
+    /// reads or publishes outside run()
     ///
     void run_until(real_t t);
 
@@ -241,7 +314,7 @@ class StackSimulation
     StackReport run(real_t duration);
 
     ///
-    /// @brief The simulated time [s]
+    /// @brief The simulated true time [s]
     ///
     real_t now() const noexcept;
 

@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -26,7 +27,12 @@ namespace
 
 using bitsim::real_t;
 using bitsim::uint_t;
+using bitsim::runtime::ClockConfig;
 using bitsim::runtime::CoreConfig;
+using bitsim::runtime::Message;
+using bitsim::runtime::Publisher;
+using bitsim::runtime::Subscription;
+using bitsim::runtime::TopicConfig;
 using bitsim::runtime::Executor;
 using bitsim::runtime::ProcessConfig;
 using bitsim::runtime::ConstantExecutionTime;
@@ -720,10 +726,10 @@ TEST(TestStackReport, WritesTheTraceAndASummary)
     std::ifstream in(file);
     std::string header;
     std::getline(in, header);
-    EXPECT_EQ(header, "time,event,task,job,process,core");
+    EXPECT_EQ(header, "time,event,task,job,process,core,topic");
     std::string first;
     std::getline(in, first);
-    EXPECT_EQ(first, "0.000000000,release,controller,0,p_controller,core0");
+    EXPECT_EQ(first, "0.000000000,release,controller,0,p_controller,core0,");
     std::size_t n_lines = 2;
     for (std::string line; std::getline(in, line);)
     {
@@ -889,4 +895,384 @@ TEST(TestCores, ProcessesOnTwoCoresRunInParallel)
     EXPECT_EQ(report.task("c").core, "core1");
     EXPECT_NEAR(report.load("core0"), 0.5, 1e-12);
     EXPECT_NEAR(report.load("core1"), 0.75, 1e-12);
+}
+
+// ---------------------------------------------------------------------------
+// Topics, messages and clocks
+// ---------------------------------------------------------------------------
+
+namespace
+{
+
+// Publishes its job's number on a topic
+class Source final : public TaskBase
+{
+  public:
+    explicit Source(std::string topic) : topic_(std::move(topic)) {}
+    void setup(TaskContextBase &context) override { out_ = context.advertise<uint_t>(topic_); }
+    void run(TaskContextBase &context) override { context.publish(out_, context.job()); }
+
+  private:
+    std::string topic_;
+    Publisher<uint_t> out_;
+};
+
+// Reads a topic, every message or the latest, and publishes the sum of what it read on another,
+// if it has one
+class Relay final : public TaskBase
+{
+  public:
+    Relay(std::string in, std::string out, bool latest) : in_(std::move(in)), out_(std::move(out)), latest_(latest) {}
+
+    void setup(TaskContextBase &context) override
+    {
+        input_ = context.subscribe<uint_t>(in_);
+        if (!out_.empty())
+        {
+            output_ = context.advertise<uint_t>(out_);
+        }
+    }
+
+    void run(TaskContextBase &context) override
+    {
+        std::vector<Message<uint_t>> read;
+        if (latest_)
+        {
+            if (const auto message = context.latest(input_))
+            {
+                read.push_back(*message);
+            }
+        }
+        else
+        {
+            read = context.take(input_);
+        }
+        reads.push_back(read);
+        uint_t sum = 0;
+        for (const auto &message : read)
+        {
+            sum += message.value();
+        }
+        if (!out_.empty() && !read.empty())
+        {
+            context.publish(output_, sum);
+        }
+    }
+
+    std::vector<std::vector<Message<uint_t>>> reads;
+
+  private:
+    std::string in_;
+    std::string out_;
+    bool latest_;
+    Subscription<uint_t> input_;
+    Publisher<uint_t> output_;
+};
+
+// A task of the given process, periodic or triggered
+TaskConfig task_in(const std::string &process, const std::string &name, real_t period,
+                   real_t execution, real_t offset = 0.0, std::vector<std::string> triggers = {})
+{
+    auto config = in(process, name, period, execution, offset);
+    config.triggers = std::move(triggers);
+    return config;
+}
+
+} // namespace
+
+// A sensor every 10 ms (1 ms), a filter triggered by it (2 ms) and a controller at 5 ms past each
+// 10 (1 ms), each on a core of its own, no latency. The filter reads the sensor's message at
+// 10k + 1, 1 ms after its origin at 10k; it publishes at 10k + 3 with that origin, and the
+// controller reads it at 10k + 5: 5 ms old
+TEST(TestTopics, DataAgesAlongAChain)
+{
+    StackSimulation sim;
+    for (const auto *core : {"core0", "core1", "core2"})
+    {
+        sim.add_core({core});
+    }
+    add_process(sim, "drivers", SchedulingPolicy::FIFO, 90, 0, Executor::THREAD_PER_TASK, "core0");
+    add_process(sim, "estimation", SchedulingPolicy::FIFO, 80, 0, Executor::THREAD_PER_TASK, "core1");
+    add_process(sim, "control", SchedulingPolicy::FIFO, 70, 0, Executor::THREAD_PER_TASK, "core2");
+    auto controller = std::make_shared<Relay>("/pose", "", true);
+    sim.add_task(task_in("drivers", "sensor", 0.01, 0.001), std::make_shared<Source>("/imu"));
+    sim.add_task(task_in("estimation", "filter", 0.0, 0.002, 0.0, {"/imu"}),
+                 std::make_shared<Relay>("/imu", "/pose", false));
+    sim.add_task(task_in("control", "controller", 0.01, 0.001, 0.005), controller);
+    const auto report = sim.run(0.1);
+
+    const auto &imu = report.topic("/imu");
+    const auto &pose = report.topic("/pose");
+    EXPECT_EQ(imu.n_published, 10u);
+    EXPECT_EQ(imu.n_delivered, 10u);
+    EXPECT_EQ(report.task("filter").n_released, 10u);
+    ASSERT_EQ(imu.ages.size(), 10u);
+    for (const real_t age : imu.ages)
+    {
+        EXPECT_NEAR(age, 0.001, 1e-12);
+    }
+    ASSERT_EQ(pose.ages.size(), 10u);
+    for (const real_t age : pose.ages)
+    {
+        EXPECT_NEAR(age, 0.005, 1e-12);
+    }
+    // the controller's reads carry the sensor's job number, and its origin
+    ASSERT_EQ(controller->reads.size(), 10u);
+    for (uint_t k = 0; k < 10; ++k)
+    {
+        ASSERT_EQ(controller->reads[k].size(), 1u);
+        EXPECT_EQ(controller->reads[k][0].value(), k);
+        EXPECT_NEAR(controller->reads[k][0].origin, 0.01 * k, 1e-12);
+        EXPECT_NEAR(controller->reads[k][0].stamp, 0.01 * k + 0.001, 1e-12);
+    }
+}
+
+// A message takes the time its subscriber's place gives: 0.1 ms within the process, 0.5 ms to
+// another process on the core, 2 ms to another core
+TEST(TestTopics, LatencyByWhereTheSubscriberIs)
+{
+    StackSimulation sim;
+    sim.add_core({"core0"});
+    sim.add_core({"core1"});
+    sim.add_topic({"/data", 10, 0.0001, 0.0005, 0.002, 0.0});
+    add_process(sim, "a", SchedulingPolicy::FIFO, 50, 0, Executor::THREAD_PER_TASK, "core0");
+    add_process(sim, "b", SchedulingPolicy::FIFO, 50, 0, Executor::THREAD_PER_TASK, "core0");
+    add_process(sim, "c", SchedulingPolicy::FIFO, 50, 0, Executor::THREAD_PER_TASK, "core1");
+    sim.add_task(task_in("a", "source", 1.0, 0.0), std::make_shared<Source>("/data"));
+    for (const auto *process : {"a", "b", "c"})
+    {
+        sim.add_task(task_in(process, std::string("reader_") + process, 0.0, 0.0, 0.0, {"/data"}),
+                     std::make_shared<Relay>("/data", "", false));
+    }
+    const auto report = sim.run(0.5);
+
+    EXPECT_DOUBLE_EQ(time_of(report, "reader_a", 0, TraceEventType::DELIVER), 0.0001);
+    EXPECT_DOUBLE_EQ(time_of(report, "reader_b", 0, TraceEventType::DELIVER), 0.0005);
+    EXPECT_DOUBLE_EQ(time_of(report, "reader_c", 0, TraceEventType::DELIVER), 0.002);
+    EXPECT_DOUBLE_EQ(report.topic("/data").max_latency(), 0.002);
+    EXPECT_EQ(report.topic("/data").n_delivered, 3u);
+}
+
+// A job reads when it starts and publishes when it finishes, even if it was preempted: low
+// starts at 0, is preempted from 1 to 3 and finishes at 5, and publishes then
+TEST(TestTopics, AJobPublishesWhenItFinishes)
+{
+    auto sim = one_core();
+    sim.add_task(periodic(sim, "low", 10.0, 3.0, 1), std::make_shared<Source>("/out"));
+    sim.add_task(periodic(sim, "high", 10.0, 2.0, 2, 1.0));
+    const auto report = sim.run(9.0);
+
+    EXPECT_DOUBLE_EQ(time_of(report, "low", 0, TraceEventType::PUBLISH), 5.0);
+    EXPECT_EQ(report.topic("/out").n_published, 1u);
+    EXPECT_EQ(report.topic("/out").n_delivered, 0u);
+}
+
+// A source every ms and a reader every 10 ms, with queues of 3: each take() has the newest 3, and
+// 7 of every 10 are dropped
+TEST(TestTopics, AFullQueueDropsTheOldest)
+{
+    auto sim = one_core();
+    sim.add_topic({"/fast", 3});
+    auto reader = std::make_shared<Relay>("/fast", "", false);
+    sim.add_task(periodic(sim, "source", 0.001, 0.0, 2), std::make_shared<Source>("/fast"));
+    sim.add_task(periodic(sim, "reader", 0.01, 0.0, 1, 0.0095), reader);
+    const auto report = sim.run(0.05);
+
+    ASSERT_EQ(reader->reads.size(), 5u);
+    for (uint_t k = 0; k < 5; ++k)
+    {
+        // read at 10k + 9.5 ms: the messages of 10k + 7, 8 and 9 ms
+        ASSERT_EQ(reader->reads[k].size(), 3u) << k;
+        EXPECT_EQ(reader->reads[k][0].value(), 10 * k + 7);
+        EXPECT_EQ(reader->reads[k][2].value(), 10 * k + 9);
+    }
+    EXPECT_EQ(report.topic("/fast").n_dropped, 35u);
+}
+
+// latest() hands over the newest message and keeps it: read again with nothing new, it is the same
+TEST(TestTopics, TheLatestMessageStays)
+{
+    auto sim = one_core();
+    auto reader = std::make_shared<Relay>("/slow", "", true);
+    sim.add_task(periodic(sim, "source", 0.1, 0.0, 2), std::make_shared<Source>("/slow"));
+    sim.add_task(periodic(sim, "reader", 0.03, 0.0, 1, 0.01), reader);
+    const auto report = sim.run(0.2);
+
+    // reads at 10, 40, 70 ms see message 0; at 100 ms, released with message 1, message 1 (the
+    // source's job at 100 ms runs first, at its higher priority); at 130, 160, 190 ms message 1
+    ASSERT_EQ(reader->reads.size(), 7u);
+    const std::vector<uint_t> expected{0, 0, 0, 1, 1, 1, 1};
+    for (uint_t k = 0; k < expected.size(); ++k)
+    {
+        ASSERT_EQ(reader->reads[k].size(), 1u) << k;
+        EXPECT_EQ(reader->reads[k][0].value(), expected[k]) << k;
+    }
+    // a message read again is older the second time
+    const auto &ages = report.topic("/slow").ages;
+    EXPECT_NEAR(ages[0], 0.01, 1e-12);
+    EXPECT_NEAR(ages[2], 0.07, 1e-12);
+    EXPECT_EQ(report.topic("/slow").n_dropped, 0u);
+}
+
+// With a loss of 30 %, about 300 of 1000 messages are lost; the same seed loses the same ones
+TEST(TestTopics, ATopicLosesMessages)
+{
+    const auto run = [](uint_t seed)
+    {
+        StackSimulation sim(StackSimulationOptions{seed, true});
+        sim.add_core({CORE});
+        sim.add_topic({"/radio", 10, 0.0, 0.0, 0.0, 0.3});
+        add_process(sim, "a", SchedulingPolicy::FIFO, 2);
+        add_process(sim, "b", SchedulingPolicy::FIFO, 1);
+        sim.add_task(task_in("a", "source", 0.01, 0.0), std::make_shared<Source>("/radio"));
+        sim.add_task(task_in("b", "reader", 0.0, 0.0, 0.0, {"/radio"}),
+                     std::make_shared<Relay>("/radio", "", false));
+        return sim.run(9.995);
+    };
+    const auto first = run(1);
+    const auto &radio = first.topic("/radio");
+    EXPECT_EQ(radio.n_published, 1000u);
+    EXPECT_EQ(radio.n_lost + radio.n_delivered, 1000u);
+    EXPECT_NEAR(static_cast<real_t>(radio.n_lost), 300.0, 45.0);
+    EXPECT_EQ(first.task("reader").n_released, radio.n_delivered);
+    EXPECT_EQ(run(1).topic("/radio").n_lost, radio.n_lost);
+    EXPECT_NE(run(2).topic("/radio").n_lost, radio.n_lost);
+}
+
+// A clock 2 ms ahead that runs 1000 ppm fast: c(t) = 0.002 + 1.001 t. A task every 100 ms of that
+// clock is released when it reads 0.1, 0.2, ...: at (0.1 k - 0.002) / 1.001, and its messages are
+// stamped with what the clock reads then
+TEST(TestClocks, ADriftingClockReleasesAndStamps)
+{
+    StackSimulation sim;
+    sim.add_core({CORE});
+    ProcessConfig process{"drifting", CORE, Executor::THREAD_PER_TASK, SchedulingPolicy::FIFO, 10, 0};
+    process.clock = ClockConfig{0.002, 1000.0, 0.0};
+    sim.add_process(process);
+    add_process(sim, "reader", SchedulingPolicy::FIFO, 5);
+    auto reader = std::make_shared<Relay>("/stamped", "", false);
+    sim.add_task(task_in("drifting", "source", 0.1, 0.0), std::make_shared<Source>("/stamped"));
+    sim.add_task(task_in("reader", "reader", 0.0, 0.0, 0.0, {"/stamped"}), reader);
+    const auto report = sim.run(0.5);
+
+    // the clock reads 0.002 at 0: its first release is at 0.1
+    for (uint_t k = 1; k <= 4; ++k)
+    {
+        const real_t release = (0.1 * static_cast<real_t>(k) - 0.002) / 1.001;
+        EXPECT_NEAR(time_of(report, "source", k - 1, TraceEventType::RELEASE), release, 1e-9) << k;
+        ASSERT_GE(reader->reads.size(), k);
+        EXPECT_NEAR(reader->reads[k - 1][0].stamp, 0.1 * static_cast<real_t>(k), 1e-9) << k;
+        EXPECT_NEAR(reader->reads[k - 1][0].origin, release, 1e-9) << k;
+    }
+}
+
+// A clock with a read jitter of 1 ms: stamps scatter around the clock's time, within a few
+// standard deviations, and the same seed gives the same stamps
+TEST(TestClocks, AJitteryClockScattersTheStamps)
+{
+    const auto stamps = [](uint_t seed)
+    {
+        StackSimulation sim(StackSimulationOptions{seed, true});
+        sim.add_core({CORE});
+        ProcessConfig process{"jittery", CORE, Executor::THREAD_PER_TASK, SchedulingPolicy::FIFO, 10, 0};
+        process.clock = ClockConfig{0.0, 0.0, 0.001};
+        sim.add_process(process);
+        add_process(sim, "reader", SchedulingPolicy::FIFO, 5);
+        auto reader = std::make_shared<Relay>("/stamped", "", false);
+        sim.add_task(task_in("jittery", "source", 0.01, 0.0), std::make_shared<Source>("/stamped"));
+        sim.add_task(task_in("reader", "reader", 0.0, 0.0, 0.0, {"/stamped"}), reader);
+        sim.run(0.995);
+        std::vector<real_t> errors;
+        for (const auto &read : reader->reads)
+        {
+            errors.push_back(read[0].stamp - read[0].origin);
+        }
+        return errors;
+    };
+    const auto errors = stamps(3);
+    ASSERT_EQ(errors.size(), 100u);
+    real_t sum_of_squares = 0.0;
+    for (const real_t error : errors)
+    {
+        EXPECT_LT(std::abs(error), 0.005);
+        sum_of_squares += error * error;
+    }
+    EXPECT_NEAR(std::sqrt(sum_of_squares / 100.0), 0.001, 0.0003);
+    EXPECT_EQ(stamps(3), errors);
+}
+
+namespace
+{
+// Uses a topic in the wrong place, or with another type
+class Misuse final : public TaskBase
+{
+  public:
+    enum class What
+    {
+        SUBSCRIBE_IN_RUN,
+        PUBLISH_IN_SETUP,
+        WRONG_TYPE
+    };
+    explicit Misuse(What what) : what_(what) {}
+
+    void setup(TaskContextBase &context) override
+    {
+        if (what_ == What::WRONG_TYPE)
+        {
+            context.subscribe<double>("/numbers");
+        }
+        if (what_ == What::PUBLISH_IN_SETUP)
+        {
+            context.publish(context.advertise<uint_t>("/numbers"), uint_t{1});
+        }
+    }
+    void run(TaskContextBase &context) override
+    {
+        if (what_ == What::SUBSCRIBE_IN_RUN)
+        {
+            context.subscribe<uint_t>("/numbers");
+        }
+    }
+
+  private:
+    What what_;
+};
+} // namespace
+
+TEST(TestTopics, RejectsWhatCannotBe)
+{
+    const auto run_with = [](Misuse::What what)
+    {
+        auto sim = one_core();
+        sim.add_task(periodic(sim, "source", 0.01, 0.0, 2), std::make_shared<Source>("/numbers"));
+        sim.add_task(periodic(sim, "misuse", 0.01, 0.0, 1), std::make_shared<Misuse>(what));
+        sim.run(0.02);
+    };
+    EXPECT_THROW(run_with(Misuse::What::SUBSCRIBE_IN_RUN), std::logic_error);
+    EXPECT_THROW(run_with(Misuse::What::PUBLISH_IN_SETUP), std::logic_error);
+    EXPECT_THROW(run_with(Misuse::What::WRONG_TYPE), std::invalid_argument);
+
+    auto sim = one_core();
+    EXPECT_THROW(sim.add_topic({""}), std::invalid_argument);
+    EXPECT_THROW(sim.add_topic({"/t", 0}), std::invalid_argument);
+    EXPECT_THROW(sim.add_topic({"/t", 10, -0.001}), std::invalid_argument);
+    EXPECT_THROW(sim.add_topic({"/t", 10, 0.0, 0.0, 0.0, 1.0}), std::invalid_argument);
+    sim.add_topic({"/t"});
+    EXPECT_THROW(sim.add_topic({"/t"}), std::invalid_argument);
+
+    add_process(sim, "p", SchedulingPolicy::FIFO, 1);
+    // periodic and triggered, or neither
+    EXPECT_THROW(sim.add_task(task_in("p", "both", 0.01, 0.0, 0.0, {"/t"})), std::invalid_argument);
+    EXPECT_THROW(sim.add_task(task_in("p", "neither", 0.0, 0.0)), std::invalid_argument);
+    EXPECT_THROW(sim.add_task(task_in("p", "unnamed", 0.0, 0.0, 0.0, {""})),
+                 std::invalid_argument);
+    // a trigger may name a topic before it is added
+    sim.add_task(task_in("p", "triggered", 0.0, 0.0, 0.0, {"/later"}));
+    sim.add_topic({"/later", 2});
+
+    ProcessConfig backwards{"backwards", CORE, Executor::THREAD_PER_TASK, SchedulingPolicy::FIFO, 1, 0};
+    backwards.clock = ClockConfig{0.0, -1.0e6, 0.0};
+    EXPECT_THROW(sim.add_process(backwards), std::invalid_argument);
+    backwards.clock = ClockConfig{0.0, 0.0, -0.001};
+    EXPECT_THROW(sim.add_process(backwards), std::invalid_argument);
 }

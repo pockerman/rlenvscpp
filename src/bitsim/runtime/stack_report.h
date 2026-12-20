@@ -4,6 +4,7 @@
 #include "bitsim/bitsim_types.h"
 
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -14,7 +15,7 @@ namespace runtime
 
 ///
 /// @ingroup bitsim_runtime
-/// @brief What happened to a job, in a StackSimulation's trace
+/// @brief What happened to a job or a message, in a StackSimulation's trace
 ///
 enum class TraceEventType
 {
@@ -29,7 +30,15 @@ enum class TraceEventType
     /// @brief The job's execution time has been served
     FINISH,
     /// @brief The job's deadline passed before it finished
-    DEADLINE_MISS
+    DEADLINE_MISS,
+    /// @brief The job finished and its message left, on the event's topic
+    PUBLISH,
+    /// @brief A message reached the event's task, the subscriber, on the event's topic
+    DELIVER,
+    /// @brief A message reached a full queue of the event's task, which dropped its oldest
+    DROP,
+    /// @brief A message to the event's task was lost on the way
+    LOSS
 };
 
 ///
@@ -70,8 +79,9 @@ struct StateChange
 
 ///
 /// @ingroup bitsim_runtime
-/// @brief One line of the trace: at the time, something happened to a job of a task, in its process
-/// on its core
+/// @brief One line of the trace: at the true time, something happened to a job of a task, in its
+/// process on its core; or to a message on a topic, published by a job of the task (PUBLISH) or
+/// on its way to the task (DELIVER, DROP, LOSS), whose job is then the message's sequence number
 ///
 struct TraceEvent
 {
@@ -81,6 +91,8 @@ struct TraceEvent
     uint_t job{0};
     std::string process;
     std::string core;
+    /// @brief The topic of a message event; empty for a job's
+    std::string topic;
 };
 
 ///
@@ -108,6 +120,17 @@ struct TaskStats
     /// @brief Time the task spent on the core [s]
     real_t cpu_time{0.0};
 
+    /// @brief By topic, the age of every message the task read, from the message's origin to the
+    /// read [s]: how old the sensor data behind the task's inputs was when it used them
+    std::map<std::string, std::vector<real_t>> input_ages;
+
+    ///
+    /// @brief The mean and the largest age of what the task read on a topic [s]; 0 if it read
+    /// nothing there
+    ///
+    real_t mean_input_age(const std::string &topic) const;
+    real_t max_input_age(const std::string &topic) const;
+
     real_t min_response() const;
     real_t mean_response() const;
     real_t max_response() const;
@@ -119,6 +142,33 @@ struct TaskStats
     real_t response_percentile(real_t p) const;
 
     real_t max_start_delay() const;
+};
+
+///
+/// @ingroup bitsim_runtime
+/// @brief What went through a topic in a run
+///
+struct TopicStats
+{
+    std::string name;
+
+    /// @brief Messages published; deliveries to subscribers, deliveries lost on the way, and
+    /// queued messages dropped from a full queue
+    uint_t n_published{0};
+    uint_t n_delivered{0};
+    uint_t n_lost{0};
+    uint_t n_dropped{0};
+
+    /// @brief The time every delivered message took, from its publication to its subscriber [s]
+    std::vector<real_t> latencies;
+
+    /// @brief The age of every message a subscriber read, from the message's origin to the read
+    /// [s]: how old the sensor data behind it was when it was used
+    std::vector<real_t> ages;
+
+    real_t max_latency() const;
+    real_t max_age() const;
+    real_t mean_age() const;
 };
 
 ///
@@ -150,6 +200,7 @@ struct StackReport
 
     std::vector<TaskStats> tasks;
     std::vector<CoreStats> cores;
+    std::vector<TopicStats> topics;
 
     ///
     /// @brief The statistics of a task, by name
@@ -162,6 +213,12 @@ struct StackReport
     /// @throws std::out_of_range for a core the simulation does not have
     ///
     const CoreStats &core(const std::string &name) const;
+
+    ///
+    /// @brief The statistics of a topic, by name
+    /// @throws std::out_of_range for a topic no task used
+    ///
+    const TopicStats &topic(const std::string &name) const;
 
     ///
     /// @brief The fraction of the duration the core was busy
@@ -184,7 +241,7 @@ struct StackReport
     TaskState state_at(const std::string &task, real_t t) const;
 
     ///
-    /// @brief Write the trace to a CSV file: time [s], event, task, job, process, core
+    /// @brief Write the trace to a CSV file: time [s], event, task, job, process, core, topic
     /// @throws std::runtime_error if the file cannot be written
     ///
     void write_trace(const std::filesystem::path &filename) const;
