@@ -1,5 +1,22 @@
 # Changelog
 
+## [18.0.0](https://github.com/pockerman/bitsim/compare/v17.0.0...v18.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **sensors:** simulated sensors measure a world; the Chrono robot's world is its Chrono system ([#397](https://github.com/pockerman/bitsim/issues/397))
+* **runtime:** RobotInterfaceBase and DiffDriveInterfaceBase, not RobotIO and DiffDriveIO ([#399](https://github.com/pockerman/bitsim/issues/399))
+
+### Features
+
+* **sensors:** simulated sensors measure a world; the Chrono robot's world is its Chrono system ([#397](https://github.com/pockerman/bitsim/issues/397)) ([12faaf6](https://github.com/pockerman/bitsim/commit/12faaf6ad13790e120c9bf19a4d79f35decee609))
+
+
+### Refactoring
+
+* **runtime:** RobotInterfaceBase and DiffDriveInterfaceBase, not RobotIO and DiffDriveIO ([#399](https://github.com/pockerman/bitsim/issues/399)) ([bd73531](https://github.com/pockerman/bitsim/commit/bd735313c0069dfab190fd943b45a79871b705f2))
+
 ## [17.0.0](https://github.com/pockerman/bitsim/compare/v16.2.0...v17.0.0) (2026-12-19)
 
 
