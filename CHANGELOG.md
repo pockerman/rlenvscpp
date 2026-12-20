@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.2.0](https://github.com/pockerman/bitsim/compare/v18.1.0...v18.2.0) (2026-12-20)
+
+
+### Features
+
+* **runtime:** StackSimulation, periodic tasks on a core scheduled FIFO or round-robin ([#405](https://github.com/pockerman/bitsim/issues/405)) ([7f620e1](https://github.com/pockerman/bitsim/commit/7f620e15b0e529934dd16d085c388e371faf6275))
+
 ## [18.1.0](https://github.com/pockerman/bitsim/compare/v18.0.0...v18.1.0) (2026-12-20)
 
 
