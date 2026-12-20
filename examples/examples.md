@@ -149,8 +149,14 @@ The robot's software apart from where it runs: an application that sees the robo
 interface, its sensors and a clock, run first on an ideal computer and then on a simulated one,
 with tasks that take time, processes, cores and clocks of their own.
 
-- \ref bitsim_example_first_robot_app
-- \ref bitsim_example_task_scheduling
+The examples build on each other; read them in order:
+
+1. \ref bitsim_example_first_robot_app. A robot application on the Chrono robot, on an ideal
+   computer, where nothing takes time.
+2. \ref bitsim_example_task_scheduling. The computer takes time: three tasks share one core, and
+   their priorities decide when each answers.
+3. \ref bitsim_example_processes_and_policies. The same tasks placed as on a robot, in processes
+   with executors and scheduling policies, on one core and then two.
 
 ## The robotics course {#bitsim_examples_course}
 
