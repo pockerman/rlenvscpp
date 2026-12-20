@@ -1,5 +1,16 @@
 # Changelog
 
+## [19.0.0](https://github.com/pockerman/bitsim/compare/v18.2.0...v19.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** processes, executors, the NORMAL policy and several cores in StackSimulation ([#408](https://github.com/pockerman/bitsim/issues/408))
+
+### Features
+
+* **runtime:** processes, executors, the NORMAL policy and several cores in StackSimulation ([#408](https://github.com/pockerman/bitsim/issues/408)) ([0075c44](https://github.com/pockerman/bitsim/commit/0075c44cde31fd515560a85d4f166457680d3e18))
+
 ## [18.2.0](https://github.com/pockerman/bitsim/compare/v18.1.0...v18.2.0) (2026-12-20)
 
 
