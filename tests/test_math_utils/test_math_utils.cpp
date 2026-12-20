@@ -6,6 +6,7 @@
 #include <cmath>
 #include <limits>
 #include <type_traits>
+#include <vector>
 
 namespace
 {
@@ -92,6 +93,13 @@ TEST(TestSign, TakesOnlySignedNumbers)
 {
     static_assert(HasSign<double> && HasSign<int>);
     static_assert(!HasSign<unsigned>, "an unsigned number has no negative sign");
+}
+
+// The mean of 1, 2, 3 and 6 is 12 / 4 = 3; it works for any container of numbers
+TEST(TestMean, IsTheSumOverTheCount)
+{
+    EXPECT_DOUBLE_EQ(bitsim::maths::mean(std::vector<bitsim::real_t>{1.0, 2.0, 3.0, 6.0}), 3.0);
+    EXPECT_DOUBLE_EQ(bitsim::maths::mean(std::vector<bitsim::real_t>{-0.5}), -0.5);
 }
 
 } // namespace

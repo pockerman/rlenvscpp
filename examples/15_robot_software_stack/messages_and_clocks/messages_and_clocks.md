@@ -1,11 +1,13 @@
 \page bitsim_example_messages_and_clocks Messages between tasks, and the clocks that stamp them
 
-In \ref bitsim_example_processes_and_policies the tasks only took time. On a robot they also talk:
-a driver publishes what it reads, an estimator is woken by each sample and publishes a pose, a
-controller and a planner read the latest pose. Every message takes time to arrive, waits in a
-queue, and carries a stamp from its publisher's clock, and each process has a clock of its own.
-This example is still only about the software, so no robot is simulated: it follows the data from
-the IMU to the controller and asks how old it is when it is used.
+In \ref bitsim_example_processes_and_policies each job computed for a while and finished; no task
+used anything another task produced. On a robot the tasks pass data along a chain: a driver
+publishes each IMU sample, an estimator runs on each sample and publishes a pose, and a controller
+and a planner read the latest pose. Each message takes time to arrive and waits in a queue until
+its subscriber reads it. It also carries a stamp from its publisher's clock, and each process
+has a clock of its own, which may not agree with the others. No robot is simulated yet, only its
+software: the example follows the data from the IMU to the controller and measures how old it is
+when it is used.
 
 ## What it introduces
 
@@ -13,8 +15,9 @@ the IMU to the controller and asks how old it is when it is used.
 | ----- | ---------- | ---- |
 | \ref bitsim::runtime::TaskContextBase "TaskContextBase" `subscribe()`, `advertise()` | a task's topics, set up in its `setup()` | `/imu`, `/pose`, `/cmd_vel` |
 | `take()`, `latest()`, `publish()` | a job reads every queued message, or only the newest, when it starts; what it publishes leaves when it finishes | the estimator takes every sample; the controller and the planner the latest pose |
-| \ref bitsim::runtime::Message "Message" | a value with its **stamp**, the publisher's clock when its job ran, and its **origin**, the true time of the sensor data behind it | `ImuSample`, `Pose`, `VelocityCommand` |
+| \ref bitsim::runtime::Message "Message" | a value with its **stamp**, the publisher's clock when its job ran, and its **origin**, the true time of the sensor data behind it | the library's own: \ref bitsim::sensors::IMUMessage "IMUMessage", \ref bitsim::geometry::Pose "Pose", \ref bitsim::control::DiffDriveCommand "DiffDriveCommand" |
 | \ref bitsim::runtime::TopicConfig "TopicConfig" | a topic's queue depth, the time a message takes within a process, between processes on a core and between cores, and its losses | 20 µs, 0.1 ms and 0.5 ms, queues of 10 |
+| \ref bitsim::runtime::StackSimulation "StackSimulation" `add_cores()` | several cores by name; the `add_` methods return the simulation, so calls chain | `core0`, `core1` |
 | `TaskConfig::triggers` | a task released by messages instead of a clock | the estimator, by `/imu` |
 | \ref bitsim::runtime::ClockConfig "ClockConfig" | a process's clock: an offset, a drift and a read jitter | the drivers' clock, in run 3 |
 | `TaskStats::input_ages`, \ref bitsim::runtime::TopicStats "TopicStats" | how old the data behind each input was when it was used, by task and topic; what went through each topic | the tables below |

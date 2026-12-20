@@ -16,15 +16,19 @@
 // Usage: messages_and_clocks
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/control/infrared_line_follower.h"
+#include "bitsim/geometry/pose.h"
+#include "bitsim/geometry/rotations.h"
+#include "bitsim/maths/math_utils.h"
 #include "bitsim/runtime/execution_time_models.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/runtime/task_base.h"
+#include "bitsim/sensors/messages/imu.h"
 
 #include <iomanip>
 #include <iostream>
 #include <memory>
-#include <numeric>
 #include <string>
 #include <vector>
 
@@ -32,9 +36,10 @@ namespace
 {
 
 using bitsim::real_t;
+using bitsim::control::DiffDriveCommand;
+using bitsim::geometry::Pose;
 using bitsim::runtime::ClockConfig;
 using bitsim::runtime::ConstantExecutionTime;
-using bitsim::runtime::Executor;
 using bitsim::runtime::ProcessConfig;
 using bitsim::runtime::Publisher;
 using bitsim::runtime::SchedulingPolicy;
@@ -45,6 +50,7 @@ using bitsim::runtime::TaskBase;
 using bitsim::runtime::TaskConfig;
 using bitsim::runtime::TaskContextBase;
 using bitsim::runtime::TopicConfig;
+using bitsim::sensors::IMUMessage;
 
 const real_t RUN_TIME = 1.0;      // [s]
 const real_t CHART_FROM = 0.200;  // [s]
@@ -57,88 +63,100 @@ const real_t SAME_PROCESS = 0.00002; // [s]
 const real_t SAME_CORE = 0.0001;     // [s]
 const real_t OTHER_CORE = 0.0005;    // [s]
 
-// The messages
-struct ImuSample
-{
-    real_t yaw_rate; // [rad/s]
-};
+const real_t IMU_PERIOD = 0.005; // [s]
+const real_t YAW_RATE = 0.1;     // [rad/s] the turn the gyroscope measures
+const real_t TARGET_YAW = 1.0;   // [rad]
+const real_t HEADING_GAIN = 2.0; // [1/s]
 
-struct Pose
-{
-    real_t yaw; // [rad]
-};
-
-struct VelocityCommand
-{
-    real_t omega; // [rad/s]
-};
+// The messages are the library's: an IMUMessage on /imu, a geometry::Pose on /pose and a
+// control::DiffDriveCommand on /cmd_vel
 
 // Reads the gyroscope, here a constant turn, and publishes it
-class ImuDriver final : public TaskBase
+class ImuTask final : public TaskBase
 {
   public:
-    void setup(TaskContextBase &context) override { imu_ = context.advertise<ImuSample>("/imu"); }
-    void run(TaskContextBase &context) override { context.publish(imu_, ImuSample{0.1}); }
+    void setup(TaskContextBase &context) override { imu_ = context.advertise<IMUMessage>("/imu"); }
+    void run(TaskContextBase &context) override;
 
   private:
-    Publisher<ImuSample> imu_;
+    Publisher<IMUMessage> imu_;
 };
 
+void ImuTask::run(TaskContextBase &context)
+{
+    IMUMessage sample;
+    sample.seq = context.job();
+    sample.t = context.now();
+    sample.gyro = {0.0, 0.0, YAW_RATE};
+    context.publish(imu_, sample);
+}
+
 // Integrates every sample into a heading. It judges how old each sample is by its own clock, now
-// minus the sample's stamp, as a real estimator would
-class Estimator final : public TaskBase
+// minus the sample's stamp, as a real estimator would.
+//
+// run() is one job: it neither loops nor sleeps. Between jobs the task's thread sleeps, waiting
+// for a sample on /imu; when one arrives the simulation releases a job, as a ROS 2 executor calls
+// a subscription's callback
+class EstimatorTask final : public TaskBase
 {
   public:
-    void setup(TaskContextBase &context) override
-    {
-        imu_ = context.subscribe<ImuSample>("/imu");
-        pose_ = context.advertise<Pose>("/pose");
-    }
-
-    void run(TaskContextBase &context) override
-    {
-        for (const auto &sample : context.take(imu_))
-        {
-            yaw_ += sample.value().yaw_rate * 0.005;
-            believed_ages.push_back(context.now() - sample.stamp);
-        }
-        context.publish(pose_, Pose{yaw_});
-    }
+    void setup(TaskContextBase &context) override;
+    void run(TaskContextBase &context) override;
 
     // How old the estimator believed each sample was when it used it [s]
     std::vector<real_t> believed_ages;
 
   private:
-    Subscription<ImuSample> imu_;
+    Subscription<IMUMessage> imu_;
     Publisher<Pose> pose_;
     real_t yaw_{0.0};
 };
 
-// Steers towards a heading of 1 rad from the latest pose
-class Controller final : public TaskBase
+void EstimatorTask::setup(TaskContextBase &context)
+{
+    imu_ = context.subscribe<IMUMessage>("/imu");
+    pose_ = context.advertise<Pose>("/pose");
+}
+
+void EstimatorTask::run(TaskContextBase &context)
+{
+    for (const auto &sample : context.take(imu_))
+    {
+        yaw_ += sample.value().gyro[2] * IMU_PERIOD;
+        believed_ages.push_back(context.now() - sample.stamp);
+    }
+    context.publish(pose_, Pose::planar(0.0, 0.0, yaw_));
+}
+
+// Turns on the spot towards the target heading, from the latest pose
+class ControllerTask final : public TaskBase
 {
   public:
-    void setup(TaskContextBase &context) override
-    {
-        pose_ = context.subscribe<Pose>("/pose");
-        command_ = context.advertise<VelocityCommand>("/cmd_vel");
-    }
-
-    void run(TaskContextBase &context) override
-    {
-        if (const auto pose = context.latest(pose_))
-        {
-            context.publish(command_, VelocityCommand{2.0 * (1.0 - pose->value().yaw)});
-        }
-    }
+    void setup(TaskContextBase &context) override;
+    void run(TaskContextBase &context) override;
 
   private:
     Subscription<Pose> pose_;
-    Publisher<VelocityCommand> command_;
+    Publisher<DiffDriveCommand> command_;
 };
 
+void ControllerTask::setup(TaskContextBase &context)
+{
+    pose_ = context.subscribe<Pose>("/pose");
+    command_ = context.advertise<DiffDriveCommand>("/cmd_vel");
+}
+
+void ControllerTask::run(TaskContextBase &context)
+{
+    if (const auto pose = context.latest(pose_))
+    {
+        const real_t yaw = bitsim::geometry::to_yaw_pitch_roll(pose->value().rotation).yaw;
+        context.publish(command_, DiffDriveCommand{0.0, HEADING_GAIN * (TARGET_YAW - yaw)});
+    }
+}
+
 // Reads the latest pose and computes for a long time
-class Planner final : public TaskBase
+class PlannerTask final : public TaskBase
 {
   public:
     void setup(TaskContextBase &context) override { pose_ = context.subscribe<Pose>("/pose"); }
@@ -148,9 +166,12 @@ class Planner final : public TaskBase
     Subscription<Pose> pose_;
 };
 
-struct Placement
+// Where the software runs in a run: the core of each process, and the clock of the drivers'
+// process. With one_process, the IMU task, the estimator and the controller share a process,
+// "robot", on drivers_core, each on a thread of its own priority; otherwise each has a process
+// of its own. The planner is always in a process of its own, "navigation"
+struct Deployment
 {
-    // the process and core of the drivers, the estimator, the controller and the planner
     std::string drivers_core;
     std::string estimation_core;
     std::string control_core;
@@ -183,61 +204,61 @@ ProcessConfig process(const std::string &name, const std::string &core, Scheduli
     return config;
 }
 
-StackReport run(const Placement &placement, std::shared_ptr<Estimator> estimator)
+TopicConfig topic(const std::string &name)
 {
-    StackSimulation sim;
-    sim.add_core({"core0"});
-    sim.add_core({"core1"});
-    for (const auto *topic : {"/imu", "/pose", "/cmd_vel"})
-    {
-        sim.add_topic({topic, 10, SAME_PROCESS, SAME_CORE, OTHER_CORE, 0.0});
-    }
+    return {name, 10, SAME_PROCESS, SAME_CORE, OTHER_CORE, 0.0};
+}
 
-    // Real-time threads by rate: the driver above the estimator above the controller
-    if (placement.one_process)
+// Real-time threads by rate: the IMU task above the estimator above the controller
+void add_processes(StackSimulation &sim, const Deployment &deployment)
+{
+    if (deployment.one_process)
     {
         sim.add_process(
-            process("robot", "core0", SchedulingPolicy::FIFO, 80, placement.drivers_clock));
+            process("robot", "core0", SchedulingPolicy::FIFO, 80, deployment.drivers_clock));
     }
     else
     {
-        sim.add_process(process("drivers", placement.drivers_core, SchedulingPolicy::FIFO, 90,
-                                placement.drivers_clock));
-        sim.add_process(
-            process("estimation", placement.estimation_core, SchedulingPolicy::FIFO, 85));
-        sim.add_process(process("control", placement.control_core, SchedulingPolicy::FIFO, 80));
+        sim.add_process(process("drivers", deployment.drivers_core, SchedulingPolicy::FIFO, 90,
+                                deployment.drivers_clock))
+            .add_process(
+                process("estimation", deployment.estimation_core, SchedulingPolicy::FIFO, 85))
+            .add_process(process("control", deployment.control_core, SchedulingPolicy::FIFO, 80));
     }
-    sim.add_process(process("navigation", placement.navigation_core, SchedulingPolicy::NORMAL, 0));
+    sim.add_process(process("navigation", deployment.navigation_core, SchedulingPolicy::NORMAL, 0));
+}
+
+StackSimulation build(const Deployment &deployment, std::shared_ptr<EstimatorTask> estimator)
+{
+    StackSimulation sim;
+    sim.add_cores({"core0", "core1"})
+        .add_topic(topic("/imu"))
+        .add_topic(topic("/pose"))
+        .add_topic(topic("/cmd_vel"));
+    add_processes(sim, deployment);
 
     const auto in = [&](const std::string &name)
-    { return placement.one_process ? std::string("robot") : name; };
-    auto driver = task("imu_driver", in("drivers"), 0.005, 0.0005);
+    { return deployment.one_process ? std::string("robot") : name; };
+    auto driver = task("imu_driver", in("drivers"), IMU_PERIOD, 0.0005);
     auto estimate = task("estimator", in("estimation"), 0.0, 0.001, {"/imu"});
     auto control = task("controller", in("control"), 0.010, 0.002);
-    if (placement.one_process)
+    if (deployment.one_process)
     {
         driver.priority = 90;
         estimate.priority = 85;
         control.priority = 80;
     }
-    sim.add_task(driver, std::make_shared<ImuDriver>());
-    sim.add_task(estimate, estimator);
-    sim.add_task(control, std::make_shared<Controller>());
-    sim.add_task(task("planner", "navigation", 0.100, 0.030), std::make_shared<Planner>());
-    return sim.run(RUN_TIME);
+    sim.add_task(driver, std::make_shared<ImuTask>())
+        .add_task(estimate, std::move(estimator))
+        .add_task(control, std::make_shared<ControllerTask>())
+        .add_task(task("planner", "navigation", 0.100, 0.030), std::make_shared<PlannerTask>());
+    return sim;
 }
 
-real_t mean(const std::vector<real_t> &values)
+void show(const std::string &title, const Deployment &deployment)
 {
-    return values.empty() ? 0.0
-                          : std::accumulate(values.begin(), values.end(), 0.0) /
-                                static_cast<real_t>(values.size());
-}
-
-void show(const std::string &title, const Placement &placement)
-{
-    auto estimator = std::make_shared<Estimator>();
-    const auto report = run(placement, estimator);
+    auto estimator = std::make_shared<EstimatorTask>();
+    const auto report = build(deployment, estimator).run(RUN_TIME);
     const auto &estimator_stats = report.task("estimator");
     const auto &controller_stats = report.task("controller");
     const auto &planner_stats = report.task("planner");
@@ -251,7 +272,7 @@ void show(const std::string &title, const Placement &placement)
               << "  estimator   /imu    mean " << std::setw(6)
               << 1000.0 * estimator_stats.mean_input_age("/imu") << "   max " << std::setw(6)
               << 1000.0 * estimator_stats.max_input_age("/imu") << "   believed, by its clock "
-              << std::setw(6) << 1000.0 * mean(estimator->believed_ages) << '\n'
+              << std::setw(6) << 1000.0 * bitsim::maths::mean(estimator->believed_ages) << '\n'
               << "  controller  /pose   mean " << std::setw(6)
               << 1000.0 * controller_stats.mean_input_age("/pose") << "   max " << std::setw(6)
               << 1000.0 * controller_stats.max_input_age("/pose") << '\n'

@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <random>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -38,6 +39,7 @@ using bitsim::runtime::ProcessConfig;
 using bitsim::runtime::ConstantExecutionTime;
 using bitsim::runtime::ExecutionTimeBase;
 using bitsim::runtime::NormalExecutionTime;
+using bitsim::runtime::ProcessClock;
 using bitsim::runtime::SampledExecutionTime;
 using bitsim::runtime::UniformExecutionTime;
 using bitsim::runtime::SchedulingPolicy;
@@ -897,6 +899,33 @@ TEST(TestCores, ProcessesOnTwoCoresRunInParallel)
     EXPECT_NEAR(report.load("core1"), 0.75, 1e-12);
 }
 
+// add_cores() adds cores by name, and the add_ methods chain
+TEST(TestCores, AddsCoresByNameAndChains)
+{
+    StackSimulation sim;
+    sim.add_cores({"core0", "core1"})
+        .add_process({"p0", "core0", Executor::THREAD_PER_TASK, SchedulingPolicy::FIFO, 10, 0})
+        .add_process({"p1", "core1", Executor::THREAD_PER_TASK, SchedulingPolicy::FIFO, 10, 0})
+        .add_task(in("p0", "a", 1.0, 0.5))
+        .add_task(in("p1", "b", 1.0, 0.5));
+    const auto report = sim.run(1.0);
+
+    EXPECT_EQ(report.task("a").core, "core0");
+    EXPECT_EQ(report.task("b").core, "core1");
+}
+
+// A core given twice, in the list or already added, is rejected, and then no core of the list is
+// added: core1 can still be added after the failed calls
+TEST(TestCores, RejectsACoreGivenTwice)
+{
+    StackSimulation sim;
+    sim.add_core({"core0"});
+    EXPECT_THROW(sim.add_cores({"core1", "core1"}), std::invalid_argument);
+    EXPECT_THROW(sim.add_cores({"core1", "core0"}), std::invalid_argument);
+    EXPECT_THROW(sim.add_core({"core0"}), std::invalid_argument);
+    EXPECT_NO_THROW(sim.add_cores({"core1"}));
+}
+
 // ---------------------------------------------------------------------------
 // Topics, messages and clocks
 // ---------------------------------------------------------------------------
@@ -1203,6 +1232,19 @@ TEST(TestClocks, AJitteryClockScattersTheStamps)
 
 namespace
 {
+// A clock 2 ms ahead that runs 1000 ppm fast shows c(t) = 0.002 + 1.001 t, and shows c at
+// t = (c - 0.002) / 1.001. Without jitter a reading is what it shows
+TEST(TestClocks, AProcessClockAndItsInverse)
+{
+    const ProcessClock clock(ClockConfig{0.002, 1000.0, 0.0});
+    std::mt19937_64 generator(1);
+    EXPECT_NEAR(clock.at(0.0), 0.002, 1e-15);
+    EXPECT_NEAR(clock.at(1.0), 1.003, 1e-12);
+    EXPECT_NEAR(clock.when(1.003), 1.0, 1e-12);
+    EXPECT_NEAR(clock.when(clock.at(0.37)), 0.37, 1e-12);
+    EXPECT_DOUBLE_EQ(clock.read(0.5, generator), clock.at(0.5));
+}
+
 // Uses a topic in the wrong place, or with another type
 class Misuse final : public TaskBase
 {

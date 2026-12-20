@@ -1,4 +1,5 @@
 #include "bitsim/runtime/stack_report.h"
+#include "bitsim/maths/math_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -30,25 +31,30 @@ std::string to_string(TaskState state)
     return names.at(static_cast<uint_t>(state));
 }
 
-real_t TaskStats::min_response() const
+namespace
 {
-    return response_times.empty() ? 0.0
-                                  : *std::min_element(response_times.begin(), response_times.end());
+// The least, the largest and the mean of values; 0 for none
+real_t min_of(const std::vector<real_t> &values)
+{
+    return values.empty() ? 0.0 : maths::min(values);
 }
 
-real_t TaskStats::mean_response() const
+real_t max_of(const std::vector<real_t> &values)
 {
-    return response_times.empty()
-               ? 0.0
-               : std::accumulate(response_times.begin(), response_times.end(), 0.0) /
-                     static_cast<real_t>(response_times.size());
+    return values.empty() ? 0.0 : maths::max(values);
 }
 
-real_t TaskStats::max_response() const
+real_t mean_of(const std::vector<real_t> &values)
 {
-    return response_times.empty() ? 0.0
-                                  : *std::max_element(response_times.begin(), response_times.end());
+    return values.empty() ? 0.0 : maths::mean(values);
 }
+} // namespace
+
+real_t TaskStats::min_response() const { return min_of(response_times); }
+
+real_t TaskStats::mean_response() const { return mean_of(response_times); }
+
+real_t TaskStats::max_response() const { return max_of(response_times); }
 
 real_t TaskStats::response_percentile(real_t p) const
 {
@@ -63,25 +69,7 @@ real_t TaskStats::response_percentile(real_t p) const
     return sorted[rank == 0 ? 0 : rank - 1];
 }
 
-real_t TaskStats::max_start_delay() const
-{
-    return start_delays.empty() ? 0.0 : *std::max_element(start_delays.begin(), start_delays.end());
-}
-
-namespace
-{
-real_t max_of(const std::vector<real_t> &values)
-{
-    return values.empty() ? 0.0 : *std::max_element(values.begin(), values.end());
-}
-
-real_t mean_of(const std::vector<real_t> &values)
-{
-    return values.empty() ? 0.0
-                          : std::accumulate(values.begin(), values.end(), 0.0) /
-                                static_cast<real_t>(values.size());
-}
-} // namespace
+real_t TaskStats::max_start_delay() const { return max_of(start_delays); }
 
 real_t TopicStats::max_latency() const { return max_of(latencies); }
 
