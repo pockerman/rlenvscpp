@@ -1,7 +1,7 @@
 #include "bitsim/sensors/backends/imu_backend_base.h"
 #include "bitsim/bitsim_config.h"
-#include "bitsim/sensors/backends/chrono_imu_backend.h"
 #include "bitsim/sensors/backends/mqtt_imu_backend.h"
+#include "bitsim/sensors/backends/sim_imu_backend.h"
 #include "bitsim/utils/std_map_utils.h"
 
 #ifdef BITSIM_CHRONO
@@ -15,16 +15,13 @@ namespace bitsim
 namespace sensors::backends
 {
 
-std::shared_ptr<IMUBackendBase> IMUBackendBase::create(const std::string &backend_type)
+std::shared_ptr<IMUBackendBase>
+IMUBackendBase::create(const std::string &backend_type,
+                       std::shared_ptr<const worlds::WorldBase> world, const std::string &body_name)
 {
     if (backend_type == "SIMULATION" || backend_type == "CHRONO")
     {
-#ifdef BITSIM_CHRONO
-        return std::make_shared<CHRONO_IMUBackend>();
-#else
-        throw std::runtime_error("The " + backend_type +
-                                 " IMU backend needs bitsim built with Chrono");
-#endif
+        return std::make_shared<SIM_IMUBackend>(std::move(world), body_name);
     }
 
     if (backend_type == "MQTT")

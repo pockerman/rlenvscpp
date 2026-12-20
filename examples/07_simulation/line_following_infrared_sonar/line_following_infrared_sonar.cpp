@@ -20,7 +20,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/line_detour_driver.h"
-#include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
+#include "bitsim/sensors/backends/sim_ultrasound_backend.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
 #include "bitsim/utils/render/irrlicht_scene.h"
@@ -142,10 +142,13 @@ class Display
         const auto chassis = world_.robot().get_chassis();
         const auto &frame = chassis->GetFrameRefToAbs();
         const auto sonar_backend =
-            std::dynamic_pointer_cast<bitsim::sensors::backends::CHRONO_UltrasonicBackend>(
+            std::dynamic_pointer_cast<bitsim::sensors::backends::SIM_UltrasonicBackend>(
                 world_.robot().get_sonar()->range_backend());
         const chrono::ChVector3d start = frame.TransformPointLocalToParent(
-            sonar_backend ? sonar_backend->position() : chrono::ChVector3d(0.27, 0, 0.05));
+            sonar_backend
+                ? chrono::ChVector3d(sonar_backend->position()[0], sonar_backend->position()[1],
+                                     sonar_backend->position()[2])
+                : chrono::ChVector3d(0.27, 0, 0.05));
         const chrono::ChVector3d dir = frame.TransformDirectionLocalToParent({1.0, 0.0, 0.0});
         const auto colour = sonar < stop_distance ? chrono::ChColor(1.0f, 0.1f, 0.1f)
                                                   : chrono::ChColor(0.2f, 0.8f, 0.2f);

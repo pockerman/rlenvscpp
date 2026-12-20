@@ -5,6 +5,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/sensors/backends/sensor_backend_base.h"
+#include "bitsim/worlds/world_base.h"
 
 #include <array>
 #include <memory>
@@ -39,12 +40,18 @@ class IMUBackendBase : public SensorBackendBase
 
     ///
     /// @brief Create a backend by the name a robot file gives it
-    /// @param backend_type SIMULATION (or CHRONO) for an IMU simulated with
-    /// Chrono, MQTT for a real one on a board
-    /// @throws std::runtime_error If the type is unknown, or bitsim was built
-    /// without what the backend needs
+    /// @param backend_type SIMULATION (or its old name CHRONO) for an IMU simulated in a world,
+    /// MQTT for a real one on a board
+    /// @param world The world a simulated backend measures
+    /// @param body_name The body of the world a simulated backend is mounted on
+    /// @throws std::invalid_argument For SIMULATION without a world
+    /// @throws std::runtime_error If the type is unknown, or bitsim was built without what the
+    /// backend needs
     ///
-    static std::shared_ptr<IMUBackendBase> create(const std::string &backend_type);
+    static std::shared_ptr<IMUBackendBase>
+    create(const std::string &backend_type,
+           std::shared_ptr<const worlds::WorldBase> world = nullptr,
+           const std::string &body_name = "");
 
     ///
     /// @return Where the IMU is on the body [m]. Its axes are the body's

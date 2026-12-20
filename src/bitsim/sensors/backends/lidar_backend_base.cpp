@@ -1,7 +1,13 @@
 #include "bitsim/sensors/backends/lidar_backend_base.h"
 
 #include "bitsim/bitsim_consts.h"
-#include "bitsim/sensors/backends/chrono_lidar_backend.h"
+#include "bitsim/sensors/backends/sim_lidar_backend.h"
+
+#ifdef BITSIM_CHRONO
+#include "bitsim/utils/std_map_utils.h"
+
+#include <chrono/assets/ChVisualShapeCylinder.h>
+#endif
 
 #include <algorithm>
 #include <stdexcept>
@@ -17,16 +23,14 @@ const real_t TWO_PI = 2.0 * consts::maths::PI;
 const real_t DEGREE = consts::maths::PI / 180.0;
 } // namespace
 
-std::shared_ptr<LidarBackendBase> LidarBackendBase::create(const std::string &backend_type)
+std::shared_ptr<LidarBackendBase>
+LidarBackendBase::create(const std::string &backend_type,
+                         std::shared_ptr<const worlds::WorldBase> world,
+                         const std::string &body_name)
 {
     if (backend_type == "SIMULATION" || backend_type == "CHRONO")
     {
-#ifdef BITSIM_CHRONO
-        return std::make_shared<CHRONO_LidarBackend>();
-#else
-        throw std::runtime_error("The " + backend_type +
-                                 " lidar backend needs bitsim built with Chrono");
-#endif
+        return std::make_shared<SIM_LidarBackend>(std::move(world), body_name);
     }
     throw std::runtime_error("Unknown lidar backend type: " + backend_type);
 }
@@ -103,6 +107,26 @@ void LidarBackendBase::load(const nlohmann::json &j)
         position_ = {pos.at(0).get<real_t>(), pos.at(1).get<real_t>(), pos.at(2).get<real_t>()};
     }
 }
+
+#ifdef BITSIM_CHRONO
+void LidarBackendBase::add_visual_shape(
+    const std::unordered_map<std::string, std::any> &shape_properties)
+{
+    if (!body_)
+    {
+        throw std::logic_error(
+            "The lidar has no Chrono body to be drawn on: call set_chrono_body()");
+    }
+    const auto diameter = utils::resolve<float_t>("x_length", shape_properties);
+    const auto height = utils::resolve<float_t>("z_length", shape_properties);
+    const auto color = utils::resolve<chrono::ChColor>("chrono::ChColor", shape_properties);
+
+    auto shape = chrono_types::make_shared<chrono::ChVisualShapeCylinder>(diameter / 2.0, height);
+    shape->SetColor(color);
+    const auto &p = position();
+    body_->AddVisualShape(shape, chrono::ChFrame<>(chrono::ChVector3d(p[0], p[1], p[2])));
+}
+#endif
 
 } // namespace sensors::backends
 } // namespace bitsim

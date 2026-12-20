@@ -2,6 +2,8 @@
 #include "bitsim/bitsim_consts.h"
 
 #include <cmath>
+#include <iomanip>
+#include <ios>
 #include <stdexcept>
 
 namespace bitsim
@@ -61,6 +63,18 @@ const DiffDriveOdometry::Pose &DiffDriveOdometry::update(real_t left_angle, real
     pose_.y += driven * std::sin(middle);
     pose_.yaw = std::remainder(heading, 2.0 * consts::maths::PI);
     return pose_;
+}
+
+std::ostream &operator<<(std::ostream &out, const DiffDriveOdometry::Pose &pose)
+{
+    const auto flags = out.flags();
+    const auto precision = out.precision();
+    out << std::fixed << std::setprecision(4) << "x = " << std::setw(8) << pose.x
+        << " m, y = " << std::setw(8) << pose.y << " m, yaw = " << std::setw(8)
+        << pose.yaw * 180.0 / consts::maths::PI << " deg";
+    out.flags(flags);
+    out.precision(precision);
+    return out;
 }
 
 } // namespace estimation

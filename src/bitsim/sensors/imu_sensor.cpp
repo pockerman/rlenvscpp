@@ -10,9 +10,12 @@ namespace sensors
 const std::string IMUSensor::SENSOR_TYPE = "IMUSensor";
 
 std::shared_ptr<IMUSensor> IMUSensor::create(const std::string &backend_type,
-                                             const std::string &name)
+                                             const std::string &name,
+                                             std::shared_ptr<const worlds::WorldBase> world,
+                                             const std::string &body_name)
 {
-    return std::make_shared<IMUSensor>(backends::IMUBackendBase::create(backend_type), name);
+    return std::make_shared<IMUSensor>(
+        backends::IMUBackendBase::create(backend_type, std::move(world), body_name), name);
 }
 
 IMUSensor::IMUSensor(std::shared_ptr<backends::IMUBackendBase> backend, const std::string &name)

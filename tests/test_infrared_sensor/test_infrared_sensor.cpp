@@ -2,10 +2,11 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
-#include "bitsim/sensors/backends/chrono_infrared_backend.h"
 #include "bitsim/sensors/backends/infrared_backend_base.h"
+#include "bitsim/sensors/backends/sim_infrared_backend.h"
 #include "bitsim/sensors/infrared_sensor.h"
 #include "bitsim/sensors/messages/infrared.h"
+#include "bitsim/worlds/chrono_world.h"
 
 #ifdef BITSIM_OPENCV
 #include "bitsim/sensors/downward_camera.h"
@@ -26,7 +27,8 @@ using bitsim::real_t;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
 using bitsim::sensors::InfraredMessage;
 using bitsim::sensors::InfraredSensor;
-using bitsim::sensors::backends::CHRONO_InfraredBackend;
+using bitsim::sensors::backends::SIM_InfraredBackend;
+using bitsim::worlds::CHRONO_World;
 using bitsim::sensors::backends::InfraredBackendBase;
 
 // A floor that is white, with a dark line 0.05 m wide along the x axis
@@ -40,13 +42,24 @@ std::shared_ptr<chrono::ChBody> make_body(const chrono::ChVector3d &pos, real_t 
     return body;
 }
 
+// A world with the body as "body", and the floor
+std::shared_ptr<CHRONO_World> world_of(std::shared_ptr<chrono::ChBody> body,
+                                       CHRONO_World::Floor floor = nullptr)
+{
+    auto world = std::make_shared<CHRONO_World>();
+    world->add_body("body", std::move(body));
+    world->set_floor(std::move(floor));
+    return world;
+}
+
 } // namespace
 
 TEST(TestInfraredSensor, EachElementReadsTheFloorBelowIt)
 {
     // The body faces along y, so its left is -x
     auto body = make_body(chrono::ChVector3d(0.0, 0.0, 0.2), bitsim::consts::maths::PI / 2.0);
-    CHRONO_InfraredBackend backend(body, [](real_t x, real_t y) { return 0.5 + x + 0.1 * y; });
+    SIM_InfraredBackend backend(world_of(body, [](real_t x, real_t y) { return 0.5 + x + 0.1 * y; }),
+                                "body");
     backend.set_elements({{0.1, 0.2, -0.1}, {0.1, 0.0, -0.1}});
 
     const auto values = backend.read_values();
@@ -57,28 +70,29 @@ TEST(TestInfraredSensor, EachElementReadsTheFloorBelowIt)
 
 TEST(TestInfraredSensor, ValuesStayBetweenBlackAndWhite)
 {
-    CHRONO_InfraredBackend backend(make_body({0.0, 0.0, 0.0}, 0.0),
-                                   [](real_t x, real_t) { return x; });
+    SIM_InfraredBackend backend(world_of(make_body({0.0, 0.0, 0.0}, 0.0),
+                                         [](real_t x, real_t) { return x; }),
+                                "body");
     backend.set_elements({{-2.0, 0.0, 0.0}, {2.0, 0.0, 0.0}});
     const auto values = backend.read_values();
     EXPECT_DOUBLE_EQ(values[0], 0.0);
     EXPECT_DOUBLE_EQ(values[1], 1.0);
 }
 
-TEST(TestInfraredSensor, NeedsABodyAndAFloor)
+TEST(TestInfraredSensor, NeedsAWorldWithItsBodyAndSeesWhiteWithoutAFloor)
 {
-    CHRONO_InfraredBackend backend;
-    EXPECT_THROW(backend.read_values(), std::logic_error);
-    backend.set_chrono_body(make_body({0.0, 0.0, 0.0}, 0.0));
-    EXPECT_THROW(backend.read_values(), std::logic_error);
-    backend.set_floor(striped_floor);
-    EXPECT_NO_THROW(backend.read_values());
+    EXPECT_THROW(SIM_InfraredBackend(nullptr, "body"), std::invalid_argument);
+    SIM_InfraredBackend lost(std::make_shared<CHRONO_World>(), "body");
+    EXPECT_THROW(lost.read_values(), std::out_of_range);
+
+    SIM_InfraredBackend backend(world_of(make_body({0.0, 0.0, 0.0}, 0.0)), "body");
+    EXPECT_DOUBLE_EQ(backend.read_values()[0], 1.0);
 }
 
 TEST(TestInfraredSensor, TellsWhichElementsAreOverTheLine)
 {
-    auto backend = std::make_shared<CHRONO_InfraredBackend>(make_body({0.0, 0.01, 0.0}, 0.0),
-                                                            striped_floor);
+    auto backend = std::make_shared<SIM_InfraredBackend>(
+        world_of(make_body({0.0, 0.01, 0.0}, 0.0), striped_floor), "body");
     backend->set_elements({{0.0, 0.04, 0.0}, {0.0, 0.0, 0.0}, {0.0, -0.04, 0.0}});
 
     InfraredSensor sensor(backend, "line");
@@ -94,7 +108,8 @@ TEST(TestInfraredSensor, TellsWhichElementsAreOverTheLine)
 
 TEST(TestInfraredSensor, ThresholdMustBeBetweenBlackAndWhite)
 {
-    InfraredSensor sensor(std::make_shared<CHRONO_InfraredBackend>(), "line");
+    InfraredSensor sensor(
+        std::make_shared<SIM_InfraredBackend>(std::make_shared<CHRONO_World>(), "body"), "line");
     EXPECT_THROW(sensor.set_threshold(0.0), std::logic_error);
     EXPECT_THROW(sensor.set_threshold(1.0), std::logic_error);
     sensor.set_threshold(0.3);
@@ -103,14 +118,17 @@ TEST(TestInfraredSensor, ThresholdMustBeBetweenBlackAndWhite)
 
 TEST(TestInfraredSensor, CreatesBackendsByTheirRobotFileNames)
 {
-    EXPECT_EQ(InfraredBackendBase::create("SIMULATION")->backend_type_str(), "SIMULATION");
+    const auto world = std::make_shared<CHRONO_World>();
+    EXPECT_EQ(InfraredBackendBase::create("SIMULATION", world, "body")->backend_type_str(),
+              "SIMULATION");
+    EXPECT_THROW(InfraredBackendBase::create("SIMULATION"), std::invalid_argument); // no world
     EXPECT_THROW(InfraredBackendBase::create("NO_SUCH_BACKEND"), std::runtime_error);
-    EXPECT_THROW(CHRONO_InfraredBackend().set_elements({}), std::logic_error);
+    EXPECT_THROW(SIM_InfraredBackend(world, "body").set_elements({}), std::logic_error);
 }
 
 TEST(TestInfraredSensor, LoadsElementsAndRateFromJson)
 {
-    CHRONO_InfraredBackend backend;
+    SIM_InfraredBackend backend(std::make_shared<CHRONO_World>(), "body");
     backend.load(nlohmann::json::parse(R"({"elements": [[0.1, 0.02, 0], [0.1, -0.02, 0]],
                                            "update_rate": 100.0})"));
     EXPECT_EQ(backend.n_elements(), 2u);
@@ -150,8 +168,9 @@ TEST(TestInfraredSensor, TheLineSensorOfTheRobotFileFollowsTheRobot)
     EXPECT_EQ(line->n_elements(), 3u);
     EXPECT_EQ(line->backend_type_str(), "SIMULATION");
 
-    // Without a floor the elements see nothing
-    EXPECT_THROW(line->read_values(), std::logic_error);
+    // Without a floor the world's floor is white
+    line->read_values();
+    EXPECT_FALSE(line->is_dark(1));
 
     // A line along y at x = 0.5
     robot.set_floor([](real_t x, real_t) { return std::abs(x - 0.5) < 0.025 ? 0.1 : 0.9; });

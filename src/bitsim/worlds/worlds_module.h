@@ -5,6 +5,8 @@
  * @defgroup bitsim_worlds bitsim::worlds
  * @brief The worlds robots move, plan and sense in.
  *
+ * - WorldBase: what simulated sensors measure, the true state of the bodies, ray casts and the
+ *   floor; CHRONO_World is a Chrono system as such a world. It needs Chrono;
  * - BoxWorld: a rectangle of the plane with axis-aligned box obstacles, a start and a goal. It
  *   builds a planning::OccupancyGrid for a grid planner, a planning::AdaptiveOccupancyMap for a
  *   mesh planner, or a point test for a sampling planner, and ray-casts the ranges a sensor would

@@ -25,7 +25,7 @@ namespace sensors
  * read_values() gives six values: the specific force [m/s^2], then the angular
  * velocity [rad/s]; see backends::IMUBackendBase. acceleration() and
  * angular_velocity() pick them out of the last read.
- * backends::CHRONO_IMUBackend simulates the IMU, and
+ * backends::SIM_IMUBackend simulates the IMU, and
  * backends::MQTT_IMUBackend reads a real one on a board.
  */
 class IMUSensor final : public SensorBase
@@ -37,8 +37,10 @@ class IMUSensor final : public SensorBase
     /// @brief A sensor with a new backend of the given type, see
     /// backends::IMUBackendBase::create
     ///
-    static std::shared_ptr<IMUSensor> create(const std::string &backend_type,
-                                             const std::string &name);
+    static std::shared_ptr<IMUSensor>
+    create(const std::string &backend_type, const std::string &name,
+           std::shared_ptr<const worlds::WorldBase> world = nullptr,
+           const std::string &body_name = "");
 
     explicit IMUSensor(std::shared_ptr<backends::IMUBackendBase> backend,
                        const std::string &name = consts::INVALID_STR);

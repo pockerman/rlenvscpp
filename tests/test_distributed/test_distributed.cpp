@@ -9,7 +9,8 @@
 
 #ifdef BITSIM_CHRONO
 #include "bitsim/distributed/chrono_ghosts.h"
-#include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
+#include "bitsim/sensors/backends/sim_ultrasound_backend.h"
+#include "bitsim/worlds/chrono_world.h"
 #include <chrono/physics/ChContactMaterialNSC.h>
 #include <chrono/physics/ChSystemNSC.h>
 #endif
@@ -489,8 +490,10 @@ TEST(TestCHRONO_Ghosts, ASensorSeesTheGhostOfAnotherRobot)
                                                                 material);
     own->SetFixed(true);
     system.AddBody(own);
-    bitsim::sensors::backends::CHRONO_UltrasonicBackend sonar(system, own);
-    sonar.set_position(chrono::ChVector3d(0.25, 0.0, 0.0));
+    auto world = std::make_shared<bitsim::worlds::CHRONO_World>(&system);
+    world->add_body("own", own);
+    bitsim::sensors::backends::SIM_UltrasonicBackend sonar(world, "own");
+    sonar.set_position({0.25, 0.0, 0.0});
     nlohmann::json j = {{"min_distance", 0.02}, {"max_distance", 4.0}};
     sonar.load(j);
 

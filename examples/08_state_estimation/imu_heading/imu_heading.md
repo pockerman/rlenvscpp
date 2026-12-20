@@ -39,8 +39,8 @@ gives it as the `imu`:
 | `gyro_noise` | 0.002 | the standard deviation of the gyroscope's noise [rad/s] |
 | `accel_noise` | 0.04 | the standard deviation of the accelerometer's noise [m/s²] |
 
-The simulated IMU, \ref bitsim::sensors::backends::CHRONO_IMUBackend "CHRONO_IMUBackend", takes
-the motion of the chassis from Chrono. The point \f$P\f$ where the IMU sits, \f$r\f$ from the
+The simulated IMU, \ref bitsim::sensors::backends::SIM_IMUBackend "SIM_IMUBackend", takes
+the motion of the chassis from its world, here Chrono. The point \f$P\f$ where the IMU sits, \f$r\f$ from the
 centre of the chassis, accelerates by
 
 \f[

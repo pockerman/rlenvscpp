@@ -2,7 +2,8 @@
 #include "bitsim/sensors/ultrasonic_sensor.h"
 
 #ifdef BITSIM_CHRONO
-#include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
+#include "bitsim/sensors/backends/sim_ultrasound_backend.h"
+#include "bitsim/worlds/chrono_world.h"
 #include "chrono/physics/ChSystemSMC.h"
 #include <chrono/physics/ChBodyEasy.h>
 #endif
@@ -48,7 +49,11 @@ void run_chrono()
 
     sys.DoStepDynamics(0.1);
 
-    auto sensor_backend = std::make_shared<sensors::backends::CHRONO_UltrasonicBackend>(sys, robot);
+    // The system as the world the sensor measures, with the robot's body in it
+    auto world = std::make_shared<bitsim::worlds::CHRONO_World>(&sys);
+    world->add_body("robot", robot);
+    auto sensor_backend =
+        std::make_shared<sensors::backends::SIM_UltrasonicBackend>(world, "robot");
     sensor_backend->set_max_distance(5.0);
     sensor_backend->set_sensor_units("m");
 

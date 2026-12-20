@@ -26,11 +26,13 @@ class UltrasonicSensor final : public SensorBase
     static const std::string SENSOR_TYPE;
 
     ///
-    /// @param backend_type
-    /// @param name
-    /// @return
-    static std::shared_ptr<UltrasonicSensor> create(const std::string &backend_type,
-                                                    const std::string &name);
+    /// @brief A sensor with a new backend of the given type, see
+    /// backends::RangeSensorBackendBase::create
+    ///
+    static std::shared_ptr<UltrasonicSensor>
+    create(const std::string &backend_type, const std::string &name,
+           std::shared_ptr<const worlds::WorldBase> world = nullptr,
+           const std::string &body_name = "");
 
     /**
      * @brief Constructor

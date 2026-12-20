@@ -2,9 +2,10 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
-#include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
 #include "bitsim/sensors/backends/range_sensor_backend_base.h"
+#include "bitsim/sensors/backends/sim_ultrasound_backend.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
+#include "bitsim/worlds/chrono_world.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -20,7 +21,8 @@ namespace
 {
 
 using bitsim::real_t;
-using bitsim::sensors::backends::CHRONO_UltrasonicBackend;
+using bitsim::sensors::backends::SIM_UltrasonicBackend;
+using bitsim::worlds::CHRONO_World;
 
 const real_t MAX_DISTANCE = 5.0;
 
@@ -47,9 +49,18 @@ std::shared_ptr<chrono::ChBody> add_fixed_box(chrono::ChSystemNSC &system,
     return box;
 }
 
+// The system as the world a sensor measures, with the sensor's body as "body"
+std::shared_ptr<CHRONO_World> world_of(chrono::ChSystemNSC &system,
+                                       std::shared_ptr<chrono::ChBody> body)
+{
+    auto world = std::make_shared<CHRONO_World>(&system);
+    world->add_body("body", std::move(body));
+    return world;
+}
+
 real_t read_distance(chrono::ChSystemNSC &system, std::shared_ptr<chrono::ChBody> sensor_body)
 {
-    CHRONO_UltrasonicBackend backend(system, sensor_body);
+    SIM_UltrasonicBackend backend(world_of(system, sensor_body), "body");
     backend.set_max_distance(MAX_DISTANCE);
 
     // the collision system is populated by the first step
@@ -87,7 +98,7 @@ TEST(TestChronoUltrasound, ReturnsMaxDistanceWhenNothingIsInRange)
 
 TEST(TestChronoUltrasound, LoadsBothDistanceLimits)
 {
-    CHRONO_UltrasonicBackend backend;
+    SIM_UltrasonicBackend backend(std::make_shared<CHRONO_World>(), "body");
     backend.load(SONAR_SECTION);
 
     EXPECT_DOUBLE_EQ(backend.max_distance(), 5.0);
@@ -96,8 +107,8 @@ TEST(TestChronoUltrasound, LoadsBothDistanceLimits)
 
 TEST(TestChronoUltrasound, DisabledSensorDoesNotReadTheBackend)
 {
-    // no system or body is attached so reading from the backend would fail
-    auto backend = std::make_shared<CHRONO_UltrasonicBackend>();
+    // the world has no such body, so reading from the backend would fail
+    auto backend = std::make_shared<SIM_UltrasonicBackend>(std::make_shared<CHRONO_World>(), "body");
 
     bitsim::sensors::UltrasonicSensor sensor(backend, "disabled");
     ASSERT_FALSE(sensor.is_enabled());
@@ -106,20 +117,24 @@ TEST(TestChronoUltrasound, DisabledSensorDoesNotReadTheBackend)
 
 TEST(TestChronoUltrasound, LoadsTheUpdateRateAsASamplingPeriod)
 {
-    CHRONO_UltrasonicBackend backend;
+    SIM_UltrasonicBackend backend(std::make_shared<CHRONO_World>(), "body");
     backend.load(SONAR_SECTION);
 
     // 50 readings a second
     EXPECT_DOUBLE_EQ(backend.sampling_period(), 0.02);
-    EXPECT_DOUBLE_EQ(backend.position().x(), 0.3);
-    EXPECT_DOUBLE_EQ(backend.position().z(), 0.1);
+    EXPECT_DOUBLE_EQ(backend.position()[0], 0.3);
+    EXPECT_DOUBLE_EQ(backend.position()[2], 0.1);
 }
 
 TEST(TestChronoUltrasound, CreatesBackendsByTheirRobotFileNames)
 {
     using bitsim::sensors::backends::RangeSensorBackendBase;
-    EXPECT_EQ(RangeSensorBackendBase::create("SIMULATION")->backend_type_str(), "SIMULATION");
-    EXPECT_EQ(RangeSensorBackendBase::create("CHRONO")->backend_type_str(), "SIMULATION");
+    const auto world = std::make_shared<CHRONO_World>();
+    EXPECT_EQ(RangeSensorBackendBase::create("SIMULATION", world, "body")->backend_type_str(),
+              "SIMULATION");
+    EXPECT_EQ(RangeSensorBackendBase::create("CHRONO", world, "body")->backend_type_str(),
+              "SIMULATION");
+    EXPECT_THROW(RangeSensorBackendBase::create("SIMULATION"), std::invalid_argument); // no world
     EXPECT_THROW(RangeSensorBackendBase::create("NO_SUCH_BACKEND"), std::runtime_error);
 }
 
@@ -131,7 +146,7 @@ TEST(TestChronoUltrasound, ReportsMinDistanceForCloserObstacles)
     auto sensor_body = add_fixed_box(system, chrono::ChVector3d(0.0, 0.0, 0.0), false);
     add_fixed_box(system, chrono::ChVector3d(0.6, 0.0, 0.0), true); // face at x = 0.1
 
-    CHRONO_UltrasonicBackend backend(system, sensor_body);
+    SIM_UltrasonicBackend backend(world_of(system, sensor_body), "body");
     backend.set_max_distance(MAX_DISTANCE);
     backend.set_min_distance(0.5);
     system.DoStepDynamics(0.001);
@@ -148,7 +163,7 @@ TEST(TestChronoUltrasound, TheBeamHearsObstaclesBesideTheAxis)
     // A small box 2 m ahead and 0.3 m to the left: about 8.5 degrees off the axis
     add_fixed_box(system, chrono::ChVector3d(2.0, 0.3, 0.0), true, 0.2);
 
-    CHRONO_UltrasonicBackend backend(system, sensor_body);
+    SIM_UltrasonicBackend backend(world_of(system, sensor_body), "body");
     backend.set_max_distance(MAX_DISTANCE);
     system.DoStepDynamics(0.001);
     EXPECT_DOUBLE_EQ(backend.read_values().at(0), MAX_DISTANCE);
@@ -171,10 +186,11 @@ TEST(TestChronoUltrasound, IgnoresTheBodyItIsAttachedTo)
     EXPECT_NEAR(read_distance(system, sensor_body), 1.5, 1.0e-2);
 }
 
-TEST(TestChronoUltrasound, NeedsABody)
+TEST(TestChronoUltrasound, NeedsAWorldWithItsBody)
 {
-    CHRONO_UltrasonicBackend backend;
-    EXPECT_THROW(backend.read_values(), std::logic_error);
+    EXPECT_THROW(SIM_UltrasonicBackend(nullptr, "body"), std::invalid_argument);
+    SIM_UltrasonicBackend backend(std::make_shared<CHRONO_World>(), "body");
+    EXPECT_THROW(backend.read_values(), std::out_of_range);
 }
 
 TEST(TestChronoUltrasound, TheSonarOfTheRobotFileMeasuresTheDistanceAhead)

@@ -139,6 +139,8 @@ std::unordered_map<std::string, std::any> visual_properties(const json &j)
 
 } // namespace
 
+const std::string CHRONO_DiffDriveRobot::CHASSIS = "chassis";
+
 template <> void CHRONO_DiffDriveRobot::RobotData::read(const json &j)
 {
     max_speed = j.at("max_speed").get<real_t>();
@@ -153,16 +155,17 @@ namespace
 {
 
 using SensorFactory = CHRONO_DiffDriveRobot::RobotSensorManager::SensorFactory;
+using Mount = CHRONO_DiffDriveRobot::RobotSensorManager::Mount;
 
 // An ultrasonic range sensor: a cone of rays from frame_pos, pointing yaw degrees from ahead
-std::shared_ptr<sensors::SensorBase> build_ultrasonic_range(const json &j,
-                                                            std::shared_ptr<chrono::ChBody> body)
+std::shared_ptr<sensors::SensorBase> build_ultrasonic_range(const json &j, const Mount &mount)
 {
     auto sensor = sensors::UltrasonicSensor::create(j.at("backend").get<std::string>(),
-                                                    j.value("name", consts::INVALID_STR));
+                                                    j.value("name", consts::INVALID_STR),
+                                                    mount.world, mount.body_name);
     auto backend = sensor->range_backend();
     backend->load(j);
-    backend->set_chrono_body(body);
+    backend->set_chrono_body(mount.body);
 
     auto properties = visual_properties(j);
     const auto pos = j.value("frame_pos", std::vector<real_t>{0.0, 0.0, 0.0});
@@ -175,14 +178,14 @@ std::shared_ptr<sensors::SensorBase> build_ultrasonic_range(const json &j,
 }
 
 // Infrared elements that look at the floor
-std::shared_ptr<sensors::SensorBase> build_infrared_array(const json &j,
-                                                          std::shared_ptr<chrono::ChBody> body)
+std::shared_ptr<sensors::SensorBase> build_infrared_array(const json &j, const Mount &mount)
 {
     auto sensor = sensors::InfraredSensor::create(j.at("backend").get<std::string>(),
-                                                  j.value("name", consts::INVALID_STR));
+                                                  j.value("name", consts::INVALID_STR), mount.world,
+                                                  mount.body_name);
     auto backend = sensor->infrared_backend();
     backend->load(j);
-    backend->set_chrono_body(body);
+    backend->set_chrono_body(mount.body);
     backend->add_visual_shape(visual_properties(j));
     if (j.contains("threshold"))
     {
@@ -194,13 +197,14 @@ std::shared_ptr<sensors::SensorBase> build_infrared_array(const json &j,
 }
 
 // An accelerometer and a gyroscope
-std::shared_ptr<sensors::SensorBase> build_imu(const json &j, std::shared_ptr<chrono::ChBody> body)
+std::shared_ptr<sensors::SensorBase> build_imu(const json &j, const Mount &mount)
 {
     auto sensor = sensors::IMUSensor::create(j.at("backend").get<std::string>(),
-                                             j.value("name", consts::INVALID_STR));
+                                             j.value("name", consts::INVALID_STR), mount.world,
+                                             mount.body_name);
     auto backend = sensor->imu_backend();
     backend->load(j);
-    backend->set_chrono_body(body);
+    backend->set_chrono_body(mount.body);
     backend->add_visual_shape(visual_properties(j));
 
     sensor->init();
@@ -208,14 +212,14 @@ std::shared_ptr<sensors::SensorBase> build_imu(const json &j, std::shared_ptr<ch
 }
 
 // A 2D lidar, drawn as a puck at frame_pos
-std::shared_ptr<sensors::SensorBase> build_lidar(const json &j,
-                                                 std::shared_ptr<chrono::ChBody> body)
+std::shared_ptr<sensors::SensorBase> build_lidar(const json &j, const Mount &mount)
 {
     auto sensor = sensors::LidarSensor::create(j.at("backend").get<std::string>(),
-                                               j.value("name", consts::INVALID_STR));
+                                               j.value("name", consts::INVALID_STR), mount.world,
+                                               mount.body_name);
     auto backend = sensor->lidar_backend();
     backend->load(j);
-    backend->set_chrono_body(body);
+    backend->set_chrono_body(mount.body);
     backend->add_visual_shape(visual_properties(j));
 
     sensor->init();
@@ -227,8 +231,7 @@ const std::string CAMERA_TYPE = "downward-camera";
 
 #ifdef BITSIM_OPENCV
 // A camera that looks down at the floor ahead. The robot tells it where the robot is
-std::shared_ptr<sensors::SensorBase> build_downward_camera(const json &j,
-                                                           std::shared_ptr<chrono::ChBody>)
+std::shared_ptr<sensors::SensorBase> build_downward_camera(const json &j, const Mount &)
 {
     sensors::DownwardCamera::Config config;
     config.read(j);
@@ -239,8 +242,7 @@ std::shared_ptr<sensors::SensorBase> build_downward_camera(const json &j,
 }
 
 // A camera at any height and tilt that looks at the floor. The robot tells it where the robot is
-std::shared_ptr<sensors::SensorBase> build_pinhole_camera(const json &j,
-                                                          std::shared_ptr<chrono::ChBody>)
+std::shared_ptr<sensors::SensorBase> build_pinhole_camera(const json &j, const Mount &)
 {
     sensors::PinholeCamera::Config config;
     config.read(j);
@@ -305,9 +307,7 @@ bool CHRONO_DiffDriveRobot::RobotSensorManager::is_registered(const std::string 
     return sensor_factories().count(type) > 0;
 }
 
-template <>
-void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
-                                                     std::shared_ptr<chrono::ChBody> body)
+template <> void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j, const Mount &mount)
 {
     clear();
     front_sonar_.reset();
@@ -341,7 +341,7 @@ void CHRONO_DiffDriveRobot::RobotSensorManager::read(const json &j,
         // the robot and the broker of the robot's mqtt section, and the sensor's name, for the
         // topic a real sensor is on
         auto sensor =
-            factory->second(network::device_section(entry, key, j.value("mqtt", json())), body);
+            factory->second(network::device_section(entry, key, j.value("mqtt", json())), mount);
         if (!sensor)
         {
             throw std::logic_error("The factory of the sensor type " + type +
@@ -442,7 +442,8 @@ void CHRONO_DiffDriveRobot::load(const json &j)
     {
         sensors["mqtt"] = j.at("mqtt");
     }
-    sensor_manager_.read(sensors, chassis_);
+    world_->add_body(CHASSIS, chassis_);
+    sensor_manager_.read(sensors, RobotSensorManager::Mount{chassis_, world_, CHASSIS});
 
     odometry_.reset();
     is_loaded_ = true;
@@ -673,24 +674,6 @@ void CHRONO_DiffDriveRobot::set_world_pose(real_t x, real_t y, real_t yaw)
         body->SetPos(moved.GetPos());
         body->SetRot(moved.GetRot());
     }
-}
-
-void CHRONO_DiffDriveRobot::set_floor(sensors::backends::CHRONO_InfraredBackend::Floor floor)
-{
-    check_loaded_();
-    const auto line_sensor = get_line_sensor();
-    if (!line_sensor)
-    {
-        throw std::logic_error("The robot has no line-sensor in its robot file");
-    }
-    auto backend = std::dynamic_pointer_cast<sensors::backends::CHRONO_InfraredBackend>(
-        line_sensor->infrared_backend());
-    if (!backend)
-    {
-        throw std::logic_error("Only a line-sensor with the SIMULATION backend looks at a "
-                               "simulated floor");
-    }
-    backend->set_floor(std::move(floor));
 }
 
 #ifdef BITSIM_OPENCV

@@ -1,9 +1,10 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
-#include "bitsim/sensors/backends/chrono_lidar_backend.h"
 #include "bitsim/sensors/backends/lidar_backend_base.h"
+#include "bitsim/sensors/backends/sim_lidar_backend.h"
 #include "bitsim/sensors/lidar_sensor.h"
+#include "bitsim/worlds/chrono_world.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -24,7 +25,8 @@ namespace
 using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::sensors::LidarSensor;
-using bitsim::sensors::backends::CHRONO_LidarBackend;
+using bitsim::sensors::backends::SIM_LidarBackend;
+using bitsim::worlds::CHRONO_World;
 using bitsim::sensors::backends::LidarBackendBase;
 
 const real_t PI = bitsim::consts::maths::PI;
@@ -61,10 +63,14 @@ struct Scene
         system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
         system.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, 0.0));
         body = add_box(system, {0.2, 0.2, 0.2}, {0.0, 0.0, 0.0}, true);
+        world->add_body("body", body);
     }
 
+    // The system as the world the lidar scans, with the lidar's body as "body"
+    std::shared_ptr<CHRONO_World> world = std::make_shared<CHRONO_World>(&system);
+
     // The collision system is populated by the first step
-    std::vector<real_t> scan(CHRONO_LidarBackend &backend)
+    std::vector<real_t> scan(SIM_LidarBackend &backend)
     {
         system.DoStepDynamics(0.001);
         return backend.read_values();
@@ -75,7 +81,7 @@ struct Scene
 
 TEST(TestLidarGeometry, DefaultsAreThoseOfASmallSpinningLidar)
 {
-    CHRONO_LidarBackend lidar;
+    SIM_LidarBackend lidar(std::make_shared<CHRONO_World>(), "body");
     EXPECT_EQ(lidar.n_beams(), 360u);
     EXPECT_TRUE(lidar.is_full_circle());
     EXPECT_DOUBLE_EQ(lidar.min_range(), 0.15);
@@ -87,7 +93,7 @@ TEST(TestLidarGeometry, DefaultsAreThoseOfASmallSpinningLidar)
 
 TEST(TestLidarGeometry, AFullCircleStartsBehindAndDoesNotRepeatTheFirstBeam)
 {
-    CHRONO_LidarBackend lidar;
+    SIM_LidarBackend lidar(std::make_shared<CHRONO_World>(), "body");
     lidar.set_scan(4, 2.0 * PI);
     EXPECT_DOUBLE_EQ(lidar.angle_min(), -PI);
     EXPECT_DOUBLE_EQ(lidar.angle_increment(), PI / 2.0);
@@ -97,7 +103,7 @@ TEST(TestLidarGeometry, AFullCircleStartsBehindAndDoesNotRepeatTheFirstBeam)
 
 TEST(TestLidarGeometry, APartialFieldOfViewIncludesBothEnds)
 {
-    CHRONO_LidarBackend lidar;
+    SIM_LidarBackend lidar(std::make_shared<CHRONO_World>(), "body");
     lidar.set_scan(5, PI / 2.0);
     lidar.set_yaw(PI / 2.0);
     EXPECT_FALSE(lidar.is_full_circle());
@@ -112,14 +118,14 @@ TEST(TestLidarGeometry, APartialFieldOfViewIncludesBothEnds)
 
 TEST(TestLidarGeometry, RejectsImpossibleSettings)
 {
-    CHRONO_LidarBackend lidar;
+    SIM_LidarBackend lidar(std::make_shared<CHRONO_World>(), "body");
     EXPECT_THROW(lidar.set_scan(0, PI), std::logic_error);
     EXPECT_THROW(lidar.set_scan(10, 0.0), std::logic_error);
     EXPECT_THROW(lidar.set_scan(10, 7.0), std::logic_error);
     EXPECT_THROW(lidar.set_range_limits(1.0, 0.5), std::logic_error);
     EXPECT_THROW(lidar.set_range_limits(-0.1, 5.0), std::logic_error);
 
-    CHRONO_LidarBackend::Errors errors;
+    SIM_LidarBackend::errors_type errors;
     EXPECT_THROW(errors.read({{"dropout", 1.5}}), std::logic_error);
     EXPECT_THROW(errors.read({{"range_noise", -0.1}}), std::logic_error);
 }
@@ -136,7 +142,7 @@ TEST(TestLidarGeometry, LoadsItsSettingsFromJson)
                               {"range_noise", 0.02},
                               {"dropout", 0.1},
                               {"seed", 3}};
-    CHRONO_LidarBackend lidar;
+    SIM_LidarBackend lidar(std::make_shared<CHRONO_World>(), "body");
     lidar.load(j);
     EXPECT_EQ(lidar.n_beams(), 180u);
     EXPECT_NEAR(lidar.field_of_view(), 1.5 * PI, 1e-12);
@@ -154,7 +160,7 @@ TEST(TestChronoLidar, ReadsTheWallsOfARoom)
 {
     Scene scene;
     add_room(scene.system);
-    CHRONO_LidarBackend lidar(scene.system, scene.body);
+    SIM_LidarBackend lidar(scene.world, "body");
     lidar.set_scan(4, 2.0 * PI);
 
     // Behind, right, ahead, left
@@ -171,7 +177,7 @@ TEST(TestChronoLidar, ScansInTheFrameOfItsBody)
     Scene scene;
     add_room(scene.system);
     scene.body->SetRot(chrono::QuatFromAngleZ(PI / 6.0));
-    CHRONO_LidarBackend lidar(scene.system, scene.body);
+    SIM_LidarBackend lidar(scene.world, "body");
     lidar.set_scan(1, 2.0 * PI);
 
     // The beam ahead of the turned body meets the wall at x = 2.5 at a slant. Bullet's ray test
@@ -187,7 +193,7 @@ TEST(TestChronoLidar, HasNoReturnsBeforeTheFirstStep)
 {
     Scene scene;
     add_room(scene.system);
-    CHRONO_LidarBackend lidar(scene.system, scene.body);
+    SIM_LidarBackend lidar(scene.world, "body");
     lidar.set_scan(4, 2.0 * PI);
 
     // Before the first step Chrono's collision system is empty: no beam has a valid return,
@@ -203,7 +209,7 @@ TEST(TestChronoLidar, ReadsMaxRangeWhenNothingIsInReach)
 {
     Scene scene;
     add_room(scene.system);
-    CHRONO_LidarBackend lidar(scene.system, scene.body);
+    SIM_LidarBackend lidar(scene.world, "body");
     lidar.set_scan(4, 2.0 * PI);
     lidar.set_range_limits(0.15, 2.0);
 
@@ -219,7 +225,7 @@ TEST(TestChronoLidar, ReadsZeroForAnObstacleCloserThanItsMinimumRange)
     Scene scene;
     add_room(scene.system);
     add_box(scene.system, {0.2, 0.2, 0.2}, {0.3, 0.0, 0.0}, true);
-    CHRONO_LidarBackend lidar(scene.system, scene.body);
+    SIM_LidarBackend lidar(scene.world, "body");
     lidar.set_scan(4, 2.0 * PI);
     lidar.set_range_limits(0.5, 12.0);
 
@@ -233,9 +239,9 @@ TEST(TestChronoLidar, LostReturnsReadZeroButMissesStillReadMaxRange)
 {
     Scene scene;
     add_box(scene.system, {1.0, 6.0, 1.0}, {3.0, 0.0, 0.0}, true);
-    CHRONO_LidarBackend lidar(scene.system, scene.body);
+    SIM_LidarBackend lidar(scene.world, "body");
     lidar.set_scan(4, 2.0 * PI);
-    CHRONO_LidarBackend::Errors errors;
+    SIM_LidarBackend::errors_type errors;
     errors.dropout = 1.0;
     lidar.set_errors(errors);
 
@@ -248,9 +254,9 @@ TEST(TestChronoLidar, NoiseHasTheGivenSpreadAndRepeatsWithItsSeed)
 {
     Scene scene;
     add_room(scene.system);
-    CHRONO_LidarBackend lidar(scene.system, scene.body);
+    SIM_LidarBackend lidar(scene.world, "body");
     lidar.set_scan(4, 2.0 * PI);
-    CHRONO_LidarBackend::Errors errors;
+    SIM_LidarBackend::errors_type errors;
     errors.range_noise = 0.05;
     errors.seed = 11;
     lidar.set_errors(errors);
@@ -281,7 +287,7 @@ TEST(TestLidarSensor, ReadsItsBackendAndKnowsItsBearings)
 {
     Scene scene;
     add_room(scene.system);
-    auto backend = std::make_shared<CHRONO_LidarBackend>(scene.system, scene.body);
+    auto backend = std::make_shared<SIM_LidarBackend>(scene.world, "body");
     backend->set_scan(8, 2.0 * PI);
 
     LidarSensor lidar(backend, "lidar");
@@ -302,8 +308,11 @@ TEST(TestLidarSensor, ReadsItsBackendAndKnowsItsBearings)
 
 TEST(TestLidarSensor, CreatesBackendsByTheirRobotFileNames)
 {
-    EXPECT_EQ(LidarSensor::create("SIMULATION", "lidar")->backend_type_str(), "SIMULATION");
-    EXPECT_EQ(LidarBackendBase::create("CHRONO")->backend_type_str(), "SIMULATION");
+    const auto world = std::make_shared<CHRONO_World>();
+    EXPECT_EQ(LidarSensor::create("SIMULATION", "lidar", world, "body")->backend_type_str(),
+              "SIMULATION");
+    EXPECT_EQ(LidarBackendBase::create("CHRONO", world, "body")->backend_type_str(), "SIMULATION");
+    EXPECT_THROW(LidarBackendBase::create("SIMULATION"), std::invalid_argument); // no world
     EXPECT_THROW(LidarBackendBase::create("MQTT"), std::runtime_error);
 }
 

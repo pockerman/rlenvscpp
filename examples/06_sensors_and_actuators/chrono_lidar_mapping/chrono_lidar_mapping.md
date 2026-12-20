@@ -23,8 +23,8 @@ all the angles. The readings mean:
 - a beam with no valid return reads 0. Either the return was lost, or what it struck was closer
   than `min_range`. `is_valid()` tells them apart, and a mapper skips these beams.
 
-Its backend, \ref bitsim::sensors::backends::CHRONO_LidarBackend "CHRONO_LidarBackend", casts one
-ray per beam into the Chrono world. The rays pass through the body the lidar sits on, so it can be
+Its backend, \ref bitsim::sensors::backends::SIM_LidarBackend "SIM_LidarBackend", casts one
+ray per beam into its world, here the Chrono world. The rays pass through the body the lidar sits on, so it can be
 mounted inside the chassis outline. The wheels are other bodies, though, and would block the rays,
 so the lidar sits above them. Optionally it adds normal noise to each range and loses a fraction of
 the returns, from a seeded generator so that runs repeat.

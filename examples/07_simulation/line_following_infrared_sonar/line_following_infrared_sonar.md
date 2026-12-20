@@ -25,10 +25,10 @@ nothing reads a stream, so any OpenCV will do. The example needs no network, bro
 | Piece | Where | What it does |
 | ----- | ----- | ------------ |
 | \ref bitsim::sensors::InfraredSensor "InfraredSensor" | bitsim | infrared elements that tell the colour of the floor under them |
-| \ref bitsim::sensors::backends::CHRONO_InfraredBackend "CHRONO_InfraredBackend" | bitsim | simulated elements: each reads the floor below where the body carries it |
+| \ref bitsim::sensors::backends::SIM_InfraredBackend "SIM_InfraredBackend" | bitsim | simulated elements: each reads the floor of the world below where the body carries it |
 | \ref bitsim::sensors::backends::MQTT_InfraredBackend "MQTT_InfraredBackend" | bitsim | real elements on a board that publishes their readings over MQTT |
 | \ref bitsim::sensors::UltrasonicSensor "UltrasonicSensor" | bitsim | measures the distance to the nearest obstacle ahead |
-| \ref bitsim::sensors::backends::CHRONO_UltrasonicBackend "CHRONO_UltrasonicBackend" | bitsim | a simulated sensor: casts rays into the Chrono world |
+| \ref bitsim::sensors::backends::SIM_UltrasonicBackend "SIM_UltrasonicBackend" | bitsim | a simulated sensor: casts rays into the world, here the Chrono world, \ref bitsim::worlds::CHRONO_World "CHRONO_World" |
 | \ref bitsim::sensors::backends::MQTT_UltrasonicBackend "MQTT_UltrasonicBackend" | bitsim | a real sensor on a board that publishes over MQTT |
 | \ref bitsim::sensors::FloorImage::reflectance "FloorImage::reflectance" | bitsim | how bright a picture of the floor is at a point: what an element sees there |
 | \ref bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot "CHRONO_DiffDriveRobot" | bitsim | the robot, with both sensors read from the robot file |

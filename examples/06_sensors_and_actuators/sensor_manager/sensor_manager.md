@@ -85,7 +85,8 @@ The floor of the example is white, with a dark line along x 5 cm to the left of 
 A sensor of a new type derives from \ref bitsim::sensors::SensorBase "SensorBase", and its
 `read_values()` measures. The example's `Speedometer` reads the speed of the chassis from Chrono. To
 load it from a robot file, register a factory for its type before loading the robot. The factory
-builds the sensor from its entry in the file and the body it is on:
+builds the sensor from its entry in the file and where it is mounted: the body, and the world
+the simulated sensors measure:
 
 @code{.cpp}
 CHRONO_DiffDriveRobot::RobotSensorManager::register_type(

@@ -1,7 +1,7 @@
 #include "bitsim/sensors/backends/range_sensor_backend_base.h"
 #include "bitsim/bitsim_config.h"
-#include "bitsim/sensors/backends/chrono_ultrasound_backend.h"
 #include "bitsim/sensors/backends/mqtt_ultrasound_backend.h"
+#include "bitsim/sensors/backends/sim_ultrasound_backend.h"
 #include "bitsim/utils/std_map_utils.h"
 
 #ifdef BITSIM_CHRONO
@@ -15,16 +15,13 @@ namespace bitsim
 namespace sensors::backends
 {
 std::shared_ptr<RangeSensorBackendBase>
-RangeSensorBackendBase::create(const std::string &backend_type)
+RangeSensorBackendBase::create(const std::string &backend_type,
+                               std::shared_ptr<const worlds::WorldBase> world,
+                               const std::string &body_name)
 {
     if (backend_type == "SIMULATION" || backend_type == "CHRONO")
     {
-#ifdef BITSIM_CHRONO
-        return std::make_shared<CHRONO_UltrasonicBackend>();
-#else
-        throw std::runtime_error("The " + backend_type +
-                                 " range sensor backend needs bitsim built with Chrono");
-#endif
+        return std::make_shared<SIM_UltrasonicBackend>(std::move(world), body_name);
     }
 
     if (backend_type == "MQTT")

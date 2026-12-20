@@ -11,7 +11,6 @@
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/rigid_bodies/chrono_robots/chrono_robot_pose.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
-#include "bitsim/sensors/backends/chrono_infrared_backend.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/infrared_sensor.h"
@@ -19,6 +18,7 @@
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
+#include "bitsim/worlds/chrono_world.h"
 
 #include <chrono/functions/ChFunctionConst.h>
 #include <chrono/functions/ChFunctionSetpoint.h>
@@ -116,12 +116,23 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveInterfaceBase
 
       public:
         ///
-        /// @brief Builds a sensor from its entry in the robot file, attached to the body, with
+        /// @brief Where the sensors are mounted: the robot's body, the world that the simulated
+        /// sensors measure, and the name of the body in that world
+        ///
+        struct Mount
+        {
+            std::shared_ptr<chrono::ChBody> body;           ///< the body, to draw the sensors on
+            std::shared_ptr<const worlds::WorldBase> world; ///< what simulated sensors measure
+            std::string body_name;                          ///< the body's name in the world
+        };
+
+        ///
+        /// @brief Builds a sensor from its entry in the robot file, mounted on the body, with
         /// its backend loaded and the sensor initialised, ready to read. If the sensor has no
         /// name, it gets the key of its entry
         ///
         using SensorFactory = std::function<std::shared_ptr<sensors::SensorBase>(
-            const nlohmann::json &entry, std::shared_ptr<chrono::ChBody> body)>;
+            const nlohmann::json &entry, const Mount &mount)>;
 
         ///
         /// @brief Build the sensors of the given type with factory. Register a type before
@@ -143,10 +154,9 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveInterfaceBase
         ///
         /// @tparam Archive The type of the archive, for example nlohmann::json
         /// @param arch The sensors section of the robot file
-        /// @param body The body the sensors are attached to
+        /// @param mount Where the sensors are mounted
         /// @throws std::logic_error if an entry has a type that is not registered
-        template <typename Archive>
-        void read(const Archive &arch, std::shared_ptr<chrono::ChBody> body);
+        template <typename Archive> void read(const Archive &arch, const Mount &mount);
 
         ///
         /// @return The front-sonar of the robot file, or null if it has none
@@ -349,11 +359,18 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveInterfaceBase
     }
 
     ///
-    /// @brief Set the floor that a simulated line-sensor looks at
-    /// @throws std::logic_error If the robot has no line-sensor, or its
-    /// backend is not SIMULATION
+    /// @brief Set the floor that the simulated infrared sensors look at: the floor of world()
     ///
-    void set_floor(sensors::backends::CHRONO_InfraredBackend::Floor floor);
+    void set_floor(worlds::WorldBase::Floor floor) { world_->set_floor(std::move(floor)); }
+
+    ///
+    /// @return The world the robot's simulated sensors measure: the Chrono system the robot is
+    /// in, with the chassis as the body called CHASSIS
+    ///
+    const std::shared_ptr<worlds::CHRONO_World> &world() const noexcept { return world_; }
+
+    /// @brief The name of the chassis in world()
+    static const std::string CHASSIS;
 
 #ifdef BITSIM_OPENCV
     ///
@@ -443,6 +460,7 @@ class CHRONO_DiffDriveRobot : public runtime::DiffDriveInterfaceBase
     CHRONO_RobotPose pose_;
     RobotData data_;
     RobotSensorManager sensor_manager_;
+    std::shared_ptr<worlds::CHRONO_World> world_{std::make_shared<worlds::CHRONO_World>()};
 
     /// The odometry of the encoders; made at the first sync()
     std::optional<estimation::DiffDriveOdometry> odometry_;

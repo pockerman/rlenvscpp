@@ -5,6 +5,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/sensors/backends/sensor_backend_base.h"
+#include "bitsim/worlds/world_base.h"
 
 #include <array>
 #include <memory>
@@ -43,12 +44,18 @@ class InfraredBackendBase : public SensorBackendBase
 
     ///
     /// @brief Create a backend by the name a robot file gives it
-    /// @param backend_type SIMULATION (or CHRONO) for elements simulated with
-    /// Chrono, MQTT for real elements on a board
-    /// @throws std::runtime_error If the type is unknown, or bitsim was built
-    /// without what the backend needs
+    /// @param backend_type SIMULATION (or its old name CHRONO) for infrared elements simulated in a
+    /// world, MQTT for a real one on a board
+    /// @param world The world a simulated backend measures
+    /// @param body_name The body of the world a simulated backend is mounted on
+    /// @throws std::invalid_argument For SIMULATION without a world
+    /// @throws std::runtime_error If the type is unknown, or bitsim was built without what the
+    /// backend needs
     ///
-    static std::shared_ptr<InfraredBackendBase> create(const std::string &backend_type);
+    static std::shared_ptr<InfraredBackendBase>
+    create(const std::string &backend_type,
+           std::shared_ptr<const worlds::WorldBase> world = nullptr,
+           const std::string &body_name = "");
 
     ///
     /// @return The positions of the elements on the body, in the order of the
