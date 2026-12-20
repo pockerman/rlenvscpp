@@ -173,28 +173,85 @@ void StackReport::write_trace(const std::filesystem::path &filename) const
     {
         throw std::runtime_error("StackReport: cannot write " + filename.string());
     }
-    file << "time,event,task,job,core\n" << std::fixed << std::setprecision(9);
+    file << "time,event,task,job,process,core\n" << std::fixed << std::setprecision(9);
     for (const auto &event : trace)
     {
         file << event.time << ',' << to_string(event.type) << ',' << event.task << ',' << event.job
-             << ',' << event.core << '\n';
+             << ',' << event.process << ',' << event.core << '\n';
     }
+}
+
+std::string StackReport::chart(const std::vector<std::string> &names, real_t from, real_t to,
+                               real_t step) const
+{
+    // The column a time falls in; the small margin keeps a time on a column's edge in that column
+    const auto column_of = [from, step](real_t time)
+    { return static_cast<int_t>(std::floor((time - from) / step + 1.0e-9)); };
+    const int_t n_columns = static_cast<int_t>(std::lround((to - from) / step));
+    // In the order of TaskState
+    static const std::array<char, 3> marks{'.', '-', '#'};
+
+    uint_t width = 6;
+    for (const auto &name : names)
+    {
+        width = std::max<uint_t>(width, name.size());
+    }
+    width += 2;
+
+    std::ostringstream text;
+    text << std::left << std::setw(static_cast<int>(width)) << "t [ms]";
+    for (int_t column = 0; column < n_columns; column += 10)
+    {
+        text << std::setw(10) << static_cast<int_t>(std::lround((from + column * step) * 1000.0));
+    }
+    text << '\n';
+
+    for (const auto &name : names)
+    {
+        // The state in the middle of each column, walking along the timeline once
+        const auto changes = timeline(name);
+        uint_t next = 0;
+        TaskState state = TaskState::SLEEPING;
+        std::vector<char> line(static_cast<uint_t>(n_columns));
+        for (int_t column = 0; column < n_columns; ++column)
+        {
+            const real_t middle = from + (column + 0.5) * step;
+            while (next < changes.size() && changes[next].time <= middle)
+            {
+                state = changes[next++].state;
+            }
+            line[static_cast<uint_t>(column)] = marks.at(static_cast<uint_t>(state));
+        }
+        for (const auto &event : trace)
+        {
+            const int_t column = column_of(event.time);
+            if (event.task == name && event.type == TraceEventType::DEADLINE_MISS && column >= 0 &&
+                column < n_columns)
+            {
+                line[static_cast<uint_t>(column)] = '!';
+            }
+        }
+        text << std::setw(static_cast<int>(width)) << name << std::string(line.begin(), line.end())
+             << '\n';
+    }
+    return text.str();
 }
 
 std::string StackReport::summary() const
 {
     std::ostringstream text;
     text << std::fixed << std::setprecision(2) << "The run: " << duration << " s\n\n"
-         << "task                 core       jobs  done  late   response [ms]: min    mean     max"
-            "     cpu [%]\n";
+         << "task                 process         core       jobs  done  late   response [ms]: min"
+            "    mean     max     cpu [%]\n";
     for (const auto &stats : tasks)
     {
-        text << std::left << std::setw(20) << stats.name << ' ' << std::setw(10) << stats.core
-             << std::right << std::setw(5) << stats.n_released << std::setw(6) << stats.n_finished
-             << std::setw(6) << stats.n_deadline_misses << std::setprecision(3) << std::setw(22)
-             << 1000.0 * stats.min_response() << std::setw(8) << 1000.0 * stats.mean_response()
-             << std::setw(8) << 1000.0 * stats.max_response() << std::setprecision(1)
-             << std::setw(12) << (duration > 0.0 ? 100.0 * stats.cpu_time / duration : 0.0) << '\n';
+        text << std::left << std::setw(20) << stats.name << ' ' << std::setw(15) << stats.process
+             << ' ' << std::setw(10) << stats.core << std::right << std::setw(5) << stats.n_released
+             << std::setw(6) << stats.n_finished << std::setw(6) << stats.n_deadline_misses
+             << std::setprecision(3) << std::setw(22) << 1000.0 * stats.min_response()
+             << std::setw(8) << 1000.0 * stats.mean_response() << std::setw(8)
+             << 1000.0 * stats.max_response() << std::setprecision(1) << std::setw(12)
+             << (duration > 0.0 ? 100.0 * stats.cpu_time / duration : 0.0) << '\n';
     }
     text << "\ncore       load [%]  context switches\n";
     for (const auto &stats : cores)

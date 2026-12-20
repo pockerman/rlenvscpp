@@ -70,7 +70,8 @@ struct StateChange
 
 ///
 /// @ingroup bitsim_runtime
-/// @brief One line of the trace: at the time, something happened to a job of a task on a core
+/// @brief One line of the trace: at the time, something happened to a job of a task, in its process
+/// on its core
 ///
 struct TraceEvent
 {
@@ -78,6 +79,7 @@ struct TraceEvent
     TraceEventType type{TraceEventType::RELEASE};
     std::string task;
     uint_t job{0};
+    std::string process;
     std::string core;
 };
 
@@ -88,6 +90,7 @@ struct TraceEvent
 struct TaskStats
 {
     std::string name;
+    std::string process;
     std::string core;
 
     /// @brief Jobs released, finished and late; jobs released but not finished when the run ended
@@ -181,10 +184,19 @@ struct StackReport
     TaskState state_at(const std::string &task, real_t t) const;
 
     ///
-    /// @brief Write the trace to a CSV file: time [s], event, task, job, core
+    /// @brief Write the trace to a CSV file: time [s], event, task, job, process, core
     /// @throws std::runtime_error if the file cannot be written
     ///
     void write_trace(const std::filesystem::path &filename) const;
+
+    ///
+    /// @brief A chart of the tasks' states from the time from to the time to [s], a column every
+    /// step [s], a line per task: '#' running, '-' ready, '.' sleeping, '!' a missed deadline;
+    /// with a time axis in milliseconds every ten columns
+    /// @throws as timeline()
+    ///
+    std::string chart(const std::vector<std::string> &tasks, real_t from, real_t to,
+                      real_t step) const;
 
     ///
     /// @brief A table of the tasks and cores, to print

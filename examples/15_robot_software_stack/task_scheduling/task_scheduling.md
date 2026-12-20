@@ -10,7 +10,7 @@ robot's software stack, and shows when every job ran and how long each task took
 
 | Piece | What it is | Here |
 | ----- | ---------- | ---- |
-| \ref bitsim::runtime::StackSimulation "StackSimulation" | a discrete-event simulation of tasks on cores, in simulated time | one core, three periodic tasks, run for 1 s |
+| \ref bitsim::runtime::StackSimulation "StackSimulation" | a discrete-event simulation of tasks in processes on cores, in simulated time | one core, three periodic tasks, each a process of its own, run for 1 s |
 | \ref bitsim::runtime::TaskConfig "TaskConfig" | a periodic task: period, priority, policy, core and execution time | an IMU driver, a controller and a planner |
 | \ref bitsim::runtime::ExecutionTimeBase "ExecutionTimeBase" | how long a job computes: a constant, a distribution, samples measured on a board, or a model of one's own, built in C++ or from JSON | \ref bitsim::runtime::ConstantExecutionTime "ConstantExecutionTime": 0.5, 2 and 30 ms |
 | \ref bitsim::runtime::SchedulingPolicy "SchedulingPolicy" | how the core chooses among ready threads, as Linux: `FIFO` or `ROUND_ROBIN` | `FIFO`, by priority |
@@ -43,34 +43,34 @@ Three tasks on one core: utilisation 0.5/5 + 2/10 + 30/100 = 0.6
 
 1. Rate-monotonic priorities: imu_driver 3, controller 2, planner 1
 
-t [ms]       0         5         10        15        20        25        30        35        40        45        
-imu_driver   #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
-controller   -####...............-####...............-####...............-####...............-####...............
-planner      -----#####-#########-----#####-#########-----#####-#########-----#####-#########-----####...........
+t [ms]      0         5         10        15        20        25        30        35        40        45        
+imu_driver  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
+controller  -####...............-####...............-####...............-####...............-####...............
+planner     -----#####-#########-----#####-#########-----#####-#########-----#####-#########-----####...........
 
 The run: 1.00 s
 
-task                 core       jobs  done  late   response [ms]: min    mean     max     cpu [%]
-imu_driver           core0       201   200     0                 0.500   0.500   0.500        10.0
-controller           core0       101   100     0                 2.500   2.500   2.500        20.0
-planner              core0        11    10     0                44.500  44.500  44.500        30.0
+task                 process         core       jobs  done  late   response [ms]: min    mean     max     cpu [%]
+imu_driver           imu_driver      core0       201   200     0                 0.500   0.500   0.500        10.0
+controller           controller      core0       101   100     0                 2.500   2.500   2.500        20.0
+planner              planner         core0        11    10     0                44.500  44.500  44.500        30.0
 
 core       load [%]  context switches
 core0          60.0               331
 
 2. The planner above the controller: imu_driver 3, planner 2, controller 1
 
-t [ms]       0         5         10        15        20        25        30        35        40        45        
-imu_driver   #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
-controller   --------------------!-------------------!-------------------!------###-#########!########...........
-planner      -#########-#########-#########-#########-#########-#########-######.................................
+t [ms]      0         5         10        15        20        25        30        35        40        45        
+imu_driver  #.........#.........#.........#.........#.........#.........#.........#.........#.........#.........
+controller  --------------------!-------------------!-------------------!------###-#########!########...........
+planner     -#########-#########-#########-#########-#########-#########-######.................................
 
 The run: 1.00 s
 
-task                 core       jobs  done  late   response [ms]: min    mean     max     cpu [%]
-imu_driver           core0       201   200     0                 0.500   0.500   0.500        10.0
-controller           core0       101   100    40                 2.500  11.350  36.000        20.0
-planner              core0        11    10     0                33.500  33.500  33.500        30.0
+task                 process         core       jobs  done  late   response [ms]: min    mean     max     cpu [%]
+imu_driver           imu_driver      core0       201   200     0                 0.500   0.500   0.500        10.0
+controller           controller      core0       101   100    40                 2.500  11.350  36.000        20.0
+planner              planner         core0        11    10     0                33.500  33.500  33.500        30.0
 
 core       load [%]  context switches
 core0          60.0               291

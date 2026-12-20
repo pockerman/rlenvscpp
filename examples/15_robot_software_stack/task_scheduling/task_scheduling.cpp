@@ -12,7 +12,8 @@
 //
 // Each run is drawn as a chart of the first 50 ms from the report's task states: a column is
 // 0.5 ms, '#' the task runs, '-' it is ready, a job released and waiting for the core, '.' it
-// sleeps, with nothing to do, '!' a deadline passed.
+// sleeps, with nothing to do, '!' a deadline passed. Each task is a process of its own, its thread
+// FIFO at the task's priority.
 //
 // Usage: task_scheduling [--trace <file>]
 //
@@ -24,23 +25,19 @@
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"
 
-#include <cmath>
-#include <iomanip>
 #include <iostream>
 #include <string>
-#include <vector>
 
 namespace
 {
 
 using bitsim::real_t;
-using bitsim::uint_t;
 using bitsim::runtime::ConstantExecutionTime;
+using bitsim::runtime::ProcessConfig;
+using bitsim::runtime::SchedulingPolicy;
 using bitsim::runtime::StackReport;
 using bitsim::runtime::StackSimulation;
 using bitsim::runtime::TaskConfig;
-using bitsim::runtime::TaskState;
-using bitsim::runtime::TraceEventType;
 
 const std::string CORE = "core0";
 const real_t RUN_TIME = 1.0;      // [s]
@@ -54,13 +51,21 @@ struct Priorities
     bitsim::int_t planner;
 };
 
-TaskConfig task(const std::string &name, real_t period, real_t execution, bitsim::int_t priority)
+// A task in a process of its own, whose thread is FIFO at the priority
+TaskConfig task(StackSimulation &sim, const std::string &name, real_t period, real_t execution,
+                bitsim::int_t priority)
 {
+    ProcessConfig process;
+    process.name = name;
+    process.core = CORE;
+    process.policy = SchedulingPolicy::FIFO;
+    process.priority = priority;
+    sim.add_process(process);
+
     TaskConfig config;
     config.name = name;
-    config.core = CORE;
+    config.process = name;
     config.period = period;
-    config.priority = priority;
     config.execution = std::make_shared<ConstantExecutionTime>(execution);
     return config;
 }
@@ -69,68 +74,18 @@ StackReport run(const Priorities &priorities)
 {
     StackSimulation sim;
     sim.add_core({CORE});
-    sim.add_task(task("imu_driver", 0.005, 0.0005, priorities.imu_driver));
-    sim.add_task(task("controller", 0.010, 0.002, priorities.controller));
-    sim.add_task(task("planner", 0.100, 0.030, priorities.planner));
+    sim.add_task(task(sim, "imu_driver", 0.005, 0.0005, priorities.imu_driver));
+    sim.add_task(task(sim, "controller", 0.010, 0.002, priorities.controller));
+    sim.add_task(task(sim, "planner", 0.100, 0.030, priorities.planner));
     return sim.run(RUN_TIME);
-}
-
-// When a task missed its deadlines
-std::vector<real_t> misses_of(const StackReport &report, const std::string &task)
-{
-    std::vector<real_t> misses;
-    for (const auto &event : report.trace)
-    {
-        if (event.task == task && event.type == TraceEventType::DEADLINE_MISS)
-        {
-            misses.push_back(event.time);
-        }
-    }
-    return misses;
-}
-
-void draw_chart(const StackReport &report)
-{
-    const auto n_columns = static_cast<int>(std::lround(CHART_END / CHART_STEP));
-
-    // A mark every 5 ms
-    std::cout << std::left << std::setw(13) << "t [ms]";
-    for (int column = 0; column < n_columns; column += 10)
-    {
-        std::cout << std::left << std::setw(10) << static_cast<int>(column * CHART_STEP * 1000.0);
-    }
-    std::cout << std::right << '\n';
-
-    // The column a time falls in; the small margin keeps a time on a column's edge in that column
-    const auto column_of = [](real_t time)
-    { return static_cast<int>(std::floor(time / CHART_STEP + 1.0e-9)); };
-
-    for (const auto &name : {"imu_driver", "controller", "planner"})
-    {
-        const auto misses = misses_of(report, name);
-        std::cout << std::left << std::setw(13) << name << std::right;
-        for (int column = 0; column < n_columns; ++column)
-        {
-            bool missed = false;
-            for (const real_t time : misses)
-            {
-                missed = missed || column_of(time) == column;
-            }
-            const TaskState state = report.state_at(name, (column + 0.5) * CHART_STEP);
-            std::cout << (missed                        ? '!'
-                          : state == TaskState::RUNNING ? '#'
-                          : state == TaskState::READY   ? '-'
-                                                        : '.');
-        }
-        std::cout << '\n';
-    }
 }
 
 void show(const std::string &title, const StackReport &report)
 {
-    std::cout << title << "\n\n";
-    draw_chart(report);
-    std::cout << '\n' << report.summary() << '\n';
+    std::cout << title << "\n\n"
+              << report.chart({"imu_driver", "controller", "planner"}, 0.0, CHART_END, CHART_STEP)
+              << '\n'
+              << report.summary() << '\n';
 }
 
 } // namespace

@@ -151,6 +151,7 @@ with tasks that take time, processes, cores and clocks of their own.
 
 - \ref bitsim_example_first_robot_app
 - \ref bitsim_example_task_scheduling
+- \ref bitsim_example_processes_and_policies
 
 ## The robotics course {#bitsim_examples_course}
 
