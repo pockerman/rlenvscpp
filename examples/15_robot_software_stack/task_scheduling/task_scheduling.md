@@ -1,14 +1,10 @@
 \page bitsim_example_task_scheduling Scheduling a robot's tasks on one core
 
 A robot's computer runs many tasks on few cores, and when each task runs decides how late its
-results are. This example schedules three tasks on one core with a
+results are. This example is only about scheduling tasks, so no robot is simulated: the tasks only
+take time. It schedules three tasks on one core with a
 \ref bitsim::runtime::StackSimulation "StackSimulation", the core of bitsim's simulation of a
-robot's software stack, and shows when every job ran and how long each task took to respond. No
-robot yet: the tasks only take time.
-
-## What you need
-
-bitsim, any configuration. See \ref bitsim_install.
+robot's software stack, and shows when every job ran and how long each task took to respond.
 
 ## What it introduces
 
@@ -16,9 +12,9 @@ bitsim, any configuration. See \ref bitsim_install.
 | ----- | ---------- | ---- |
 | \ref bitsim::runtime::StackSimulation "StackSimulation" | a discrete-event simulation of tasks on cores, in simulated time | one core, three periodic tasks, run for 1 s |
 | \ref bitsim::runtime::TaskConfig "TaskConfig" | a periodic task: period, priority, policy, core and execution time | an IMU driver, a controller and a planner |
-| \ref bitsim::runtime::ExecutionTime "ExecutionTime" | how long a job computes: a constant, a distribution, or samples measured on a board | constants: 0.5, 2 and 30 ms |
+| \ref bitsim::runtime::ExecutionTimeBase "ExecutionTimeBase" | how long a job computes: a constant, a distribution, samples measured on a board, or a model of one's own, built in C++ or from JSON | \ref bitsim::runtime::ConstantExecutionTime "ConstantExecutionTime": 0.5, 2 and 30 ms |
 | \ref bitsim::runtime::SchedulingPolicy "SchedulingPolicy" | how the core chooses among ready threads, as Linux: `FIFO` or `ROUND_ROBIN` | `FIFO`, by priority |
-| \ref bitsim::runtime::StackReport "StackReport" | the trace of every job, and the statistics of each task and core | drawn as a chart, and summarised |
+| \ref bitsim::runtime::StackReport "StackReport" | the trace of every job, the state of each task's thread over time, and the statistics of each task and core | the states drawn as a chart; the statistics summarised |
 
 The tasks:
 
@@ -80,8 +76,9 @@ core       load [%]  context switches
 core0          60.0               291
 ```
 
-The charts show the first 50 ms; a column is 0.5 ms. `#` is a task running, `-` a task with a job
-released and waiting for the core, `.` a task with nothing to do, `!` a missed deadline.
+The charts show the first 50 ms; a column is 0.5 ms. They draw the state of each task's thread,
+\ref bitsim::runtime::TaskState "TaskState", as Linux sees a thread: `#` running, `-` ready, a job
+released and waiting for the core, `.` sleeping, with nothing to do; `!` marks a missed deadline.
 
 - **1. Rate-monotonic priorities**: the shorter the period, the higher the priority. At 0 all three
   tasks are released together. The IMU driver runs first, then the controller, then the planner,

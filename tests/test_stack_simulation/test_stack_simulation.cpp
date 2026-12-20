@@ -3,7 +3,8 @@
 // analysis, R = C + sum over higher priorities of ceil(R / T_j) C_j.
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/execution_time.h"
+#include "bitsim/runtime/execution_time_base.h"
+#include "bitsim/runtime/execution_time_models.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/runtime/task_base.h"
@@ -25,10 +26,16 @@ namespace
 using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::runtime::CoreConfig;
-using bitsim::runtime::ExecutionTime;
+using bitsim::runtime::ConstantExecutionTime;
+using bitsim::runtime::ExecutionTimeBase;
+using bitsim::runtime::NormalExecutionTime;
+using bitsim::runtime::SampledExecutionTime;
+using bitsim::runtime::UniformExecutionTime;
 using bitsim::runtime::SchedulingPolicy;
 using bitsim::runtime::StackReport;
 using bitsim::runtime::StackSimulation;
+using bitsim::runtime::StackSimulationOptions;
+using bitsim::runtime::TaskState;
 using bitsim::runtime::TaskBase;
 using bitsim::runtime::TaskConfig;
 using bitsim::runtime::TaskContextBase;
@@ -37,7 +44,7 @@ using bitsim::runtime::TraceEventType;
 
 const std::string CORE = "core0";
 
-TaskConfig periodic(const std::string &name, real_t period, real_t execution, int priority,
+TaskConfig periodic(const std::string &name, real_t period, real_t execution, bitsim::int_t priority,
                     real_t offset = 0.0,
                     SchedulingPolicy policy = SchedulingPolicy::FIFO)
 {
@@ -48,7 +55,7 @@ TaskConfig periodic(const std::string &name, real_t period, real_t execution, in
     config.offset = offset;
     config.priority = priority;
     config.policy = policy;
-    config.execution = ExecutionTime::constant(execution);
+    config.execution = std::make_shared<ConstantExecutionTime>(execution);
     return config;
 }
 
@@ -108,14 +115,14 @@ class RecordingTask final : public TaskBase
 
 TEST(TestExecutionTime, ConstantUniformNormalAndSamples)
 {
-    ExecutionTime::generator_type generator(7);
+    ExecutionTimeBase::generator_type generator(7);
 
-    auto constant = ExecutionTime::constant(0.002);
+    ConstantExecutionTime constant(0.002);
     EXPECT_DOUBLE_EQ(constant.draw(generator), 0.002);
     EXPECT_DOUBLE_EQ(constant.min(), 0.002);
     EXPECT_DOUBLE_EQ(constant.max(), 0.002);
 
-    auto uniform = ExecutionTime::uniform(0.001, 0.003);
+    UniformExecutionTime uniform(0.001, 0.003);
     std::vector<real_t> draws;
     for (int i = 0; i < 1000; ++i)
     {
@@ -126,7 +133,7 @@ TEST(TestExecutionTime, ConstantUniformNormalAndSamples)
     EXPECT_NE(draws[0], draws[1]);
 
     // Clipped: a mean at the lower bound puts about half the draws on it
-    auto normal = ExecutionTime::normal(0.001, 0.0005, 0.001, 0.002);
+    NormalExecutionTime normal(0.001, 0.0005, 0.001, 0.002);
     uint_t n_clipped = 0;
     for (int i = 0; i < 1000; ++i)
     {
@@ -138,7 +145,7 @@ TEST(TestExecutionTime, ConstantUniformNormalAndSamples)
     EXPECT_GT(n_clipped, 400u);
     EXPECT_LT(n_clipped, 600u);
 
-    auto samples = ExecutionTime::samples({0.003, 0.001, 0.002});
+    SampledExecutionTime samples({0.003, 0.001, 0.002});
     EXPECT_DOUBLE_EQ(samples.min(), 0.001);
     EXPECT_DOUBLE_EQ(samples.max(), 0.003);
     EXPECT_DOUBLE_EQ(samples.draw(generator), 0.003);
@@ -147,14 +154,114 @@ TEST(TestExecutionTime, ConstantUniformNormalAndSamples)
     EXPECT_DOUBLE_EQ(samples.draw(generator), 0.003);
 }
 
+// Bounds that are equal leave one time to draw
+TEST(TestExecutionTime, EqualBoundsGiveThatTime)
+{
+    ExecutionTimeBase::generator_type generator(7);
+    UniformExecutionTime uniform(0.002, 0.002);
+    NormalExecutionTime normal(0.002, 0.001, 0.002, 0.002);
+    SampledExecutionTime samples({0.002, 0.002});
+    for (int i = 0; i < 3; ++i)
+    {
+        EXPECT_DOUBLE_EQ(uniform.draw(generator), 0.002);
+        EXPECT_DOUBLE_EQ(normal.draw(generator), 0.002);
+        EXPECT_DOUBLE_EQ(samples.draw(generator), 0.002);
+    }
+}
+
 TEST(TestExecutionTime, RejectsWhatCannotBe)
 {
-    EXPECT_THROW(ExecutionTime::constant(-0.001), std::invalid_argument);
-    EXPECT_THROW(ExecutionTime::uniform(0.002, 0.001), std::invalid_argument);
-    EXPECT_THROW(ExecutionTime::normal(0.001, -1.0, 0.0, 0.002), std::invalid_argument);
-    EXPECT_THROW(ExecutionTime::normal(0.003, 0.001, 0.0, 0.002), std::invalid_argument);
-    EXPECT_THROW(ExecutionTime::samples({}), std::invalid_argument);
-    EXPECT_THROW(ExecutionTime::samples({0.001, -0.001}), std::invalid_argument);
+    EXPECT_THROW(ConstantExecutionTime(-0.001), std::invalid_argument);
+    EXPECT_THROW(UniformExecutionTime(0.002, 0.001), std::invalid_argument);
+    EXPECT_THROW(NormalExecutionTime(0.001, -1.0, 0.0, 0.002), std::invalid_argument);
+    EXPECT_THROW(NormalExecutionTime(0.003, 0.001, 0.0, 0.002), std::invalid_argument);
+    EXPECT_THROW(SampledExecutionTime({}), std::invalid_argument);
+    EXPECT_THROW(SampledExecutionTime({0.001, -0.001}), std::invalid_argument);
+}
+
+TEST(TestExecutionTime, BuildsTheModelsFromJson)
+{
+    using json = ExecutionTimeBase::json;
+    ExecutionTimeBase::generator_type generator(7);
+
+    const auto constant = ExecutionTimeBase::create(json::parse(R"({"constant": 0.002})"));
+    EXPECT_NE(std::dynamic_pointer_cast<ConstantExecutionTime>(constant), nullptr);
+    EXPECT_DOUBLE_EQ(constant->draw(generator), 0.002);
+
+    const auto uniform = ExecutionTimeBase::create(json::parse(R"({"uniform": [0.001, 0.003]})"));
+    EXPECT_NE(std::dynamic_pointer_cast<UniformExecutionTime>(uniform), nullptr);
+    EXPECT_DOUBLE_EQ(uniform->min(), 0.001);
+    EXPECT_DOUBLE_EQ(uniform->max(), 0.003);
+
+    const auto normal = ExecutionTimeBase::create(
+        json::parse(R"({"normal": {"mean": 0.08, "std_dev": 0.02, "min": 0.0, "max": 0.2}})"));
+    const auto as_normal = std::dynamic_pointer_cast<NormalExecutionTime>(normal);
+    ASSERT_NE(as_normal, nullptr);
+    EXPECT_DOUBLE_EQ(as_normal->mean(), 0.08);
+    EXPECT_DOUBLE_EQ(as_normal->std_dev(), 0.02);
+
+    const auto samples = ExecutionTimeBase::create(json::parse(R"({"samples": [0.003, 0.001]})"));
+    EXPECT_DOUBLE_EQ(samples->draw(generator), 0.003);
+    EXPECT_DOUBLE_EQ(samples->draw(generator), 0.001);
+
+    // Not one key; a name with no model; parameters of the wrong shape or values
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"({})")), std::invalid_argument);
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"({"constant": 1, "uniform": [0, 1]})")),
+                 std::invalid_argument);
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"([0.001])")), std::invalid_argument);
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"({"gamma": [2, 3]})")),
+                 std::invalid_argument);
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"({"uniform": [0.001]})")),
+                 std::invalid_argument);
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"({"uniform": "fast"})")),
+                 std::invalid_argument);
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"({"normal": {"mean": 0.08}})")),
+                 std::invalid_argument);
+    EXPECT_THROW(ExecutionTimeBase::create(json::parse(R"({"constant": -1})")),
+                 std::invalid_argument);
+}
+
+// A model of one's own: every other job takes twice as long
+namespace
+{
+class AlternatingExecutionTime final : public ExecutionTimeBase
+{
+  public:
+    explicit AlternatingExecutionTime(real_t time) : ExecutionTimeBase(time, 2.0 * time) {}
+
+    real_t draw(generator_type &) override
+    {
+        long_ = !long_;
+        return long_ ? max() : min();
+    }
+
+  private:
+    bool long_{true};
+};
+} // namespace
+
+TEST(TestExecutionTime, ClientsRegisterModelsOfTheirOwn)
+{
+    using json = ExecutionTimeBase::json;
+    EXPECT_FALSE(ExecutionTimeBase::is_registered("alternating"));
+    ExecutionTimeBase::register_type("alternating", [](const json &parameters)
+                                     { return std::make_shared<AlternatingExecutionTime>(
+                                           parameters.get<real_t>()); });
+    EXPECT_TRUE(ExecutionTimeBase::is_registered("alternating"));
+    EXPECT_THROW(ExecutionTimeBase::register_type("", nullptr), std::invalid_argument);
+
+    auto sim = one_core();
+    auto config = periodic("a", 1.0, 0.0, 1);
+    config.execution = ExecutionTimeBase::create(json::parse(R"({"alternating": 0.1})"));
+    sim.add_task(config);
+    const auto report = sim.run(3.5);
+
+    const auto &responses = report.task("a").response_times;
+    ASSERT_EQ(responses.size(), 4u);
+    EXPECT_DOUBLE_EQ(responses[0], 0.1);
+    EXPECT_DOUBLE_EQ(responses[1], 0.2);
+    EXPECT_DOUBLE_EQ(responses[2], 0.1);
+    EXPECT_DOUBLE_EQ(responses[3], 0.2);
 }
 
 TEST(TestStackSimulation, OneTaskRunsAtEachRelease)
@@ -369,12 +476,12 @@ TEST(TestStackSimulation, TheSameSeedGivesTheSameRun)
 {
     const auto run = [](uint_t seed)
     {
-        StackSimulation sim({seed, true});
+        StackSimulation sim(StackSimulationOptions{seed, true});
         sim.add_core({CORE});
         auto a = periodic("a", 0.01, 0.0, 2);
-        a.execution = ExecutionTime::uniform(0.001, 0.004);
+        a.execution = std::make_shared<UniformExecutionTime>(0.001, 0.004);
         auto b = periodic("b", 0.02, 0.0, 1);
-        b.execution = ExecutionTime::normal(0.008, 0.002, 0.004, 0.012);
+        b.execution = std::make_shared<NormalExecutionTime>(0.008, 0.002, 0.004, 0.012);
         sim.add_task(a);
         sim.add_task(b);
         return sim.run(1.0);
@@ -428,13 +535,14 @@ TEST(TestStackSimulation, RunningInStepsIsRunningAtOnce)
 
 TEST(TestStackSimulation, WithoutATraceTheStatisticsStay)
 {
-    StackSimulation sim({42, false});
+    StackSimulation sim(StackSimulationOptions{42, false});
     sim.add_core({CORE});
     sim.add_task(periodic("a", 0.01, 0.002, 1));
     const auto report = sim.run(0.1);
 
     EXPECT_TRUE(report.trace.empty());
     EXPECT_EQ(report.task("a").n_finished, 10u);
+    EXPECT_THROW(report.timeline("a"), std::logic_error);
 }
 
 TEST(TestStackSimulation, RejectsWhatCannotBe)
@@ -453,6 +561,9 @@ TEST(TestStackSimulation, RejectsWhatCannotBe)
     EXPECT_THROW(sim.add_task(periodic("a", 0.01, 0.001, 0)), std::invalid_argument);
     EXPECT_THROW(sim.add_task(periodic("a", 0.01, 0.001, 100)), std::invalid_argument);
     EXPECT_THROW(sim.add_task(periodic("a", 0.01, 0.001, 1, -1.0)), std::invalid_argument);
+    auto no_model = periodic("b", 0.01, 0.001, 1);
+    no_model.execution = nullptr;
+    EXPECT_THROW(sim.add_task(no_model), std::invalid_argument);
     sim.add_task(periodic("a", 0.01, 0.001, 1));
     EXPECT_THROW(sim.add_task(periodic("a", 0.01, 0.001, 1)), std::invalid_argument);
 
@@ -460,6 +571,48 @@ TEST(TestStackSimulation, RejectsWhatCannotBe)
     EXPECT_THROW(sim.add_task(periodic("b", 0.01, 0.001, 1)), std::logic_error);
     EXPECT_THROW(sim.add_core({"core1"}), std::logic_error);
     EXPECT_THROW(sim.run_until(0.04), std::invalid_argument);
+}
+
+// low runs 0 - 1, is preempted by high until 2, finishes at 5, and sleeps until 10
+TEST(TestStackReport, TheStatesOfATasksThread)
+{
+    auto sim = one_core();
+    sim.add_task(periodic("low", 10.0, 4.0, 1, 0.0));
+    sim.add_task(periodic("high", 10.0, 1.0, 2, 1.0));
+    const auto report = sim.run(9.0);
+
+    const auto low = report.timeline("low");
+    const std::vector<std::pair<real_t, TaskState>> expected{{0.0, TaskState::RUNNING},
+                                                             {1.0, TaskState::READY},
+                                                             {2.0, TaskState::RUNNING},
+                                                             {5.0, TaskState::SLEEPING}};
+    ASSERT_EQ(low.size(), expected.size());
+    for (std::size_t i = 0; i < expected.size(); ++i)
+    {
+        EXPECT_DOUBLE_EQ(low[i].time, expected[i].first) << i;
+        EXPECT_EQ(low[i].state, expected[i].second) << i;
+    }
+
+    EXPECT_EQ(report.state_at("high", 0.5), TaskState::SLEEPING);
+    EXPECT_EQ(report.state_at("high", 1.0), TaskState::RUNNING);
+    EXPECT_EQ(report.state_at("low", 1.5), TaskState::READY);
+    EXPECT_EQ(report.state_at("low", 2.0), TaskState::RUNNING);
+    EXPECT_EQ(report.state_at("low", 7.0), TaskState::SLEEPING);
+    EXPECT_EQ(bitsim::runtime::to_string(TaskState::READY), "ready");
+    EXPECT_THROW(report.timeline("nobody"), std::out_of_range);
+}
+
+// A task's jobs pile up: it stays ready between them, and never sleeps
+TEST(TestStackReport, AThreadWithJobsWaitingDoesNotSleep)
+{
+    auto sim = one_core();
+    sim.add_task(periodic("slow", 1.0, 1.5, 1));
+    const auto report = sim.run(3.0);
+
+    for (const auto &change : report.timeline("slow"))
+    {
+        EXPECT_TRUE(change.time == 0.0 || change.state != TaskState::SLEEPING) << change.time;
+    }
 }
 
 TEST(TestStackReport, WritesTheTraceAndASummary)
@@ -470,7 +623,7 @@ TEST(TestStackReport, WritesTheTraceAndASummary)
     const auto report = sim.run(0.2);
 
     const auto file = std::filesystem::temp_directory_path() / "bitsim_test_stack_trace.csv";
-    report.write_trace(file.string());
+    report.write_trace(file);
     std::ifstream in(file);
     std::string header;
     std::getline(in, header);

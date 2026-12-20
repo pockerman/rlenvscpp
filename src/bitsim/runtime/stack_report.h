@@ -3,6 +3,7 @@
 
 #include "bitsim/bitsim_types.h"
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,36 @@ enum class TraceEventType
 /// @return The name of the event, as in the trace's CSV file: "release", "start", ...
 ///
 std::string to_string(TraceEventType type);
+
+///
+/// @ingroup bitsim_runtime
+/// @brief What a task's thread is doing, as Linux sees a thread
+///
+enum class TaskState
+{
+    /// @brief No job to do: the thread waits for its next release (Linux: sleeping)
+    SLEEPING,
+    /// @brief A job released and waiting for the core (Linux: runnable)
+    READY,
+    /// @brief On the core
+    RUNNING
+};
+
+///
+/// @ingroup bitsim_runtime
+/// @return The name of the state: "sleeping", "ready", "running"
+///
+std::string to_string(TaskState state);
+
+///
+/// @ingroup bitsim_runtime
+/// @brief From the time on [s], a task's thread was in the state
+///
+struct StateChange
+{
+    real_t time{0.0};
+    TaskState state{TaskState::SLEEPING};
+};
 
 ///
 /// @ingroup bitsim_runtime
@@ -135,10 +166,25 @@ struct StackReport
     real_t load(const std::string &core) const;
 
     ///
+    /// @brief The states a task's thread went through, in order, from the trace: sleeping from 0,
+    /// then a change at every release, start, preemption, resumption and finish that changed it.
+    /// Deadline misses are in the trace, not here: they are not a state
+    /// @throws std::out_of_range for a task the simulation does not have
+    /// @throws std::logic_error if the simulation kept no trace
+    ///
+    std::vector<StateChange> timeline(const std::string &task) const;
+
+    ///
+    /// @brief The state of a task's thread at the time t [s]: after every change at t
+    /// @throws as timeline()
+    ///
+    TaskState state_at(const std::string &task, real_t t) const;
+
+    ///
     /// @brief Write the trace to a CSV file: time [s], event, task, job, core
     /// @throws std::runtime_error if the file cannot be written
     ///
-    void write_trace(const std::string &filename) const;
+    void write_trace(const std::filesystem::path &filename) const;
 
     ///
     /// @brief A table of the tasks and cores, to print

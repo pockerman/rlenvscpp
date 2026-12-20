@@ -1,6 +1,7 @@
 #include "bitsim/runtime/stack_report.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iomanip>
@@ -15,22 +16,17 @@ namespace runtime
 
 std::string to_string(TraceEventType type)
 {
-    switch (type)
-    {
-    case TraceEventType::RELEASE:
-        return "release";
-    case TraceEventType::START:
-        return "start";
-    case TraceEventType::PREEMPT:
-        return "preempt";
-    case TraceEventType::RESUME:
-        return "resume";
-    case TraceEventType::FINISH:
-        return "finish";
-    case TraceEventType::DEADLINE_MISS:
-    default:
-        return "deadline_miss";
-    }
+    // In the order of TraceEventType
+    static const std::array<std::string, 6> names{"release", "start",  "preempt",
+                                                  "resume",  "finish", "deadline_miss"};
+    return names.at(static_cast<uint_t>(type));
+}
+
+std::string to_string(TaskState state)
+{
+    // In the order of TaskState
+    static const std::array<std::string, 3> names{"sleeping", "ready", "running"};
+    return names.at(static_cast<uint_t>(state));
 }
 
 real_t TaskStats::min_response() const
@@ -61,7 +57,7 @@ real_t TaskStats::response_percentile(real_t p) const
     }
     auto sorted = response_times;
     std::sort(sorted.begin(), sorted.end());
-    const auto rank = static_cast<std::size_t>(
+    const auto rank = static_cast<uint_t>(
         std::ceil(std::clamp(p, 0.0, 1.0) * static_cast<real_t>(sorted.size())));
     return sorted[rank == 0 ? 0 : rank - 1];
 }
@@ -98,13 +94,84 @@ real_t StackReport::load(const std::string &name) const
     return duration > 0.0 ? core(name).busy_time / duration : 0.0;
 }
 
-void StackReport::write_trace(const std::string &filename) const
+std::vector<StateChange> StackReport::timeline(const std::string &name) const
 {
-    // Times to the nanosecond, the simulation's resolution
+    task(name);
+    if (trace.empty() && duration > 0.0)
+    {
+        throw std::logic_error("StackReport: the simulation kept no trace to make a timeline from");
+    }
+    std::vector<StateChange> changes{{0.0, TaskState::SLEEPING}};
+    uint_t n_pending = 0;
+    const auto change = [&](real_t time, TaskState state)
+    {
+        if (changes.back().state == state)
+        {
+            return;
+        }
+        if (changes.back().time == time)
+        {
+            changes.back().state = state;
+        }
+        else
+        {
+            changes.push_back({time, state});
+        }
+    };
+    for (const auto &event : trace)
+    {
+        if (event.task != name)
+        {
+            continue;
+        }
+        switch (event.type)
+        {
+        case TraceEventType::RELEASE:
+            if (n_pending++ == 0)
+            {
+                change(event.time, TaskState::READY);
+            }
+            break;
+        case TraceEventType::START:
+        case TraceEventType::RESUME:
+            change(event.time, TaskState::RUNNING);
+            break;
+        case TraceEventType::PREEMPT:
+            change(event.time, TaskState::READY);
+            break;
+        case TraceEventType::FINISH:
+            change(event.time, --n_pending > 0 ? TaskState::READY : TaskState::SLEEPING);
+            break;
+        case TraceEventType::DEADLINE_MISS:
+        default:
+            break;
+        }
+    }
+    return changes;
+}
+
+TaskState StackReport::state_at(const std::string &name, real_t t) const
+{
+    TaskState state = TaskState::SLEEPING;
+    for (const auto &change : timeline(name))
+    {
+        if (change.time > t)
+        {
+            break;
+        }
+        state = change.state;
+    }
+    return state;
+}
+
+void StackReport::write_trace(const std::filesystem::path &filename) const
+{
+    // A plain stream, to the nanosecond, the simulation's resolution, until CSVWriter can: see
+    // issue #406
     std::ofstream file(filename);
     if (!file)
     {
-        throw std::runtime_error("StackReport: cannot write " + filename);
+        throw std::runtime_error("StackReport: cannot write " + filename.string());
     }
     file << "time,event,task,job,core\n" << std::fixed << std::setprecision(9);
     for (const auto &event : trace)

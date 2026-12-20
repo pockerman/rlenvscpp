@@ -2,7 +2,8 @@
 #define BITSIM_RUNTIME_STACK_SIMULATION_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/execution_time.h"
+#include "bitsim/runtime/execution_time_base.h"
+#include "bitsim/runtime/execution_time_models.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
 
@@ -35,8 +36,8 @@ enum class SchedulingPolicy
 /// @ingroup bitsim_runtime
 /// @brief The lowest and the highest real-time priority, as in Linux
 ///
-inline constexpr int MIN_PRIORITY = 1;
-inline constexpr int MAX_PRIORITY = 99;
+inline constexpr int_t MIN_PRIORITY = 1;
+inline constexpr int_t MAX_PRIORITY = 99;
 
 ///
 /// @ingroup bitsim_runtime
@@ -76,10 +77,23 @@ struct TaskConfig
     SchedulingPolicy policy{SchedulingPolicy::FIFO};
 
     /// @brief From MIN_PRIORITY to MAX_PRIORITY; the higher, the more urgent
-    int priority{MIN_PRIORITY};
+    int_t priority{MIN_PRIORITY};
 
-    /// @brief How long a job computes
-    ExecutionTime execution{ExecutionTime::constant(0.0)};
+    /// @brief How long a job computes; built in C++ or from JSON with ExecutionTimeBase::create()
+    std::shared_ptr<ExecutionTimeBase> execution{std::make_shared<ConstantExecutionTime>(0.0)};
+};
+
+///
+/// @ingroup bitsim_runtime
+/// @brief How a StackSimulation runs
+///
+struct StackSimulationOptions
+{
+    /// @brief The seed of the execution times
+    uint_t seed{42};
+
+    /// @brief Keep a trace of every event; without it only the statistics are kept
+    bool trace{true};
 };
 
 ///
@@ -108,17 +122,7 @@ struct TaskConfig
 class StackSimulation
 {
   public:
-    struct Options
-    {
-        /// @brief The seed of the execution times
-        uint_t seed{42};
-
-        /// @brief Keep a trace of every event; without it only the statistics are kept
-        bool trace{true};
-    };
-
-    explicit StackSimulation(const Options &options);
-    StackSimulation();
+    explicit StackSimulation(const StackSimulationOptions &options = {});
     ~StackSimulation();
 
     StackSimulation(const StackSimulation &) = delete;

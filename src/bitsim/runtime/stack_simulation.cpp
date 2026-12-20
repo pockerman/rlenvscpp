@@ -1,5 +1,6 @@
 #include "bitsim/runtime/stack_simulation.h"
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <deque>
@@ -30,13 +31,15 @@ Time to_time(real_t seconds) { return static_cast<Time>(std::llround(seconds * N
 real_t to_seconds(Time time) { return static_cast<real_t>(time) / NANOSECONDS; }
 
 // What can happen at a time, in the order it is handled when several happen at once
-enum class EventKind
+enum class EventKind : uint_t
 {
     FINISH,
     SLICE_END,
     DEADLINE,
     RELEASE
 };
+
+constexpr uint_t N_EVENT_KINDS = 4;
 
 struct Event
 {
@@ -45,7 +48,7 @@ struct Event
     // the order events were queued in, so that equal times are always handled in the same order
     uint_t sequence;
     // the core of a FINISH or SLICE_END, the task of a DEADLINE or RELEASE
-    std::size_t index;
+    uint_t index;
     // the core's dispatch of a FINISH or SLICE_END, the job of a DEADLINE or RELEASE
     uint_t value;
 
@@ -53,6 +56,33 @@ struct Event
     {
         return std::tie(time, kind, sequence) > std::tie(other.time, other.kind, other.sequence);
     }
+};
+
+// The events to come, the earliest first
+class EventQueue
+{
+  public:
+    void push(Time time, EventKind kind, uint_t index, uint_t value)
+    {
+        events_.push({time, kind, n_pushed_++, index, value});
+    }
+
+    bool empty() const noexcept { return events_.empty(); }
+
+    // The time of the next event; call only when not empty
+    Time next_time() const { return events_.top().time; }
+
+    // Take the next event out of the queue
+    Event pop()
+    {
+        const Event event = events_.top();
+        events_.pop();
+        return event;
+    }
+
+  private:
+    std::priority_queue<Event, std::vector<Event>, std::greater<Event>> events_;
+    uint_t n_pushed_{0};
 };
 
 struct Job
@@ -63,12 +93,42 @@ struct Job
     bool started{false};
 };
 
+struct Core
+{
+    explicit Core(const CoreConfig &config)
+        : config(config), slice(to_time(config.round_robin_slice))
+    {
+        stats.name = config.name;
+    }
+
+    CoreConfig config;
+    Time slice;
+    // the ready threads that do not run, by priority, the highest first
+    std::map<int_t, std::deque<uint_t>, std::greater<int_t>> ready;
+    std::optional<uint_t> running;
+    // when the running thread got the core, or when its time on it was last counted
+    Time segment_start{0};
+    // counts the core's dispatches; a FINISH or SLICE_END of an older one is out of date
+    uint_t dispatch{0};
+    std::optional<uint_t> last_ran;
+    CoreStats stats;
+};
+
 // A task, and the thread it runs on
 struct Thread
 {
+    Thread(const TaskConfig &config, std::shared_ptr<TaskBase> code, uint_t core, Time slice)
+        : config(config), code(std::move(code)), core(core), period(to_time(config.period)),
+          offset(to_time(config.offset)),
+          deadline(config.deadline == 0.0 ? period : to_time(config.deadline)), slice_left(slice)
+    {
+        stats.name = config.name;
+        stats.core = config.core;
+    }
+
     TaskConfig config;
     std::shared_ptr<TaskBase> code;
-    std::size_t core;
+    uint_t core;
     Time period;
     Time offset;
     Time deadline;
@@ -77,21 +137,6 @@ struct Thread
     // what is left of a ROUND_ROBIN thread's slice
     Time slice_left;
     TaskStats stats;
-};
-
-struct Core
-{
-    CoreConfig config;
-    Time slice;
-    // the ready threads that do not run, by priority, the highest first
-    std::map<int, std::deque<std::size_t>, std::greater<int>> ready;
-    std::optional<std::size_t> running;
-    // when the running thread got the core, or when its time on it was last counted
-    Time segment_start{0};
-    // counts the core's dispatches; a FINISH or SLICE_END of an older one is out of date
-    uint_t dispatch{0};
-    std::optional<std::size_t> last_ran;
-    CoreStats stats;
 };
 
 class Context final : public TaskContextBase
@@ -114,38 +159,111 @@ class Context final : public TaskContextBase
     const std::string &name_;
 };
 
+void check_core(const CoreConfig &config, const std::vector<Core> &cores)
+{
+    if (config.name.empty())
+    {
+        throw std::invalid_argument("StackSimulation: a core needs a name");
+    }
+    for (const auto &core : cores)
+    {
+        if (core.config.name == config.name)
+        {
+            throw std::invalid_argument("StackSimulation: two cores named " + config.name);
+        }
+    }
+    if (to_time(config.round_robin_slice) <= 0)
+    {
+        throw std::invalid_argument("StackSimulation: the round-robin slice of core " +
+                                    config.name + " must be positive");
+    }
+}
+
+// Checks a task, and returns the index of its core
+uint_t check_task(const TaskConfig &config, const std::vector<Core> &cores,
+                  const std::vector<Thread> &threads)
+{
+    const auto fail = [&](const std::string &what)
+    { throw std::invalid_argument("StackSimulation: task " + config.name + " " + what); };
+
+    if (config.name.empty())
+    {
+        throw std::invalid_argument("StackSimulation: a task needs a name");
+    }
+    for (const auto &thread : threads)
+    {
+        if (thread.config.name == config.name)
+        {
+            fail("is there twice");
+        }
+    }
+    if (to_time(config.period) <= 0)
+    {
+        fail("needs a positive period");
+    }
+    if (to_time(config.offset) < 0 || to_time(config.deadline) < 0)
+    {
+        fail("has a negative offset or deadline");
+    }
+    if (config.priority < MIN_PRIORITY || config.priority > MAX_PRIORITY)
+    {
+        fail("has a priority that is not from 1 to 99");
+    }
+    if (!config.execution)
+    {
+        fail("has no execution time model");
+    }
+    for (uint_t i = 0; i < cores.size(); ++i)
+    {
+        if (cores[i].config.name == config.core)
+        {
+            return i;
+        }
+    }
+    fail("is on core " + config.core + ", which the simulation does not have");
+    return 0;
+}
+
 } // namespace
 
 struct StackSimulation::Impl
 {
-    explicit Impl(const Options &options) : options(options), generator(options.seed) {}
+    explicit Impl(const StackSimulationOptions &options) : options(options), generator(options.seed)
+    {
+    }
 
+    void check_not_started() const;
     void start();
     void handle(const Event &event);
-    void release(std::size_t task, uint_t job);
-    void check_deadline(std::size_t task, uint_t job);
-    void finish(std::size_t core);
-    void end_slice(std::size_t core);
-    void dispatch(std::size_t core);
-    void run_on(std::size_t core, std::size_t thread);
+    void release(const Event &event);
+    void check_deadline(const Event &event);
+    void finish(const Event &event);
+    void end_slice(const Event &event);
+    void dispatch(uint_t core);
+    void run_on(uint_t core, uint_t thread);
     void count_time(Core &core);
-    void push(Time time, EventKind kind, std::size_t index, uint_t value);
     void record(TraceEventType type, const Thread &thread, uint_t job);
 
-    Options options;
-    ExecutionTime::generator_type generator;
+    // The handlers of the events, in the order of EventKind
+    static constexpr std::array<void (Impl::*)(const Event &), N_EVENT_KINDS> HANDLERS{
+        &Impl::finish, &Impl::end_slice, &Impl::check_deadline, &Impl::release};
+
+    StackSimulationOptions options;
+    ExecutionTimeBase::generator_type generator;
     std::vector<Core> cores;
     std::vector<Thread> threads;
-    std::priority_queue<Event, std::vector<Event>, std::greater<Event>> events;
-    uint_t n_queued{0};
+    EventQueue events;
     Time now{0};
     bool started{false};
     std::vector<TraceEvent> trace;
 };
 
-void StackSimulation::Impl::push(Time time, EventKind kind, std::size_t index, uint_t value)
+void StackSimulation::Impl::check_not_started() const
 {
-    events.push({time, kind, n_queued++, index, value});
+    if (started)
+    {
+        throw std::logic_error("StackSimulation: cores and tasks are added before it starts");
+    }
 }
 
 void StackSimulation::Impl::record(TraceEventType type, const Thread &thread, uint_t job)
@@ -160,7 +278,7 @@ void StackSimulation::Impl::record(TraceEventType type, const Thread &thread, ui
 void StackSimulation::Impl::start()
 {
     started = true;
-    for (std::size_t i = 0; i < threads.size(); ++i)
+    for (uint_t i = 0; i < threads.size(); ++i)
     {
         auto &thread = threads[i];
         if (thread.code)
@@ -168,48 +286,29 @@ void StackSimulation::Impl::start()
             Context context(now, 0, thread.offset, thread.config.name);
             thread.code->setup(context);
         }
-        push(thread.offset, EventKind::RELEASE, i, 0);
+        events.push(thread.offset, EventKind::RELEASE, i, 0);
     }
 }
 
 void StackSimulation::Impl::handle(const Event &event)
 {
-    switch (event.kind)
-    {
-    case EventKind::FINISH:
-        if (event.value == cores[event.index].dispatch)
-        {
-            finish(event.index);
-        }
-        break;
-    case EventKind::SLICE_END:
-        if (event.value == cores[event.index].dispatch)
-        {
-            end_slice(event.index);
-        }
-        break;
-    case EventKind::DEADLINE:
-        check_deadline(event.index, event.value);
-        break;
-    case EventKind::RELEASE:
-    default:
-        release(event.index, event.value);
-        break;
-    }
+    (this->*HANDLERS[static_cast<uint_t>(event.kind)])(event);
 }
 
-void StackSimulation::Impl::release(std::size_t index, uint_t job)
+void StackSimulation::Impl::release(const Event &event)
 {
+    const uint_t index = event.index;
+    const uint_t job = event.value;
     auto &thread = threads[index];
-    const Time execution = to_time(thread.config.execution.draw(generator));
+    const Time execution = to_time(thread.config.execution->draw(generator));
     const bool asleep = thread.jobs.empty();
     thread.jobs.push_back({job, now, execution});
     ++thread.stats.n_released;
     record(TraceEventType::RELEASE, thread, job);
 
-    push(now + thread.deadline, EventKind::DEADLINE, index, job);
-    push(thread.offset + static_cast<Time>(job + 1) * thread.period, EventKind::RELEASE, index,
-         job + 1);
+    events.push(now + thread.deadline, EventKind::DEADLINE, index, job);
+    events.push(thread.offset + static_cast<Time>(job + 1) * thread.period, EventKind::RELEASE,
+                index, job + 1);
 
     // A sleeping thread wakes up behind the ready threads of its priority
     if (asleep)
@@ -218,20 +317,24 @@ void StackSimulation::Impl::release(std::size_t index, uint_t job)
     }
 }
 
-void StackSimulation::Impl::check_deadline(std::size_t index, uint_t job)
+void StackSimulation::Impl::check_deadline(const Event &event)
 {
     // A task's jobs finish in the order they were released
-    auto &thread = threads[index];
-    if (job >= thread.stats.n_finished)
+    auto &thread = threads[event.index];
+    if (event.value >= thread.stats.n_finished)
     {
         ++thread.stats.n_deadline_misses;
-        record(TraceEventType::DEADLINE_MISS, thread, job);
+        record(TraceEventType::DEADLINE_MISS, thread, event.value);
     }
 }
 
-void StackSimulation::Impl::finish(std::size_t index)
+void StackSimulation::Impl::finish(const Event &event)
 {
-    auto &core = cores[index];
+    auto &core = cores[event.index];
+    if (event.value != core.dispatch)
+    {
+        return; // the job was preempted before this time
+    }
     auto &thread = threads[*core.running];
     const auto job = thread.jobs.front();
     thread.jobs.pop_front();
@@ -242,7 +345,7 @@ void StackSimulation::Impl::finish(std::size_t index)
     if (!thread.jobs.empty())
     {
         // The next job is already released: the thread goes on with it
-        run_on(index, *core.running);
+        run_on(event.index, *core.running);
         return;
     }
     // The thread sleeps until its next release
@@ -251,17 +354,21 @@ void StackSimulation::Impl::finish(std::size_t index)
     ++core.dispatch;
 }
 
-void StackSimulation::Impl::end_slice(std::size_t index)
+void StackSimulation::Impl::end_slice(const Event &event)
 {
-    auto &core = cores[index];
-    const std::size_t running = *core.running;
+    auto &core = cores[event.index];
+    if (event.value != core.dispatch)
+    {
+        return; // the thread was preempted before this time
+    }
+    const uint_t running = *core.running;
     auto &thread = threads[running];
     thread.slice_left = core.slice;
     auto &equals = core.ready[thread.config.priority];
     if (equals.empty())
     {
         // No one to take turns with: a new slice
-        run_on(index, running);
+        run_on(event.index, running);
         return;
     }
     // Behind the threads of equal priority
@@ -271,7 +378,7 @@ void StackSimulation::Impl::end_slice(std::size_t index)
     ++core.dispatch;
 }
 
-void StackSimulation::Impl::dispatch(std::size_t index)
+void StackSimulation::Impl::dispatch(uint_t index)
 {
     auto &core = cores[index];
     while (!core.ready.empty() && core.ready.begin()->second.empty())
@@ -282,7 +389,7 @@ void StackSimulation::Impl::dispatch(std::size_t index)
     {
         return;
     }
-    const int highest = core.ready.begin()->first;
+    const int_t highest = core.ready.begin()->first;
     if (core.running)
     {
         auto &thread = threads[*core.running];
@@ -296,12 +403,12 @@ void StackSimulation::Impl::dispatch(std::size_t index)
         core.running.reset();
     }
     auto &queue = core.ready.begin()->second;
-    const std::size_t next = queue.front();
+    const uint_t next = queue.front();
     queue.pop_front();
     run_on(index, next);
 }
 
-void StackSimulation::Impl::run_on(std::size_t index, std::size_t thread_index)
+void StackSimulation::Impl::run_on(uint_t index, uint_t thread_index)
 {
     auto &core = cores[index];
     auto &thread = threads[thread_index];
@@ -332,10 +439,10 @@ void StackSimulation::Impl::run_on(std::size_t index, std::size_t thread_index)
         record(TraceEventType::RESUME, thread, job.number);
     }
 
-    push(now + job.remaining, EventKind::FINISH, index, core.dispatch);
+    events.push(now + job.remaining, EventKind::FINISH, index, core.dispatch);
     if (thread.config.policy == SchedulingPolicy::ROUND_ROBIN && thread.slice_left < job.remaining)
     {
-        push(now + thread.slice_left, EventKind::SLICE_END, index, core.dispatch);
+        events.push(now + thread.slice_left, EventKind::SLICE_END, index, core.dispatch);
     }
 }
 
@@ -354,9 +461,10 @@ void StackSimulation::Impl::count_time(Core &core)
     core.segment_start = now;
 }
 
-StackSimulation::StackSimulation(const Options &options) : impl_(std::make_unique<Impl>(options)) {}
-
-StackSimulation::StackSimulation() : StackSimulation(Options{}) {}
+StackSimulation::StackSimulation(const StackSimulationOptions &options)
+    : impl_(std::make_unique<Impl>(options))
+{
+}
 
 StackSimulation::~StackSimulation() = default;
 
@@ -366,89 +474,16 @@ StackSimulation &StackSimulation::operator=(StackSimulation &&) noexcept = defau
 
 void StackSimulation::add_core(const CoreConfig &config)
 {
-    if (impl_->started)
-    {
-        throw std::logic_error("StackSimulation: cores are added before the simulation starts");
-    }
-    if (config.name.empty())
-    {
-        throw std::invalid_argument("StackSimulation: a core needs a name");
-    }
-    for (const auto &core : impl_->cores)
-    {
-        if (core.config.name == config.name)
-        {
-            throw std::invalid_argument("StackSimulation: two cores named " + config.name);
-        }
-    }
-    const Time slice = to_time(config.round_robin_slice);
-    if (slice <= 0)
-    {
-        throw std::invalid_argument("StackSimulation: the round-robin slice of core " +
-                                    config.name + " must be positive");
-    }
-    Core core;
-    core.config = config;
-    core.slice = slice;
-    core.stats.name = config.name;
-    impl_->cores.push_back(std::move(core));
+    impl_->check_not_started();
+    check_core(config, impl_->cores);
+    impl_->cores.emplace_back(config);
 }
 
 void StackSimulation::add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code)
 {
-    if (impl_->started)
-    {
-        throw std::logic_error("StackSimulation: tasks are added before the simulation starts");
-    }
-    if (config.name.empty())
-    {
-        throw std::invalid_argument("StackSimulation: a task needs a name");
-    }
-    for (const auto &thread : impl_->threads)
-    {
-        if (thread.config.name == config.name)
-        {
-            throw std::invalid_argument("StackSimulation: two tasks named " + config.name);
-        }
-    }
-    std::optional<std::size_t> core;
-    for (std::size_t i = 0; i < impl_->cores.size(); ++i)
-    {
-        if (impl_->cores[i].config.name == config.core)
-        {
-            core = i;
-        }
-    }
-    if (!core)
-    {
-        throw std::invalid_argument("StackSimulation: task " + config.name + " is on core " +
-                                    config.core + ", which the simulation does not have");
-    }
-    const Time period = to_time(config.period);
-    const Time offset = to_time(config.offset);
-    const Time deadline = to_time(config.deadline);
-    if (period <= 0)
-    {
-        throw std::invalid_argument("StackSimulation: the period of task " + config.name +
-                                    " must be positive");
-    }
-    if (offset < 0 || deadline < 0)
-    {
-        throw std::invalid_argument("StackSimulation: task " + config.name +
-                                    " has a negative offset or deadline");
-    }
-    if (config.priority < MIN_PRIORITY || config.priority > MAX_PRIORITY)
-    {
-        throw std::invalid_argument("StackSimulation: the priority of task " + config.name +
-                                    " is not from 1 to 99");
-    }
-
-    Thread thread{
-        config, std::move(code),           *core, period, offset, deadline == 0 ? period : deadline,
-        {},     impl_->cores[*core].slice, {}};
-    thread.stats.name = config.name;
-    thread.stats.core = config.core;
-    impl_->threads.push_back(std::move(thread));
+    impl_->check_not_started();
+    const uint_t core = check_task(config, impl_->cores, impl_->threads);
+    impl_->threads.emplace_back(config, std::move(code), core, impl_->cores[core].slice);
 }
 
 void StackSimulation::run_until(real_t t)
@@ -464,20 +499,18 @@ void StackSimulation::run_until(real_t t)
     }
 
     auto &events = impl_->events;
-    while (!events.empty() && events.top().time <= end)
+    while (!events.empty() && events.next_time() <= end)
     {
-        impl_->now = events.top().time;
+        impl_->now = events.next_time();
         for (auto &core : impl_->cores)
         {
             impl_->count_time(core);
         }
-        while (!events.empty() && events.top().time == impl_->now)
+        while (!events.empty() && events.next_time() == impl_->now)
         {
-            const Event event = events.top();
-            events.pop();
-            impl_->handle(event);
+            impl_->handle(events.pop());
         }
-        for (std::size_t i = 0; i < impl_->cores.size(); ++i)
+        for (uint_t i = 0; i < impl_->cores.size(); ++i)
         {
             impl_->dispatch(i);
         }

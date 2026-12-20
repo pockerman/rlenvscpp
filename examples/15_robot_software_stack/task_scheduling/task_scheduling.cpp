@@ -10,8 +10,9 @@
 // 0.5, 2.5 and 44.5 ms. Then with the planner above the controller: the controller waits behind 30
 // ms of planning and misses its deadlines, although the core is no busier.
 //
-// Each run is drawn as a chart of the first 50 ms: a column is 0.5 ms, '#' the task runs, '-' it
-// has a job released and waiting for the core, '.' it has nothing to do, '!' a deadline passed.
+// Each run is drawn as a chart of the first 50 ms from the report's task states: a column is
+// 0.5 ms, '#' the task runs, '-' it is ready, a job released and waiting for the core, '.' it
+// sleeps, with nothing to do, '!' a deadline passed.
 //
 // Usage: task_scheduling [--trace <file>]
 //
@@ -19,14 +20,13 @@
 // and missed deadline, to a CSV file.
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/execution_time.h"
+#include "bitsim/runtime/execution_time_models.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"
 
 #include <cmath>
 #include <iomanip>
 #include <iostream>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -35,10 +35,11 @@ namespace
 
 using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::runtime::ExecutionTime;
+using bitsim::runtime::ConstantExecutionTime;
 using bitsim::runtime::StackReport;
 using bitsim::runtime::StackSimulation;
 using bitsim::runtime::TaskConfig;
+using bitsim::runtime::TaskState;
 using bitsim::runtime::TraceEventType;
 
 const std::string CORE = "core0";
@@ -48,19 +49,19 @@ const real_t CHART_STEP = 0.0005; // [s] a column of the chart
 
 struct Priorities
 {
-    int imu_driver;
-    int controller;
-    int planner;
+    bitsim::int_t imu_driver;
+    bitsim::int_t controller;
+    bitsim::int_t planner;
 };
 
-TaskConfig task(const std::string &name, real_t period, real_t execution, int priority)
+TaskConfig task(const std::string &name, real_t period, real_t execution, bitsim::int_t priority)
 {
     TaskConfig config;
     config.name = name;
     config.core = CORE;
     config.period = period;
     config.priority = priority;
-    config.execution = ExecutionTime::constant(execution);
+    config.execution = std::make_shared<ConstantExecutionTime>(execution);
     return config;
 }
 
@@ -74,73 +75,22 @@ StackReport run(const Priorities &priorities)
     return sim.run(RUN_TIME);
 }
 
-// What a task is doing from a time on
-enum class State
+// When a task missed its deadlines
+std::vector<real_t> misses_of(const StackReport &report, const std::string &task)
 {
-    IDLE,
-    WAITING,
-    RUNNING
-};
-
-// The times a task's state changed, and its deadline misses, from the trace
-struct Timeline
-{
-    std::vector<std::pair<real_t, State>> changes{{0.0, State::IDLE}};
     std::vector<real_t> misses;
-
-    State at(real_t t) const
-    {
-        State state = State::IDLE;
-        for (const auto &[time, next] : changes)
-        {
-            if (time > t)
-            {
-                break;
-            }
-            state = next;
-        }
-        return state;
-    }
-};
-
-std::map<std::string, Timeline> timelines(const StackReport &report)
-{
-    std::map<std::string, Timeline> lines;
-    std::map<std::string, uint_t> n_pending;
     for (const auto &event : report.trace)
     {
-        auto &line = lines[event.task];
-        auto &pending = n_pending[event.task];
-        switch (event.type)
+        if (event.task == task && event.type == TraceEventType::DEADLINE_MISS)
         {
-        case TraceEventType::RELEASE:
-            if (pending++ == 0)
-            {
-                line.changes.emplace_back(event.time, State::WAITING);
-            }
-            break;
-        case TraceEventType::START:
-        case TraceEventType::RESUME:
-            line.changes.emplace_back(event.time, State::RUNNING);
-            break;
-        case TraceEventType::PREEMPT:
-            line.changes.emplace_back(event.time, State::WAITING);
-            break;
-        case TraceEventType::FINISH:
-            line.changes.emplace_back(event.time, --pending > 0 ? State::WAITING : State::IDLE);
-            break;
-        case TraceEventType::DEADLINE_MISS:
-        default:
-            line.misses.push_back(event.time);
-            break;
+            misses.push_back(event.time);
         }
     }
-    return lines;
+    return misses;
 }
 
 void draw_chart(const StackReport &report)
 {
-    const auto lines = timelines(report);
     const auto n_columns = static_cast<int>(std::lround(CHART_END / CHART_STEP));
 
     // A mark every 5 ms
@@ -157,20 +107,20 @@ void draw_chart(const StackReport &report)
 
     for (const auto &name : {"imu_driver", "controller", "planner"})
     {
-        const auto &line = lines.at(name);
+        const auto misses = misses_of(report, name);
         std::cout << std::left << std::setw(13) << name << std::right;
         for (int column = 0; column < n_columns; ++column)
         {
             bool missed = false;
-            for (const real_t time : line.misses)
+            for (const real_t time : misses)
             {
                 missed = missed || column_of(time) == column;
             }
-            const State state = line.at((column + 0.5) * CHART_STEP);
-            std::cout << (missed                    ? '!'
-                          : state == State::RUNNING ? '#'
-                          : state == State::WAITING ? '-'
-                                                    : '.');
+            const TaskState state = report.state_at(name, (column + 0.5) * CHART_STEP);
+            std::cout << (missed                        ? '!'
+                          : state == TaskState::RUNNING ? '#'
+                          : state == TaskState::READY   ? '-'
+                                                        : '.');
         }
         std::cout << '\n';
     }
