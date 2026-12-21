@@ -15,7 +15,8 @@ namespace runtime
 /// @brief A message on a topic: its value, and when the data behind it was produced
 ///
 /// @details T is any type: a sensor's message, such as sensors::IMUMessage, a geometry::Pose, a
-/// control::DiffDriveCommand. The value is shared, not copied, by the subscribers that receive it.
+/// control::DiffDriveVelocityCmd. The value is shared, not copied, by the subscribers that receive
+/// it.
 ///
 template <typename T> struct Message
 {

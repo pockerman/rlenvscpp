@@ -16,7 +16,7 @@
 // Usage: messages_and_clocks
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/infrared_line_follower.h"
+#include "bitsim/control/diff_drive_velocity_cmd.h"
 #include "bitsim/geometry/pose.h"
 #include "bitsim/geometry/rotations.h"
 #include "bitsim/maths/math_utils.h"
@@ -36,7 +36,7 @@ namespace
 {
 
 using bitsim::real_t;
-using bitsim::control::DiffDriveCommand;
+using bitsim::control::DiffDriveVelocityCmd;
 using bitsim::geometry::Pose;
 using bitsim::runtime::ClockConfig;
 using bitsim::runtime::ConstantExecutionTime;
@@ -69,7 +69,7 @@ const real_t TARGET_YAW = 1.0;   // [rad]
 const real_t HEADING_GAIN = 2.0; // [1/s]
 
 // The messages are the library's: an IMUMessage on /imu, a geometry::Pose on /pose and a
-// control::DiffDriveCommand on /cmd_vel
+// control::DiffDriveVelocityCmd on /cmd_vel
 
 // Reads the gyroscope, here a constant turn, and publishes it
 class ImuTask final : public TaskBase
@@ -137,13 +137,13 @@ class ControllerTask final : public TaskBase
 
   private:
     Subscription<Pose> pose_;
-    Publisher<DiffDriveCommand> command_;
+    Publisher<DiffDriveVelocityCmd> command_;
 };
 
 void ControllerTask::setup(TaskContextBase &context)
 {
     pose_ = context.subscribe<Pose>("/pose");
-    command_ = context.advertise<DiffDriveCommand>("/cmd_vel");
+    command_ = context.advertise<DiffDriveVelocityCmd>("/cmd_vel");
 }
 
 void ControllerTask::run(TaskContextBase &context)
@@ -151,7 +151,7 @@ void ControllerTask::run(TaskContextBase &context)
     if (const auto pose = context.latest(pose_))
     {
         const real_t yaw = bitsim::geometry::to_yaw_pitch_roll(pose->value().rotation).yaw;
-        context.publish(command_, DiffDriveCommand{0.0, HEADING_GAIN * (TARGET_YAW - yaw)});
+        context.publish(command_, DiffDriveVelocityCmd{0.0, HEADING_GAIN * (TARGET_YAW - yaw)});
     }
 }
 

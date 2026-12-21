@@ -15,7 +15,7 @@ when it is used.
 | ----- | ---------- | ---- |
 | \ref bitsim::runtime::TaskContextBase "TaskContextBase" `subscribe()`, `advertise()` | a task's topics, set up in its `setup()` | `/imu`, `/pose`, `/cmd_vel` |
 | `take()`, `latest()`, `publish()` | a job reads every queued message, or only the newest, when it starts; what it publishes leaves when it finishes | the estimator takes every sample; the controller and the planner the latest pose |
-| \ref bitsim::runtime::Message "Message" | a value with its **stamp**, the publisher's clock when its job ran, and its **origin**, the true time of the sensor data behind it | the library's own: \ref bitsim::sensors::IMUMessage "IMUMessage", \ref bitsim::geometry::Pose "Pose", \ref bitsim::control::DiffDriveCommand "DiffDriveCommand" |
+| \ref bitsim::runtime::Message "Message" | a value with its **stamp**, the publisher's clock when its job ran, and its **origin**, the true time of the sensor data behind it | the library's own: \ref bitsim::sensors::IMUMessage "IMUMessage", \ref bitsim::geometry::Pose "Pose", \ref bitsim::control::DiffDriveVelocityCmd "DiffDriveVelocityCmd" |
 | \ref bitsim::runtime::TopicConfig "TopicConfig" | a topic's queue depth, the time a message takes within a process, between processes on a core and between cores, and its losses | 20 µs, 0.1 ms and 0.5 ms, queues of 10 |
 | \ref bitsim::runtime::StackSimulation "StackSimulation" `add_cores()` | several cores by name; the `add_` methods return the simulation, so calls chain | `core0`, `core1` |
 | `TaskConfig::triggers` | a task released by messages instead of a clock | the estimator, by `/imu` |
