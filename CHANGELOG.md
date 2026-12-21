@@ -1,5 +1,16 @@
 # Changelog
 
+## [20.0.0](https://github.com/pockerman/bitsim/compare/v19.0.0...v20.0.0) (2026-12-21)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** topics, messages, triggered tasks and a clock per process in StackSimulation ([#410](https://github.com/pockerman/bitsim/issues/410))
+
+### Features
+
+* **runtime:** topics, messages, triggered tasks and a clock per process in StackSimulation ([#410](https://github.com/pockerman/bitsim/issues/410)) ([17de8a6](https://github.com/pockerman/bitsim/commit/17de8a6feace8543290c7eb1f4918b01c6c46c4c))
+
 ## [19.0.0](https://github.com/pockerman/bitsim/compare/v18.2.0...v19.0.0) (2026-12-20)
 
 
