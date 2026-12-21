@@ -3,7 +3,15 @@
 // analysis, R = C + sum over higher priorities of ceil(R / T_j) C_j.
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/control/diff_drive_velocity_cmd.h"
+#include "bitsim/runtime/diff_drive_interface_base.h"
+#include "bitsim/runtime/diff_drive_tasks.h"
 #include "bitsim/runtime/execution_time_base.h"
+#include "bitsim/runtime/plant_base.h"
+#include "bitsim/runtime/sensor_task.h"
+#include "bitsim/sensors/messages/sensor_reading.h"
+#include "bitsim/sensors/sensor_base.h"
+#include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/runtime/execution_time_models.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"
@@ -1317,4 +1325,221 @@ TEST(TestTopics, RejectsWhatCannotBe)
     EXPECT_THROW(sim.add_process(backwards), std::invalid_argument);
     backwards.clock = ClockConfig{0.0, 0.0, -0.001};
     EXPECT_THROW(sim.add_process(backwards), std::invalid_argument);
+}
+
+// ---------------------------------------------------------------------------
+// The plant
+// ---------------------------------------------------------------------------
+
+namespace
+{
+
+using bitsim::control::DiffDriveVelocityCmd;
+using bitsim::runtime::DiffDriveCommandTask;
+using bitsim::runtime::DiffDriveInterfaceBase;
+using bitsim::runtime::DiffDriveOdometryTask;
+using bitsim::runtime::PlantBase;
+using bitsim::runtime::SensorTask;
+using bitsim::sensors::SensorReading;
+
+// A robot on a line: it moves along x at the commanded speed, in the plant's steps. Its odometry
+// is exact
+class LineRobot final : public DiffDriveInterfaceBase
+{
+  public:
+    bitsim::sensors::SensorManager &sensors() override { return sensors_; }
+    void set_velocity(real_t v, real_t /*omega*/) override { speed = v; }
+    Pose odometry() const override { return Pose{x, 0.0, 0.0}; }
+
+    real_t x{0.0};
+    real_t speed{0.0};
+
+  private:
+    bitsim::sensors::SensorManager sensors_;
+};
+
+// The plant of a LineRobot, which counts its time
+class LinePlant final : public PlantBase
+{
+  public:
+    explicit LinePlant(std::shared_ptr<LineRobot> robot) : robot_(std::move(robot)) {}
+
+    void step(real_t h) override;
+
+    real_t time{0.0};
+    uint_t n_steps{0};
+
+  private:
+    std::shared_ptr<LineRobot> robot_;
+};
+
+void LinePlant::step(real_t h)
+{
+    robot_->x += robot_->speed * h;
+    time += h;
+    ++n_steps;
+}
+
+// A sensor that reads the plant's time
+class PlantClockSensor final : public bitsim::sensors::SensorBase
+{
+  public:
+    explicit PlantClockSensor(std::shared_ptr<const LinePlant> plant)
+        : SensorBase("PlantClockSensor", "clock"), plant_(std::move(plant))
+    {
+    }
+
+    void init() override { enable(); }
+    const std::vector<real_t> &read_values() override;
+    std::string backend_type_str() const override { return "TEST"; }
+    std::string sensor_units() const override { return "s"; }
+
+  private:
+    std::shared_ptr<const LinePlant> plant_;
+};
+
+const std::vector<real_t> &PlantClockSensor::read_values()
+{
+    values_.assign(1, plant_->time);
+    return values_;
+}
+
+// Keeps every message of type T on a topic
+template <typename T> class Recorder final : public TaskBase
+{
+  public:
+    explicit Recorder(std::string topic) : topic_(std::move(topic)) {}
+
+    void setup(TaskContextBase &context) override { input_ = context.subscribe<T>(topic_); }
+    void run(TaskContextBase &context) override;
+
+    std::vector<T> values;
+
+  private:
+    std::string topic_;
+    bitsim::runtime::Subscription<T> input_;
+};
+
+template <typename T> void Recorder<T>::run(TaskContextBase &context)
+{
+    for (const auto &message : context.take(input_))
+    {
+        values.push_back(message.value());
+    }
+}
+
+// Commands a speed of 1 m/s at every job
+class SpeedController final : public TaskBase
+{
+  public:
+    void setup(TaskContextBase &context) override;
+    void run(TaskContextBase &context) override { context.publish(command_, {1.0, 0.0}); }
+
+  private:
+    bitsim::runtime::Publisher<DiffDriveVelocityCmd> command_;
+};
+
+void SpeedController::setup(TaskContextBase &context)
+{
+    command_ = context.advertise<DiffDriveVelocityCmd>("/cmd_vel");
+}
+
+struct LineWorld
+{
+    std::shared_ptr<LineRobot> robot{std::make_shared<LineRobot>()};
+    std::shared_ptr<LinePlant> plant{std::make_shared<LinePlant>(robot)};
+};
+
+} // namespace
+
+// The plant steps every 1 ms; a sensor task every 2.5 ms reads it when its jobs start, at 0, 2.5,
+// 5 and 7.5 ms: the plant has then been advanced to the last step at or before, 0, 2, 5 and 7 ms
+TEST(TestPlant, ASensorReadsThePlantAsItWasWhenTheJobStarts)
+{
+    LineWorld world;
+    StackSimulation sim;
+    sim.add_core({CORE}).set_plant(world.plant, 0.001);
+    add_process(sim, "drivers", SchedulingPolicy::FIFO, 10);
+    auto recorder = std::make_shared<Recorder<SensorReading>>("/clock");
+    sim.add_task(in("drivers", "clock_driver", 0.0025, 0.0),
+                 std::make_shared<SensorTask>(std::make_shared<PlantClockSensor>(world.plant),
+                                              "/clock"))
+        .add_task(task_in("drivers", "recorder", 0.0, 0.0, 0.0, {"/clock"}), recorder);
+    sim.run_until(0.009);
+
+    const std::vector<real_t> expected{0.0, 0.002, 0.005, 0.007};
+    ASSERT_EQ(recorder->values.size(), expected.size());
+    for (uint_t i = 0; i < expected.size(); ++i)
+    {
+        EXPECT_NEAR(recorder->values[i].values.at(0), expected[i], 1e-12) << i;
+    }
+    // and at the end it is advanced to 9 ms
+    EXPECT_EQ(world.plant->n_steps, 9u);
+}
+
+// A controller every 10 ms computes for 2 ms and commands 1 m/s, which leaves at 2 ms. The motor
+// driver, triggered by it, applies it at once, or 0.5 ms later from another core. Either way the
+// command acts from the plant's step in which it arrives, the one from 2 ms, so at 10 ms the robot
+// has gone 1 m/s x 8 ms = 8 mm
+TEST(TestPlant, ACommandActsFromTheStepInWhichItArrives)
+{
+    for (const bool other_core : {false, true})
+    {
+        LineWorld world;
+        StackSimulation sim;
+        sim.add_cores({"core0", "core1"}).set_plant(world.plant, 0.001);
+        sim.add_topic({"/cmd_vel", 10, 0.0, 0.0, 0.0005, 0.0});
+        add_process(sim, "control", SchedulingPolicy::FIFO, 10);
+        add_process(sim, "motors", SchedulingPolicy::FIFO, 20, 0, Executor::THREAD_PER_TASK,
+                    other_core ? "core1" : CORE);
+        auto driver = std::make_shared<DiffDriveCommandTask>(world.robot, "/cmd_vel");
+        sim.add_task(in("control", "controller", 0.010, 0.002), std::make_shared<SpeedController>())
+            .add_task(task_in("motors", "motor_driver", 0.0, 0.0, 0.0, {"/cmd_vel"}), driver);
+        const auto report = sim.run(0.010);
+
+        EXPECT_NEAR(time_of(report, "motor_driver", 0, TraceEventType::START),
+                    other_core ? 0.0025 : 0.002, 1e-12);
+        EXPECT_EQ(driver->n_applied(), 1u);
+        EXPECT_NEAR(world.robot->x, 0.008, 1e-12) << other_core;
+    }
+}
+
+// The odometry every 5 ms reads where the robot is, moving at 1 m/s from the start: 0, 5 and 10 mm
+TEST(TestPlant, TheOdometryReadsTheEncoders)
+{
+    LineWorld world;
+    world.robot->speed = 1.0;
+    StackSimulation sim;
+    sim.add_core({CORE}).set_plant(world.plant, 0.001);
+    add_process(sim, "drivers", SchedulingPolicy::FIFO, 10);
+    auto recorder = std::make_shared<Recorder<DiffDriveInterfaceBase::Pose>>("/odom");
+    sim.add_task(in("drivers", "odometry", 0.005, 0.0),
+                 std::make_shared<DiffDriveOdometryTask>(world.robot, "/odom"))
+        .add_task(task_in("drivers", "recorder", 0.0, 0.0, 0.0, {"/odom"}), recorder);
+    sim.run_until(0.011);
+
+    ASSERT_EQ(recorder->values.size(), 3u);
+    for (uint_t i = 0; i < 3; ++i)
+    {
+        EXPECT_NEAR(recorder->values[i].x, 0.005 * static_cast<real_t>(i), 1e-12) << i;
+    }
+}
+
+TEST(TestPlant, RejectsWhatCannotBe)
+{
+    LineWorld world;
+    StackSimulation sim;
+    sim.add_core({CORE});
+    EXPECT_THROW(sim.set_plant(nullptr, 0.001), std::invalid_argument);
+    EXPECT_THROW(sim.set_plant(world.plant, 0.0), std::invalid_argument);
+    sim.set_plant(world.plant, 0.001);
+    EXPECT_THROW(sim.set_plant(world.plant, 0.001), std::invalid_argument);
+    sim.run_until(0.001);
+    EXPECT_THROW(sim.set_plant(std::make_shared<LinePlant>(world.robot), 0.001), std::logic_error);
+
+    EXPECT_THROW(SensorTask(nullptr, "/x"), std::invalid_argument);
+    EXPECT_THROW(SensorTask(std::make_shared<PlantClockSensor>(world.plant), ""),
+                 std::invalid_argument);
+    EXPECT_THROW(DiffDriveCommandTask(nullptr, "/cmd_vel"), std::invalid_argument);
+    EXPECT_THROW(DiffDriveOdometryTask(world.robot, ""), std::invalid_argument);
 }

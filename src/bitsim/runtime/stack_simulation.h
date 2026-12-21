@@ -3,6 +3,7 @@
 
 #include "bitsim/bitsim_types.h"
 #include "bitsim/runtime/core_config.h"
+#include "bitsim/runtime/plant_base.h"
 #include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
@@ -57,6 +58,10 @@ struct StackSimulationOptions
 /// Times are kept in whole nanoseconds, so releases do not drift and results worked out by hand
 /// come out exactly.
 ///
+/// With a plant, set_plant(), the robot is simulated with its software: the plant is stepped
+/// before the events of each time are handled, so the tasks that read its sensors and command it
+/// see it as it is at that time.
+///
 /// The simulation can be advanced in steps, with run_until(), and reported on at any point.
 ///
 class StackSimulation
@@ -109,6 +114,15 @@ class StackSimulation
     /// @throws std::logic_error once the simulation has started
     ///
     StackSimulation &add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code = nullptr);
+
+    ///
+    /// @brief Simulate the robot too: step the plant by step seconds, so that before the events
+    /// of a time are handled it has been advanced to the last step at or before that time
+    /// @throws std::invalid_argument for no plant, a step that is not positive, or a plant set
+    /// already
+    /// @throws std::logic_error once the simulation has started
+    ///
+    StackSimulation &set_plant(std::shared_ptr<PlantBase> plant, real_t step);
 
     ///
     /// @brief Handle every event up to the true time t [s]; the first call sets up the tasks

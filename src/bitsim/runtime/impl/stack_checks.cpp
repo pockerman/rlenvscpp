@@ -172,6 +172,26 @@ void check_topic(const TopicConfig &config)
     }
 }
 
+void check_plant(const std::shared_ptr<PlantBase> &plant, real_t step)
+{
+    if (!plant)
+    {
+        throw std::invalid_argument("StackSimulation: set_plant() needs a plant");
+    }
+    if (to_time(step) <= 0)
+    {
+        throw std::invalid_argument("StackSimulation: the plant needs a positive step");
+    }
+}
+
+void check_no_plant(bool has_plant)
+{
+    if (has_plant)
+    {
+        throw std::invalid_argument("StackSimulation: the simulation has a plant already");
+    }
+}
+
 } // namespace impl
 } // namespace runtime
 } // namespace bitsim
