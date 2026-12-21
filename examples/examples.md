@@ -157,6 +157,8 @@ The examples build on each other; read them in order:
    their priorities decide when each answers.
 3. \ref bitsim_example_processes_and_policies. The same tasks placed as on a robot, in processes
    with executors and scheduling policies, on one core and then two.
+4. \ref bitsim_example_messages_and_clocks. The tasks talk: messages on topics, which take time
+   and carry stamps, tasks woken by messages, and a clock for each process.
 
 ## The robotics course {#bitsim_examples_course}
 

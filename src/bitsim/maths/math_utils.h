@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <numeric>
 #include <type_traits>
 #include <vector>
 
@@ -119,6 +120,16 @@ template <typename VectorType> typename VectorType::value_type max(const VectorT
 template <typename VectorType> typename VectorType::value_type min(const VectorType &vec)
 {
     return *std::min_element(vec.begin(), vec.end());
+}
+
+///
+/// \brief Returns the mean of the elements of the vector, which must not be empty
+///
+template <typename VectorType> typename VectorType::value_type mean(const VectorType &vec)
+{
+    using value_type = typename VectorType::value_type;
+    return std::accumulate(vec.begin(), vec.end(), value_type(0)) /
+           static_cast<value_type>(vec.size());
 }
 
 namespace

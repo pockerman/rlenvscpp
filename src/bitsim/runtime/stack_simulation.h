@@ -2,157 +2,21 @@
 #define BITSIM_RUNTIME_STACK_SIMULATION_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/execution_time_base.h"
-#include "bitsim/runtime/execution_time_models.h"
+#include "bitsim/runtime/core_config.h"
+#include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
+#include "bitsim/runtime/task_config.h"
+#include "bitsim/runtime/topic_config.h"
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace bitsim
 {
 namespace runtime
 {
-
-///
-/// @ingroup bitsim_runtime
-/// @brief How a core chooses among the ready threads, as Linux does. A ready thread of a real-time
-/// policy, FIFO or ROUND_ROBIN, always runs before a NORMAL one
-///
-enum class SchedulingPolicy
-{
-    ///
-    /// @brief SCHED_FIFO, real time: the highest priority runs until it finishes or a higher one is
-    /// ready; among equals, the one ready first
-    ///
-    FIFO,
-    ///
-    /// @brief SCHED_RR, real time: as FIFO, but threads of equal priority take turns, a time slice
-    /// each
-    ///
-    ROUND_ROBIN,
-    ///
-    /// @brief SCHED_OTHER, what a process gets by default: a fair share of the core, weighted by
-    /// the nice value, after the real-time threads
-    ///
-    NORMAL
-};
-
-///
-/// @ingroup bitsim_runtime
-/// @brief How a process runs its tasks on its threads
-///
-enum class Executor
-{
-    ///
-    /// @brief One thread, which runs one job at a time, in the order the jobs were released: the
-    /// default executor of ROS 2. A long job delays every other task of the process
-    ///
-    SINGLE_THREADED,
-    ///
-    /// @brief A thread per task, each scheduled on its own, as a real-time controller is written
-    ///
-    THREAD_PER_TASK
-};
-
-///
-/// @ingroup bitsim_runtime
-/// @brief The lowest and the highest real-time priority, as in Linux
-///
-inline constexpr int_t MIN_PRIORITY = 1;
-inline constexpr int_t MAX_PRIORITY = 99;
-
-///
-/// @ingroup bitsim_runtime
-/// @brief The lowest and the highest nice value, as in Linux: the lower, the larger the share
-///
-inline constexpr int_t MIN_NICE = -20;
-inline constexpr int_t MAX_NICE = 19;
-
-///
-/// @ingroup bitsim_runtime
-/// @brief A core of the robot's computer
-///
-/// @details NORMAL threads are scheduled as Linux's fair scheduler, CFS, schedules them: each
-/// accumulates a virtual runtime, its time on the core weighted by its nice value, and the thread
-/// with the least runs. It runs for its share of the latency, weighted, but at least the minimum
-/// granularity. A thread that wakes from sleep is placed half a latency behind the others, and
-/// preempts the running thread if its virtual runtime is behind by more than the wakeup
-/// granularity. The defaults are those of Linux before 6.6.
-///
-struct CoreConfig
-{
-    std::string name;
-
-    /// @brief The time slice of ROUND_ROBIN threads [s]; Linux's default is 100 ms
-    real_t round_robin_slice{0.1};
-
-    /// @brief The period in which every ready NORMAL thread runs once [s]
-    real_t normal_latency{0.006};
-
-    /// @brief The shortest slice of a NORMAL thread [s]
-    real_t normal_min_granularity{0.00075};
-
-    /// @brief How far behind in virtual runtime a waking NORMAL thread must be to preempt the
-    /// running one [s]
-    real_t normal_wakeup_granularity{0.001};
-};
-
-///
-/// @ingroup bitsim_runtime
-/// @brief A process: its core, how it runs its tasks, and how its threads are scheduled
-///
-struct ProcessConfig
-{
-    std::string name;
-
-    /// @brief The core the process is pinned to
-    std::string core;
-
-    Executor executor{Executor::THREAD_PER_TASK};
-
-    /// @brief The policy of its threads; NORMAL is what a process gets by default
-    SchedulingPolicy policy{SchedulingPolicy::NORMAL};
-
-    /// @brief The priority of its threads, from MIN_PRIORITY to MAX_PRIORITY, for FIFO and
-    /// ROUND_ROBIN
-    int_t priority{MIN_PRIORITY};
-
-    /// @brief The nice value of its threads, from MIN_NICE to MAX_NICE, for NORMAL
-    int_t nice{0};
-};
-
-///
-/// @ingroup bitsim_runtime
-/// @brief A periodic task: its process, when its jobs are released and how long they take
-///
-/// @details Job k is released at offset + k period, and should finish by its release plus the
-/// deadline.
-///
-struct TaskConfig
-{
-    std::string name;
-
-    /// @brief The process the task runs in
-    std::string process;
-
-    /// @brief The time between two releases [s], positive
-    real_t period{0.0};
-
-    /// @brief When the first job is released [s]
-    real_t offset{0.0};
-
-    /// @brief The time a job has from its release to finish [s]; 0 for the period
-    real_t deadline{0.0};
-
-    /// @brief A priority of the task's own thread, in a THREAD_PER_TASK process of a real-time
-    /// policy; 0 for the process's
-    int_t priority{0};
-
-    /// @brief How long a job computes; built in C++ or from JSON with ExecutionTimeBase::create()
-    std::shared_ptr<ExecutionTimeBase> execution{std::make_shared<ConstantExecutionTime>(0.0)};
-};
 
 ///
 /// @ingroup bitsim_runtime
@@ -207,18 +71,35 @@ class StackSimulation
     StackSimulation &operator=(StackSimulation &&) noexcept;
 
     ///
+    /// @brief Add a core; the add_ methods return the simulation, so calls can be chained
     /// @throws std::invalid_argument for an empty or repeated name, or a slice or granularity that
     /// is not positive
     /// @throws std::logic_error once the simulation has started
     ///
-    void add_core(const CoreConfig &config);
+    StackSimulation &add_core(const CoreConfig &config);
+
+    ///
+    /// @brief Add cores of these names, with the defaults of CoreConfig. They are all checked
+    /// before any is added, so on an exception none is
+    /// @throws as add_core(), and for a name given twice
+    ///
+    StackSimulation &add_cores(const std::vector<std::string> &names);
 
     ///
     /// @throws std::invalid_argument for an empty or repeated name, an unknown core, a priority or
     /// nice value out of range
     /// @throws std::logic_error once the simulation has started
     ///
-    void add_process(const ProcessConfig &config);
+    StackSimulation &add_process(const ProcessConfig &config);
+
+    ///
+    /// @brief Set how a topic queues, delays and loses its messages; a topic not added has the
+    /// defaults of TopicConfig
+    /// @throws std::invalid_argument for an empty or repeated name, a depth of 0, a negative
+    /// latency, or a loss outside [0, 1)
+    /// @throws std::logic_error once the simulation has started
+    ///
+    StackSimulation &add_topic(const TopicConfig &config);
 
     ///
     /// @brief Add a task, with its code; with no code its jobs only take time
@@ -227,11 +108,14 @@ class StackSimulation
     /// process does not take one, or no execution time model
     /// @throws std::logic_error once the simulation has started
     ///
-    void add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code = nullptr);
+    StackSimulation &add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code = nullptr);
 
     ///
-    /// @brief Handle every event up to the time t [s]; the first call sets up the tasks
-    /// @throws std::invalid_argument for a time before now()
+    /// @brief Handle every event up to the true time t [s]; the first call sets up the tasks
+    /// @throws std::invalid_argument for a time before now(), or, from a task's setup(), for a
+    /// topic used with two types
+    /// @throws std::logic_error from a task that subscribes or advertises outside setup(), or
+    /// reads or publishes outside run()
     ///
     void run_until(real_t t);
 
@@ -241,7 +125,7 @@ class StackSimulation
     StackReport run(real_t duration);
 
     ///
-    /// @brief The simulated time [s]
+    /// @brief The simulated true time [s]
     ///
     real_t now() const noexcept;
 

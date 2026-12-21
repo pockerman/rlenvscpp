@@ -55,7 +55,7 @@ using bitsim::sensors::InfraredSensor;
 using bitsim::utils::render::FrameRecorder;
 using bitsim::utils::render::InsetCamera;
 using bitsim::utils::render::Trail;
-using Command = bitsim::control::DiffDriveCommand;
+using Command = bitsim::control::DiffDriveVelocityCmd;
 using Point = std::array<real_t, 2>;
 
 // The track, the boxes on it and the robot, with their default settings: a rounded rectangle

@@ -3,6 +3,7 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/control/diff_drive_velocity_cmd.h"
 #include "bitsim/control/infrared_line_follower.h"
 
 #include <string>
@@ -70,8 +71,8 @@ class LineDetourDriver
     /// \param heading [rad] the heading of the robot, counterclockwise
     /// \param dt [s] since the last command
     ///
-    DiffDriveCommand command(const sensors::InfraredSensor &ir, real_t sonar, real_t driven,
-                             real_t heading, real_t dt);
+    DiffDriveVelocityCmd command(const sensors::InfraredSensor &ir, real_t sonar, real_t driven,
+                                 real_t heading, real_t dt);
 
     State state() const noexcept { return state_; }
     bool has_given_up() const noexcept { return follower_.has_given_up(); }

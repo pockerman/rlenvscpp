@@ -2,6 +2,7 @@
 #define BITSIM_CONTROL_INFRARED_LINE_FOLLOWER_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/control/diff_drive_velocity_cmd.h"
 
 namespace bitsim
 {
@@ -12,17 +13,6 @@ class InfraredSensor;
 
 namespace control
 {
-
-///
-/// @ingroup bitsim_control
-/// @brief What a differential drive robot is told to do: drive at v [m/s] and turn at omega
-/// [rad/s], counterclockwise positive
-///
-struct DiffDriveCommand
-{
-    real_t v{0.0};
-    real_t omega{0.0};
-};
 
 /**
  * @class InfraredLineFollower
@@ -57,7 +47,7 @@ class InfraredLineFollower
     ///
     /// @brief The command for the elements' last reading, dt [s] after the last command
     ///
-    DiffDriveCommand command(const sensors::InfraredSensor &ir, real_t dt);
+    DiffDriveVelocityCmd command(const sensors::InfraredSensor &ir, real_t dt);
 
     ///
     /// @brief True when no element saw the line at the last command

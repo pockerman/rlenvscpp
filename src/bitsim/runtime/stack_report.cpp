@@ -1,4 +1,5 @@
 #include "bitsim/runtime/stack_report.h"
+#include "bitsim/maths/math_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -17,8 +18,9 @@ namespace runtime
 std::string to_string(TraceEventType type)
 {
     // In the order of TraceEventType
-    static const std::array<std::string, 6> names{"release", "start",  "preempt",
-                                                  "resume",  "finish", "deadline_miss"};
+    static const std::array<std::string, 10> names{"release", "start",         "preempt", "resume",
+                                                   "finish",  "deadline_miss", "publish", "deliver",
+                                                   "drop",    "loss"};
     return names.at(static_cast<uint_t>(type));
 }
 
@@ -29,25 +31,30 @@ std::string to_string(TaskState state)
     return names.at(static_cast<uint_t>(state));
 }
 
-real_t TaskStats::min_response() const
+namespace
 {
-    return response_times.empty() ? 0.0
-                                  : *std::min_element(response_times.begin(), response_times.end());
+// The least, the largest and the mean of values; 0 for none
+real_t min_of(const std::vector<real_t> &values)
+{
+    return values.empty() ? 0.0 : maths::min(values);
 }
 
-real_t TaskStats::mean_response() const
+real_t max_of(const std::vector<real_t> &values)
 {
-    return response_times.empty()
-               ? 0.0
-               : std::accumulate(response_times.begin(), response_times.end(), 0.0) /
-                     static_cast<real_t>(response_times.size());
+    return values.empty() ? 0.0 : maths::max(values);
 }
 
-real_t TaskStats::max_response() const
+real_t mean_of(const std::vector<real_t> &values)
 {
-    return response_times.empty() ? 0.0
-                                  : *std::max_element(response_times.begin(), response_times.end());
+    return values.empty() ? 0.0 : maths::mean(values);
 }
+} // namespace
+
+real_t TaskStats::min_response() const { return min_of(response_times); }
+
+real_t TaskStats::mean_response() const { return mean_of(response_times); }
+
+real_t TaskStats::max_response() const { return max_of(response_times); }
 
 real_t TaskStats::response_percentile(real_t p) const
 {
@@ -62,9 +69,35 @@ real_t TaskStats::response_percentile(real_t p) const
     return sorted[rank == 0 ? 0 : rank - 1];
 }
 
-real_t TaskStats::max_start_delay() const
+real_t TaskStats::max_start_delay() const { return max_of(start_delays); }
+
+real_t TopicStats::max_latency() const { return max_of(latencies); }
+
+real_t TopicStats::max_age() const { return max_of(ages); }
+
+real_t TopicStats::mean_age() const { return mean_of(ages); }
+
+real_t TaskStats::mean_input_age(const std::string &topic) const
 {
-    return start_delays.empty() ? 0.0 : *std::max_element(start_delays.begin(), start_delays.end());
+    const auto found = input_ages.find(topic);
+    return found == input_ages.end() ? 0.0 : mean_of(found->second);
+}
+
+real_t TaskStats::max_input_age(const std::string &topic) const
+{
+    const auto found = input_ages.find(topic);
+    return found == input_ages.end() ? 0.0 : max_of(found->second);
+}
+
+const TopicStats &StackReport::topic(const std::string &name) const
+{
+    const auto it = std::find_if(topics.begin(), topics.end(),
+                                 [&](const TopicStats &stats) { return stats.name == name; });
+    if (it == topics.end())
+    {
+        throw std::out_of_range("StackReport: no topic " + name);
+    }
+    return *it;
 }
 
 const TaskStats &StackReport::task(const std::string &name) const
@@ -173,11 +206,11 @@ void StackReport::write_trace(const std::filesystem::path &filename) const
     {
         throw std::runtime_error("StackReport: cannot write " + filename.string());
     }
-    file << "time,event,task,job,process,core\n" << std::fixed << std::setprecision(9);
+    file << "time,event,task,job,process,core,topic\n" << std::fixed << std::setprecision(9);
     for (const auto &event : trace)
     {
         file << event.time << ',' << to_string(event.type) << ',' << event.task << ',' << event.job
-             << ',' << event.process << ',' << event.core << '\n';
+             << ',' << event.process << ',' << event.core << ',' << event.topic << '\n';
     }
 }
 
@@ -262,6 +295,20 @@ std::string StackReport::summary() const
     {
         text << std::left << std::setw(10) << stats.name << std::right << std::setw(9)
              << 100.0 * load(stats.name) << std::setw(18) << stats.n_context_switches << '\n';
+    }
+    if (topics.empty())
+    {
+        return text.str();
+    }
+    text << "\ntopic                published  delivered  lost  dropped   latency [ms]: max"
+            "   age [ms]: mean     max\n";
+    for (const auto &stats : topics)
+    {
+        text << std::left << std::setw(20) << stats.name << std::right << std::setw(11)
+             << stats.n_published << std::setw(11) << stats.n_delivered << std::setw(6)
+             << stats.n_lost << std::setw(9) << stats.n_dropped << std::setprecision(3)
+             << std::setw(21) << 1000.0 * stats.max_latency() << std::setw(17)
+             << 1000.0 * stats.mean_age() << std::setw(8) << 1000.0 * stats.max_age() << '\n';
     }
     return text.str();
 }
