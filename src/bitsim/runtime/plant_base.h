@@ -26,6 +26,10 @@ class PlantBase
   public:
     virtual ~PlantBase() = default;
 
+    // A plant is the robot and its world: it is shared, never copied
+    PlantBase(const PlantBase &) = delete;
+    PlantBase &operator=(const PlantBase &) = delete;
+
     ///
     /// @brief Advance the robot and its world by h seconds
     ///

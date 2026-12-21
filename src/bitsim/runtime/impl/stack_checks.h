@@ -15,6 +15,7 @@
 #include "bitsim/runtime/task_config.h"
 #include "bitsim/runtime/topic_config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -40,8 +41,11 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
 
 void check_topic(const TopicConfig &config);
 
-// Checks a plant and its step, given the plant set already, if any
-void check_plant(const PlantBase *plant, real_t step, const PlantBase *current);
+// Checks a plant and its step
+void check_plant(const std::shared_ptr<PlantBase> &plant, real_t step);
+
+// Checks that the simulation has no plant yet: it has one at most
+void check_no_plant(bool has_plant);
 
 } // namespace impl
 } // namespace runtime

@@ -108,6 +108,9 @@ const uint_t RANGE = 0;
 
 const real_t PI = bitsim::consts::maths::PI;
 
+// Stand still: no speed, no turn
+const DiffDriveVelocityCmd STOP{0.0, 0.0};
+
 // Turns the gyroscope into a heading and the odometry's distance into a position. It integrates
 // each sample over the time since the one before, by their stamps
 class EstimatorTask final : public TaskBase
@@ -153,8 +156,8 @@ void EstimatorTask::run(TaskContextBase &context)
         const auto &now = odometry->value();
         if (last_odometry_)
         {
-            const real_t distance = (now.x - last_odometry_->x) * std::cos(now.yaw) +
-                                    (now.y - last_odometry_->y) * std::sin(now.yaw);
+            const auto distance = (now.x - last_odometry_->x) * std::cos(now.yaw) +
+                                  (now.y - last_odometry_->y) * std::sin(now.yaw);
             x_ += distance * std::cos(heading_.heading());
             y_ += distance * std::sin(heading_.heading());
         }
@@ -210,7 +213,7 @@ void ControllerTask::run(TaskContextBase &context)
         stopped_ = sonar->value().values.at(RANGE) < STOP_DISTANCE;
     }
     const auto pose = context.latest(pose_);
-    const auto command = stopped_ || !pose ? DiffDriveVelocityCmd{} : decide_(pose->value());
+    const auto command = stopped_ || !pose ? STOP : decide_(pose->value());
     context.publish(command_, command);
     if (done())
     {
@@ -220,10 +223,11 @@ void ControllerTask::run(TaskContextBase &context)
 
 DiffDriveVelocityCmd ControllerTask::decide_(const Pose &pose)
 {
-    const real_t yaw = bitsim::geometry::to_yaw_pitch_roll(pose.rotation).yaw;
+    const auto yaw = bitsim::geometry::to_yaw_pitch_roll(pose.rotation).yaw;
     if (turning_)
     {
-        const real_t error = wrap_angle(heading_ - yaw);
+        // The heading still to turn, the short way round: wrap_angle brings it into (-pi, pi]
+        const auto error = wrap_angle(heading_ - yaw);
         if (std::abs(error) >= HEADING_TOLERANCE)
         {
             return {0.0, std::clamp(TURN_GAIN * error, -MAX_TURN_RATE, MAX_TURN_RATE)};
@@ -233,7 +237,7 @@ DiffDriveVelocityCmd ControllerTask::decide_(const Pose &pose)
         start_y_ = pose.position.y();
         if (done())
         {
-            return {};
+            return STOP;
         }
     }
     if (std::hypot(pose.position.x() - start_x_, pose.position.y() - start_y_) >= SIDE)
@@ -241,19 +245,19 @@ DiffDriveVelocityCmd ControllerTask::decide_(const Pose &pose)
         ++n_sides_;
         heading_ = wrap_angle(heading_ + PI / 2.0);
         turning_ = true;
-        return {};
+        return STOP;
     }
     return {SPEED, HEADING_GAIN * wrap_angle(heading_ - yaw)};
 }
 
-TaskConfig task(const std::string &name, real_t period, real_t execution, bitsim::int_t priority,
-                std::vector<std::string> triggers = {})
+TaskConfig build_task_config(const std::string &name, real_t period, real_t execution,
+                             bitsim::int_t priority, const std::vector<std::string> &triggers = {})
 {
     TaskConfig config;
     config.name = name;
     config.process = "robot";
     config.period = period;
-    config.triggers = std::move(triggers);
+    config.triggers = triggers;
     config.priority = priority;
     config.execution = std::make_shared<ConstantExecutionTime>(execution);
     return config;
@@ -286,7 +290,8 @@ World::World()
     robot->set_floor([](real_t, real_t) { return 0.9; });
 }
 
-struct Run
+// What a run gives
+struct RunResult
 {
     StackReport report;
     Pose estimate;
@@ -297,7 +302,7 @@ struct Run
 
 // One process, its threads FIFO by rate: the motor driver first, then the drivers, the estimator
 // and the controller
-Run run(bool estimator_on_imu)
+RunResult run(bool estimator_on_imu)
 {
     World world;
     auto estimator = std::make_shared<EstimatorTask>();
@@ -313,18 +318,18 @@ Run run(bool estimator_on_imu)
     sim.add_core({"core0"}).add_process(robot_process).set_plant(plant, PLANT_STEP);
 
     const auto sensor = [&](const std::string &name) { return world.robot->sensors().get(name); };
-    sim.add_task(task("motor_driver", 0.0, 0.0001, 95, {"/cmd_vel"}),
+    sim.add_task(build_task_config("motor_driver", 0.0, 0.0001, 95, {"/cmd_vel"}),
                  std::make_shared<DiffDriveCommandTask>(world.robot, "/cmd_vel"))
-        .add_task(task("imu_driver", IMU_PERIOD, 0.0002, 90),
+        .add_task(build_task_config("imu_driver", IMU_PERIOD, 0.0002, 90),
                   std::make_shared<SensorTask>(sensor("IMU"), "/imu"))
-        .add_task(task("odometry", ODOMETRY_PERIOD, 0.0003, 85),
+        .add_task(build_task_config("odometry", ODOMETRY_PERIOD, 0.0003, 85),
                   std::make_shared<DiffDriveOdometryTask>(world.robot, "/odom"))
-        .add_task(task("sonar_driver", SONAR_PERIOD, 0.0005, 80),
+        .add_task(build_task_config("sonar_driver", SONAR_PERIOD, 0.0005, 80),
                   std::make_shared<SensorTask>(sensor("FrontSonar"), "/sonar"))
-        .add_task(estimator_on_imu ? task("estimator", 0.0, 0.001, 75, {"/imu"})
-                                   : task("estimator", ESTIMATOR_PERIOD, 0.001, 75),
+        .add_task(estimator_on_imu ? build_task_config("estimator", 0.0, 0.001, 75, {"/imu"})
+                                   : build_task_config("estimator", ESTIMATOR_PERIOD, 0.001, 75),
                   estimator)
-        .add_task(task("controller", CONTROL_PERIOD, 0.002, 70), controller);
+        .add_task(build_task_config("controller", CONTROL_PERIOD, 0.002, 70), controller);
 
     while (!controller->done() && sim.now() < MAX_RUN_TIME)
     {

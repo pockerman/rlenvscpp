@@ -21,11 +21,7 @@ The robot drives a square of 1 m sides, from the pose its estimator gives:
 They are threads of one process on one core, `FIFO`, by rate: the motor driver at 95, then the IMU,
 the odometry, the sonar, the estimator and the controller, from 90 down to 70. The example runs the
 square twice: with the estimator released by each IMU sample, and with it every 20 ms, taking the
-samples queued since its last job.
-
-## What you need
-
-bitsim built with Chrono, `ENABLE_CHRONO=ON`.
+samples queued since its last job. It needs bitsim built with Chrono, `ENABLE_CHRONO=ON`.
 
 ## What it introduces
 

@@ -35,6 +35,7 @@ namespace
 
 using impl::check_core;
 using impl::check_cores;
+using impl::check_no_plant;
 using impl::check_plant;
 using impl::check_process;
 using impl::check_task;
@@ -846,7 +847,8 @@ StackSimulation &StackSimulation::add_task(const TaskConfig &config, std::shared
 StackSimulation &StackSimulation::set_plant(std::shared_ptr<PlantBase> plant, real_t step)
 {
     impl_->check_not_started();
-    check_plant(plant.get(), step, impl_->plant.get());
+    check_no_plant(impl_->plant != nullptr);
+    check_plant(plant, step);
     impl_->plant = std::move(plant);
     impl_->plant_step = to_time(step);
     return *this;

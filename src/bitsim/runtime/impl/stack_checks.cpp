@@ -172,7 +172,7 @@ void check_topic(const TopicConfig &config)
     }
 }
 
-void check_plant(const PlantBase *plant, real_t step, const PlantBase *current)
+void check_plant(const std::shared_ptr<PlantBase> &plant, real_t step)
 {
     if (!plant)
     {
@@ -182,7 +182,11 @@ void check_plant(const PlantBase *plant, real_t step, const PlantBase *current)
     {
         throw std::invalid_argument("StackSimulation: the plant needs a positive step");
     }
-    if (current)
+}
+
+void check_no_plant(bool has_plant)
+{
+    if (has_plant)
     {
         throw std::invalid_argument("StackSimulation: the simulation has a plant already");
     }
