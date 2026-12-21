@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.1.1](https://github.com/pockerman/bitsim/compare/v20.1.0...v20.1.1) (2026-12-21)
+
+
+### Refactoring
+
+* **worlds:** the Chrono system and the ground in one place ([#415](https://github.com/pockerman/bitsim/issues/415)) ([41574d7](https://github.com/pockerman/bitsim/commit/41574d77c2e5e1710d397161cad7a849e3990ac7))
+
 ## [20.1.0](https://github.com/pockerman/bitsim/compare/v20.0.0...v20.1.0) (2026-12-21)
 
 
