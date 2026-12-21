@@ -30,6 +30,7 @@
 
 #ifdef BITSIM_CHRONO
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -150,19 +151,11 @@ class Track
 int run_simulation(const Options &options)
 {
     chrono::ChSystemNSC system;
-    system.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-    system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-    system.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-    system.GetSolver()->AsIterative()->SetMaxIterations(40);
-
-    auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-    material->SetFriction(0.8f);
-    material->SetRestitution(0.1f);
-    auto ground = chrono_types::make_shared<chrono::ChBodyEasyBox>(20.0, 20.0, 0.1, 1000.0, false,
-                                                                   true, material);
-    ground->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-    ground->SetFixed(true);
-    system.Add(ground);
+    bitsim::worlds::setup_chrono_system(system);
+    bitsim::worlds::use_quick_chrono_solver(system);
+    bitsim::worlds::ChronoGroundConfig ground;
+    ground.visible = false;
+    bitsim::worlds::add_chrono_ground(system, ground);
 
     // On the bottom straight, heading along it: counterclockwise
     const real_t x0 = -0.5;

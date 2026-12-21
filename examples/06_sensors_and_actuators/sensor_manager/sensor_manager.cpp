@@ -23,6 +23,7 @@
 #include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -87,18 +88,16 @@ class World
   public:
     explicit World(const std::string &robot_file, bool walls)
     {
-        system_.SetGravitationalAcceleration(
-            chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-        system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-        system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-        system_.GetSolver()->AsIterative()->SetMaxIterations(40);
-
-        auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-        material->SetFriction(0.8f);
-        material->SetRestitution(0.1f);
-        add_box(material, 10.0, 10.0, 0.1, {0.0, 0.0, -0.05});
+        bitsim::worlds::setup_chrono_system(system_);
+        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::worlds::ChronoGroundConfig ground;
+        ground.size_x = 10.0;
+        ground.size_y = 10.0;
+        ground.visible = false;
+        bitsim::worlds::add_chrono_ground(system_, ground);
         if (walls)
         {
+            const auto material = bitsim::worlds::make_chrono_material(0.8, 0.1);
             // A room 4 m long and 1.6 m wide, from x = -1 to 3
             add_box(material, 4.2, 0.1, 0.4, {1.0, 0.85, 0.2});  // the left wall
             add_box(material, 4.2, 0.1, 0.4, {1.0, -0.85, 0.2}); // the right wall

@@ -17,6 +17,7 @@
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/utils/io/print_utils.h"
 #include "bitsim/utils/timing.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChContactMaterialNSC.h>
@@ -287,22 +288,19 @@ class World
   public:
     explicit World(std::shared_ptr<DCArduinoBoardImpl> board) : board_(board)
     {
-        system_.SetGravitationalAcceleration(ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-        system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
+        bitsim::worlds::setup_chrono_system(system_);
         // The robot runs in real time when its motors are real, so the solver
         // has to be quick
-        system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-        system_.GetSolver()->AsIterative()->SetMaxIterations(40);
+        bitsim::worlds::use_quick_chrono_solver(system_);
 
-        auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-        material->SetFriction(0.8f);
-        material->SetRestitution(0.1f);
         // The floor is only drawn as a grid
-        auto floor = chrono_types::make_shared<chrono::ChBodyEasyBox>(5.0, 5.0, 0.1, 1000.0, false,
-                                                                      true, material);
-        floor->SetPos(ChVector3d(0.5, 0.5, -0.05));
-        floor->SetFixed(true);
-        system_.Add(floor);
+        bitsim::worlds::ChronoGroundConfig floor;
+        floor.size_x = 5.0;
+        floor.size_y = 5.0;
+        floor.centre_x = 0.5;
+        floor.centre_y = 0.5;
+        floor.visible = false;
+        bitsim::worlds::add_chrono_ground(system_, floor);
 
         robot_.load(std::filesystem::path(ROBOT_FILE));
 

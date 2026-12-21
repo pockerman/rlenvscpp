@@ -17,6 +17,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -84,21 +85,13 @@ class World
   public:
     World()
     {
-        system_.SetGravitationalAcceleration(
-            chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-        system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-        system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-        system_.GetSolver()->AsIterative()->SetMaxIterations(40);
-
-        auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-        material->SetFriction(0.8f);
-        material->SetRestitution(0.1f);
-        ground_ = chrono_types::make_shared<chrono::ChBodyEasyBox>(10.0, 10.0, 0.1, 1000.0, true,
-                                                                   true, material);
-        ground_->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-        ground_->SetFixed(true);
-        ground_->GetVisualShape(0)->SetColor(chrono::ChColor(0.45f, 0.45f, 0.42f));
-        system_.Add(ground_);
+        bitsim::worlds::setup_chrono_system(system_);
+        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::worlds::ChronoGroundConfig ground;
+        ground.size_x = 10.0;
+        ground.size_y = 10.0;
+        ground.colour = chrono::ChColor(0.45f, 0.45f, 0.42f);
+        ground_ = bitsim::worlds::add_chrono_ground(system_, ground);
 
         robot_.load(std::filesystem::path(ROBOT_FILE));
         robot_.set_world_pose(0.0, 0.0, 0.0);

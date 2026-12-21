@@ -17,6 +17,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/control/linear_mpc.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #ifdef BITSIM_IRRLICHT
 #include "bitsim/utils/render/irrlicht_scene.h"
@@ -261,21 +262,14 @@ class World
   public:
     World()
     {
-        system_.SetGravitationalAcceleration(
-            chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-        system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-        system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-        system_.GetSolver()->AsIterative()->SetMaxIterations(40);
-
-        auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-        material->SetFriction(0.8f);
-        material->SetRestitution(0.1f);
-        auto ground = chrono_types::make_shared<chrono::ChBodyEasyBox>(12.0, 6.0, 0.1, 1000.0, true,
-                                                                       true, material);
-        ground->SetPos(chrono::ChVector3d(0.5 * SEPARATION, 0.0, -0.05));
-        ground->SetFixed(true);
-        ground->GetVisualShape(0)->SetColor(chrono::ChColor(0.45f, 0.45f, 0.42f));
-        system_.Add(ground);
+        bitsim::worlds::setup_chrono_system(system_);
+        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::worlds::ChronoGroundConfig ground;
+        ground.size_x = 12.0;
+        ground.size_y = 6.0;
+        ground.centre_x = 0.5 * SEPARATION;
+        ground.colour = chrono::ChColor(0.45f, 0.45f, 0.42f);
+        bitsim::worlds::add_chrono_ground(system_, ground);
 
         for (uint_t i = 0; i < 2; ++i)
         {
