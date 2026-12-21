@@ -157,8 +157,11 @@ The examples build on each other; read them in order:
    their priorities decide when each answers.
 3. \ref bitsim_example_processes_and_policies. The same tasks placed as on a robot, in processes
    with executors and scheduling policies, on one core and then two.
-4. \ref bitsim_example_messages_and_clocks. The tasks talk: messages on topics, which take time
-   and carry stamps, tasks woken by messages, and a clock for each process.
+4. \ref bitsim_example_messages_and_clocks. Data passes between the tasks: messages on topics,
+   which take time and carry stamps, tasks woken by messages, and a clock for each process.
+5. \ref bitsim_example_multi_rate_sensors. The robot at both ends of the chain: sensor tasks at
+   200, 50 and 10 Hz read the Chrono robot, an estimator and a controller drive it, and a motor
+   driver applies each command.
 
 ## The robotics course {#bitsim_examples_course}
 

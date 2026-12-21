@@ -172,6 +172,22 @@ void check_topic(const TopicConfig &config)
     }
 }
 
+void check_plant(const PlantBase *plant, real_t step, const PlantBase *current)
+{
+    if (!plant)
+    {
+        throw std::invalid_argument("StackSimulation: set_plant() needs a plant");
+    }
+    if (to_time(step) <= 0)
+    {
+        throw std::invalid_argument("StackSimulation: the plant needs a positive step");
+    }
+    if (current)
+    {
+        throw std::invalid_argument("StackSimulation: the simulation has a plant already");
+    }
+}
+
 } // namespace impl
 } // namespace runtime
 } // namespace bitsim

@@ -10,6 +10,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/runtime/core_config.h"
 #include "bitsim/runtime/impl/stack_scheduling.h"
+#include "bitsim/runtime/plant_base.h"
 #include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/task_config.h"
 #include "bitsim/runtime/topic_config.h"
@@ -38,6 +39,9 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
                   const std::vector<Task> &tasks);
 
 void check_topic(const TopicConfig &config);
+
+// Checks a plant and its step, given the plant set already, if any
+void check_plant(const PlantBase *plant, real_t step, const PlantBase *current);
 
 } // namespace impl
 } // namespace runtime

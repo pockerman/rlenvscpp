@@ -35,6 +35,7 @@ namespace
 
 using impl::check_core;
 using impl::check_cores;
+using impl::check_plant;
 using impl::check_process;
 using impl::check_task;
 using impl::check_topic;
@@ -94,6 +95,7 @@ struct StackSimulation::Impl
     Time normal_slice(const Core &core, const Thread &thread) const;
     void run_on(uint_t core, uint_t thread);
     void count_time(Core &core);
+    void advance_plant(Time t);
     void record(TraceEventType type, const Task &task, uint_t job, const std::string &topic = {});
 
     // The elements by index. The indices are the simulation's own, valid by construction, and
@@ -128,6 +130,10 @@ struct StackSimulation::Impl
     Time now{0};
     bool started{false};
     std::vector<TraceEvent> trace;
+    // the robot, stepped in steps of plant_step; plant_time is how far it has been advanced
+    std::shared_ptr<PlantBase> plant;
+    Time plant_step{0};
+    Time plant_time{0};
 };
 
 void StackSimulation::Impl::check_not_started() const
@@ -749,6 +755,20 @@ void StackSimulation::Impl::count_time(Core &core)
     }
 }
 
+// The plant, to the last step at or before t
+void StackSimulation::Impl::advance_plant(Time t)
+{
+    if (!plant)
+    {
+        return;
+    }
+    while (plant_time + plant_step <= t)
+    {
+        plant->step(to_seconds(plant_step));
+        plant_time += plant_step;
+    }
+}
+
 StackSimulation::StackSimulation(const StackSimulationOptions &options)
     : impl_(std::make_unique<Impl>(options))
 {
@@ -823,6 +843,15 @@ StackSimulation &StackSimulation::add_task(const TaskConfig &config, std::shared
     return *this;
 }
 
+StackSimulation &StackSimulation::set_plant(std::shared_ptr<PlantBase> plant, real_t step)
+{
+    impl_->check_not_started();
+    check_plant(plant.get(), step, impl_->plant.get());
+    impl_->plant = std::move(plant);
+    impl_->plant_step = to_time(step);
+    return *this;
+}
+
 StackSimulation &StackSimulation::add_topic(const TopicConfig &config)
 {
     impl_->check_not_started();
@@ -861,6 +890,7 @@ void StackSimulation::run_until(real_t t)
     while (!events.empty() && events.next_time() <= end)
     {
         impl_->now = events.next_time();
+        impl_->advance_plant(impl_->now);
         for (auto &core : impl_->cores)
         {
             impl_->count_time(core);
@@ -876,6 +906,7 @@ void StackSimulation::run_until(real_t t)
     }
 
     impl_->now = end;
+    impl_->advance_plant(end);
     for (auto &core : impl_->cores)
     {
         impl_->count_time(core);
