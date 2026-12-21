@@ -188,6 +188,7 @@ FILE(GLOB SRCS CONFIGURE_DEPENDS
 		src/bitsim/maths/statistics/distributions/*.cpp
 		src/bitsim/maths/optimization/*.cpp
 		src/bitsim/utils/render/*.cpp
+		src/bitsim/systems/*.cpp
 		src/bitsim/worlds/*.cpp
    )
 

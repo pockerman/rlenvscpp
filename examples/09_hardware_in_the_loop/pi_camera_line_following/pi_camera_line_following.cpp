@@ -30,7 +30,10 @@
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/sensors/backends/mjpeg_http_camera_backend.h"
 #include "bitsim/sensors/downward_camera.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/utils/timing.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChContactMaterialNSC.h>
@@ -547,21 +550,12 @@ class World
   public:
     explicit World(const Start &start)
     {
-        system_.SetGravitationalAcceleration(
-            chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-        system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
+        bitsim::systems::setup_chrono_system(system_);
         // The camera runs in real time, so the solver has to be quick
-        system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-        system_.GetSolver()->AsIterative()->SetMaxIterations(40);
-
-        auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-        material->SetFriction(0.8f);
-        material->SetRestitution(0.1f);
-        auto ground = chrono_types::make_shared<chrono::ChBodyEasyBox>(20.0, 20.0, 0.1, 1000.0,
-                                                                       false, true, material);
-        ground->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-        ground->SetFixed(true);
-        system_.Add(ground);
+        bitsim::systems::setup_chrono_solver(system_);
+        bitsim::worlds::ChronoGroundConfig ground;
+        ground.visible = false;
+        bitsim::worlds::add_chrono_ground(system_, ground);
 
         robot_.load(std::filesystem::path(ROBOT_FILE));
         if (!robot_.get_camera())

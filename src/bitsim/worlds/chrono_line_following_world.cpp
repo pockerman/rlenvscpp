@@ -1,4 +1,7 @@
 #include "bitsim/worlds/chrono_line_following_world.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #if defined(BITSIM_CHRONO) && defined(BITSIM_OPENCV)
 
@@ -31,20 +34,15 @@ CHRONO_LineFollowingWorld::CHRONO_LineFollowingWorld(const LineFollowingWorldCon
       track_(config.track_half_length, config.track_half_width, config.track_corner_radius),
       floor_(draw_floor(config_, track_))
 {
-    system_.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, -consts::maths::G));
-    system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-    system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-    system_.GetSolver()->AsIterative()->SetMaxIterations(40);
+    systems::setup_chrono_system(system_);
+    systems::setup_chrono_solver(system_);
 
-    auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-    material->SetFriction(static_cast<float>(config_.friction));
-    material->SetRestitution(0.1f);
-    ground_ = chrono_types::make_shared<chrono::ChBodyEasyBox>(20.0, 20.0, 0.1, 1000.0, true, true,
-                                                               material);
-    ground_->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-    ground_->SetFixed(true);
-    ground_->GetVisualShape(0)->SetColor(chrono::ChColor(0.45f, 0.45f, 0.42f));
-    system_.Add(ground_);
+    ChronoGroundConfig ground;
+    ground.friction = config_.friction;
+    ground.colour = chrono::ChColor(0.45f, 0.45f, 0.42f);
+    ground_ = add_chrono_ground(system_, ground);
+
+    const auto material = make_chrono_material(config_.friction, ground.restitution);
 
     for (const auto &o : config_.obstacles)
     {

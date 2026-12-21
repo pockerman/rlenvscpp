@@ -22,7 +22,10 @@
 #include "bitsim/distributed/synchroniser.h"
 #include "bitsim/distributed/transport.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/utils/io/print_utils.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #ifdef BITSIM_MQTT
 #include "bitsim/distributed/mqtt_transport.h"
@@ -83,18 +86,14 @@ class World
   public:
     explicit World(uint_t k, bool with_ghosts) : ghosts_(system_), with_ghosts_(with_ghosts)
     {
-        system_.SetGravitationalAcceleration(chrono::ChVector3d(0, 0, -bitsim::consts::maths::G));
-        system_.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
+        bitsim::systems::setup_chrono_system(system_);
         // as in line_following_infrared_sonar, which drives the same robot
-        system_.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-        system_.GetSolver()->AsIterative()->SetMaxIterations(40);
-        auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-        material->SetFriction(0.8f);
-        auto ground = chrono_types::make_shared<chrono::ChBodyEasyBox>(10.0, 4.0, 0.1, 1000.0, true,
-                                                                       true, material);
-        ground->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-        ground->SetFixed(true);
-        system_.AddBody(ground);
+        bitsim::systems::setup_chrono_solver(system_);
+        bitsim::worlds::ChronoGroundConfig ground;
+        ground.size_x = 10.0;
+        ground.size_y = 4.0;
+        ground.restitution = 0.4;
+        bitsim::worlds::add_chrono_ground(system_, ground);
 
         robot_.load(std::filesystem::path(ROBOT_FILE));
         // robot 0 on the left facing right, robot 1 on the right facing left

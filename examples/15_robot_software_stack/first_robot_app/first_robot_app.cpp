@@ -33,6 +33,8 @@
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
+#include "bitsim/systems/chrono_system.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #ifdef BITSIM_OPENCV
 #include "bitsim/sensors/downward_camera.h"
@@ -622,16 +624,11 @@ int main(int argc, char **argv)
 
     // The Chrono system and a floor
     chrono::ChSystemNSC system;
-    system.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-    system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-    auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-    material->SetFriction(0.8f);
-    auto ground = chrono_types::make_shared<chrono::ChBodyEasyBox>(20.0, 20.0, 0.1, 1000.0, true,
-                                                                   true, material);
-    ground->GetVisualShape(0)->SetColor(chrono::ChColor(0.95f, 0.95f, 0.92f));
-    ground->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-    ground->SetFixed(true);
-    system.Add(ground);
+    bitsim::systems::setup_chrono_system(system);
+    bitsim::worlds::ChronoGroundConfig ground;
+    ground.restitution = 0.4;
+    ground.colour = chrono::ChColor(0.95f, 0.95f, 0.92f);
+    bitsim::worlds::add_chrono_ground(system, ground);
 
     // The robot, at the origin heading along x, on a white floor
     CHRONO_DiffDriveRobot robot;

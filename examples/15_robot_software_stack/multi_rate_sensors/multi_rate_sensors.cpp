@@ -36,6 +36,8 @@
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/runtime/task_base.h"
 #include "bitsim/sensors/messages/sensor_reading.h"
+#include "bitsim/systems/chrono_system.h"
+#include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -274,15 +276,10 @@ struct World
 
 World::World()
 {
-    system.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-    system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-    auto material = chrono_types::make_shared<chrono::ChContactMaterialNSC>();
-    material->SetFriction(0.8f);
-    auto ground = chrono_types::make_shared<chrono::ChBodyEasyBox>(20.0, 20.0, 0.1, 1000.0, true,
-                                                                   true, material);
-    ground->SetPos(chrono::ChVector3d(0.0, 0.0, -0.05));
-    ground->SetFixed(true);
-    system.Add(ground);
+    bitsim::systems::setup_chrono_system(system);
+    bitsim::worlds::ChronoGroundConfig ground;
+    ground.restitution = 0.4;
+    bitsim::worlds::add_chrono_ground(system, ground);
 
     robot->load(std::filesystem::path(ROBOT_FILE));
     robot->set_world_pose(0.0, 0.0, 0.0);

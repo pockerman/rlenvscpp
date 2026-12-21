@@ -30,6 +30,8 @@
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/lidar_sensor.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/box_world.h"
 
 #include <chrono/physics/ChBodyEasy.h>
@@ -476,10 +478,8 @@ int run(const Options &options)
     const auto route = plan_tour(world);
 
     chrono::ChSystemNSC system;
-    system.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, -bitsim::consts::maths::G));
-    system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-    system.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-    system.GetSolver()->AsIterative()->SetMaxIterations(40);
+    bitsim::systems::setup_chrono_system(system);
+    bitsim::systems::setup_chrono_solver(system);
     // Build the world before the first step: the collision system takes in the bodies then
     build_warehouse(system, world);
 
