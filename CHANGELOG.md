@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.1.0](https://github.com/pockerman/bitsim/compare/v20.0.0...v20.1.0) (2026-12-21)
+
+
+### Features
+
+* **runtime:** the robot in the stack simulation: a plant, sensor tasks and the motor driver ([#412](https://github.com/pockerman/bitsim/issues/412)) ([9e6fbb5](https://github.com/pockerman/bitsim/commit/9e6fbb5fa38f4567ac0050b2f379a70cde7f857b))
+
 ## [20.0.0](https://github.com/pockerman/bitsim/compare/v19.0.0...v20.0.0) (2026-12-21)
 
 
