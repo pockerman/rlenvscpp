@@ -30,6 +30,8 @@
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/sensors/backends/mjpeg_http_camera_backend.h"
 #include "bitsim/sensors/downward_camera.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/utils/timing.h"
 #include "bitsim/worlds/chrono_ground.h"
 
@@ -548,9 +550,9 @@ class World
   public:
     explicit World(const Start &start)
     {
-        bitsim::worlds::setup_chrono_system(system_);
+        bitsim::systems::setup_chrono_system(system_);
         // The camera runs in real time, so the solver has to be quick
-        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::systems::setup_chrono_solver(system_);
         bitsim::worlds::ChronoGroundConfig ground;
         ground.visible = false;
         bitsim::worlds::add_chrono_ground(system_, ground);

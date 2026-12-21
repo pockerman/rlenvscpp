@@ -1,4 +1,6 @@
 #include "bitsim/worlds/chrono_line_following_world.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #if defined(BITSIM_CHRONO) && defined(BITSIM_OPENCV)
@@ -32,8 +34,8 @@ CHRONO_LineFollowingWorld::CHRONO_LineFollowingWorld(const LineFollowingWorldCon
       track_(config.track_half_length, config.track_half_width, config.track_corner_radius),
       floor_(draw_floor(config_, track_))
 {
-    setup_chrono_system(system_);
-    use_quick_chrono_solver(system_);
+    systems::setup_chrono_system(system_);
+    systems::setup_chrono_solver(system_);
 
     ChronoGroundConfig ground;
     ground.friction = config_.friction;

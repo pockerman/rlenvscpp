@@ -30,8 +30,9 @@
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/lidar_sensor.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/box_world.h"
-#include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChSystemNSC.h>
@@ -477,8 +478,8 @@ int run(const Options &options)
     const auto route = plan_tour(world);
 
     chrono::ChSystemNSC system;
-    bitsim::worlds::setup_chrono_system(system);
-    bitsim::worlds::use_quick_chrono_solver(system);
+    bitsim::systems::setup_chrono_system(system);
+    bitsim::systems::setup_chrono_solver(system);
     // Build the world before the first step: the collision system takes in the bodies then
     build_warehouse(system, world);
 

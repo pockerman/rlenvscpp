@@ -22,6 +22,8 @@
 #include "bitsim/sensors/sensor_base.h"
 #include "bitsim/sensors/sensor_manager.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/utils/io/print_utils.h"
 #include "bitsim/worlds/chrono_ground.h"
 
@@ -88,8 +90,8 @@ class World
   public:
     explicit World(const std::string &robot_file, bool walls)
     {
-        bitsim::worlds::setup_chrono_system(system_);
-        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::systems::setup_chrono_system(system_);
+        bitsim::systems::setup_chrono_solver(system_);
         bitsim::worlds::ChronoGroundConfig ground;
         ground.size_x = 10.0;
         ground.size_y = 10.0;

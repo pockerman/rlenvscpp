@@ -1,12 +1,9 @@
-#include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/collision/ChCollisionSystem.h>
-#include <chrono/collision/bullet/ChCollisionSystemBullet.h>
 #include <chrono/physics/ChSystemNSC.h>
-#include <chrono/solver/ChIterativeSolverVI.h>
-#include <chrono/solver/ChSolver.h>
 
 #include <gtest/gtest.h>
 
@@ -19,36 +16,10 @@ namespace
 using bitsim::real_t;
 using bitsim::worlds::add_chrono_ground;
 using bitsim::worlds::ChronoGroundConfig;
+using bitsim::systems::setup_chrono_system;
 using bitsim::worlds::make_chrono_material;
-using bitsim::worlds::setup_chrono_system;
-using bitsim::worlds::use_quick_chrono_solver;
-
-const real_t G = bitsim::consts::maths::G;
 
 } // namespace
-
-TEST(TestChronoGround, TheSystemHasGravityAndCollisions)
-{
-    chrono::ChSystemNSC system;
-    setup_chrono_system(system);
-
-    const auto gravity = system.GetGravitationalAcceleration();
-    EXPECT_DOUBLE_EQ(gravity.x(), 0.0);
-    EXPECT_DOUBLE_EQ(gravity.y(), 0.0);
-    EXPECT_DOUBLE_EQ(gravity.z(), -G);
-    ASSERT_NE(system.GetCollisionSystem(), nullptr);
-    EXPECT_NE(std::dynamic_pointer_cast<chrono::ChCollisionSystemBullet>(system.GetCollisionSystem()),
-              nullptr);
-}
-
-TEST(TestChronoGround, TheQuickSolverIsBarzilaiBorwein)
-{
-    chrono::ChSystemNSC system;
-    use_quick_chrono_solver(system, 25);
-
-    EXPECT_EQ(system.GetSolver()->GetType(), chrono::ChSolver::Type::BARZILAIBORWEIN);
-    EXPECT_EQ(system.GetSolver()->AsIterative()->GetMaxIterations(), 25);
-}
 
 TEST(TestChronoGround, TheGroundIsAFixedBoxWithItsTopAtZero)
 {

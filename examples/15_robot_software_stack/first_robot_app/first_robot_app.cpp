@@ -33,6 +33,7 @@
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/imu_sensor.h"
 #include "bitsim/sensors/ultrasonic_sensor.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #ifdef BITSIM_OPENCV
@@ -623,7 +624,7 @@ int main(int argc, char **argv)
 
     // The Chrono system and a floor
     chrono::ChSystemNSC system;
-    bitsim::worlds::setup_chrono_system(system);
+    bitsim::systems::setup_chrono_system(system);
     bitsim::worlds::ChronoGroundConfig ground;
     ground.restitution = 0.4;
     ground.colour = chrono::ChColor(0.95f, 0.95f, 0.92f);

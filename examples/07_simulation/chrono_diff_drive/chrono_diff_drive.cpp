@@ -17,6 +17,8 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/dynamics/diff_drive_kinematics.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
@@ -85,8 +87,8 @@ class World
   public:
     World()
     {
-        bitsim::worlds::setup_chrono_system(system_);
-        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::systems::setup_chrono_system(system_);
+        bitsim::systems::setup_chrono_solver(system_);
         bitsim::worlds::ChronoGroundConfig ground;
         ground.size_x = 10.0;
         ground.size_y = 10.0;

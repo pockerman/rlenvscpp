@@ -10,7 +10,6 @@
 #include <chrono/assets/ChColor.h>
 #include <chrono/physics/ChBodyEasy.h>
 #include <chrono/physics/ChContactMaterialNSC.h>
-#include <chrono/physics/ChSystem.h>
 #include <chrono/physics/ChSystemNSC.h>
 
 #include <memory>
@@ -20,11 +19,6 @@ namespace bitsim
 {
 namespace worlds
 {
-
-///
-/// @brief The iterations of the quick solver, use_quick_chrono_solver(), by default
-///
-inline const uint_t QUICK_SOLVER_ITERATIONS = 40;
 
 ///
 /// @brief The thickness of the ground box [m]: its top face is at z = 0
@@ -62,21 +56,6 @@ struct ChronoGroundConfig
 
 ///
 /// @ingroup bitsim_worlds
-/// @brief Set up a system for a robot on the ground: gravity along -z, and the Bullet collision
-/// system, without which no wheel touches the ground and no ray strikes anything
-///
-void setup_chrono_system(chrono::ChSystem &system);
-
-///
-/// @ingroup bitsim_worlds
-/// @brief Use the Barzilai-Borwein solver, at most max_iterations a step: quick enough for a robot
-/// that runs in real time, against real hardware or a camera
-///
-void use_quick_chrono_solver(chrono::ChSystem &system,
-                             uint_t max_iterations = QUICK_SOLVER_ITERATIONS);
-
-///
-/// @ingroup bitsim_worlds
 /// @brief A contact material for non-smooth contacts, for the ground and the boxes on it
 /// @throws std::invalid_argument With a negative friction, or a restitution outside [0, 1]
 ///
@@ -86,6 +65,9 @@ std::shared_ptr<chrono::ChContactMaterialNSC> make_chrono_material(real_t fricti
 ///
 /// @ingroup bitsim_worlds
 /// @brief Add the ground to the system: a fixed box, its top face at z = 0
+///
+/// @details The system is set up first, with systems::setup_chrono_system(): without a collision
+/// system no wheel touches the ground.
 /// @return The box
 /// @throws std::invalid_argument With a size that is not positive, or a material
 /// make_chrono_material() refuses

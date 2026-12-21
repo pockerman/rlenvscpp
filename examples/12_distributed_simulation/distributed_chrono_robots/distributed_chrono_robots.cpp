@@ -22,6 +22,8 @@
 #include "bitsim/distributed/synchroniser.h"
 #include "bitsim/distributed/transport.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/utils/io/print_utils.h"
 #include "bitsim/worlds/chrono_ground.h"
 
@@ -84,9 +86,9 @@ class World
   public:
     explicit World(uint_t k, bool with_ghosts) : ghosts_(system_), with_ghosts_(with_ghosts)
     {
-        bitsim::worlds::setup_chrono_system(system_);
+        bitsim::systems::setup_chrono_system(system_);
         // as in line_following_infrared_sonar, which drives the same robot
-        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::systems::setup_chrono_solver(system_);
         bitsim::worlds::ChronoGroundConfig ground;
         ground.size_x = 10.0;
         ground.size_y = 4.0;

@@ -30,6 +30,8 @@
 
 #ifdef BITSIM_CHRONO
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
@@ -151,8 +153,8 @@ class Track
 int run_simulation(const Options &options)
 {
     chrono::ChSystemNSC system;
-    bitsim::worlds::setup_chrono_system(system);
-    bitsim::worlds::use_quick_chrono_solver(system);
+    bitsim::systems::setup_chrono_system(system);
+    bitsim::systems::setup_chrono_solver(system);
     bitsim::worlds::ChronoGroundConfig ground;
     ground.visible = false;
     bitsim::worlds::add_chrono_ground(system, ground);

@@ -15,6 +15,8 @@
 #include "bitsim/network/mqtt_publisher.h"
 #include "bitsim/network/mqtt_subscriber.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
+#include "bitsim/systems/chrono_solvers.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/utils/io/print_utils.h"
 #include "bitsim/utils/timing.h"
 #include "bitsim/worlds/chrono_ground.h"
@@ -288,10 +290,10 @@ class World
   public:
     explicit World(std::shared_ptr<DCArduinoBoardImpl> board) : board_(board)
     {
-        bitsim::worlds::setup_chrono_system(system_);
+        bitsim::systems::setup_chrono_system(system_);
         // The robot runs in real time when its motors are real, so the solver
         // has to be quick
-        bitsim::worlds::use_quick_chrono_solver(system_);
+        bitsim::systems::setup_chrono_solver(system_);
 
         // The floor is only drawn as a grid
         bitsim::worlds::ChronoGroundConfig floor;

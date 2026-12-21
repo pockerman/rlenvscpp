@@ -36,6 +36,7 @@
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/runtime/task_base.h"
 #include "bitsim/sensors/messages/sensor_reading.h"
+#include "bitsim/systems/chrono_system.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChBodyEasy.h>
@@ -275,7 +276,7 @@ struct World
 
 World::World()
 {
-    bitsim::worlds::setup_chrono_system(system);
+    bitsim::systems::setup_chrono_system(system);
     bitsim::worlds::ChronoGroundConfig ground;
     ground.restitution = 0.4;
     bitsim::worlds::add_chrono_ground(system, ground);

@@ -2,12 +2,6 @@
 
 #ifdef BITSIM_CHRONO
 
-#include "bitsim/bitsim_consts.h"
-
-#include <chrono/collision/ChCollisionSystem.h>
-#include <chrono/solver/ChIterativeSolverVI.h>
-#include <chrono/solver/ChSolver.h>
-
 #include <stdexcept>
 
 namespace bitsim
@@ -39,18 +33,6 @@ void check_ground_size(const ChronoGroundConfig &config)
 }
 
 } // namespace
-
-void setup_chrono_system(chrono::ChSystem &system)
-{
-    system.SetGravitationalAcceleration(chrono::ChVector3d(0.0, 0.0, -consts::maths::G));
-    system.SetCollisionSystemType(chrono::ChCollisionSystem::Type::BULLET);
-}
-
-void use_quick_chrono_solver(chrono::ChSystem &system, uint_t max_iterations)
-{
-    system.SetSolverType(chrono::ChSolver::Type::BARZILAIBORWEIN);
-    system.GetSolver()->AsIterative()->SetMaxIterations(static_cast<int>(max_iterations));
-}
 
 std::shared_ptr<chrono::ChContactMaterialNSC> make_chrono_material(real_t friction,
                                                                    real_t restitution)
