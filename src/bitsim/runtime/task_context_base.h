@@ -5,6 +5,8 @@
 #include "bitsim/runtime/message.h"
 #include "bitsim/runtime/topic_endpoints.h"
 
+#include <boost/noncopyable.hpp>
+
 #include <memory>
 #include <optional>
 #include <string>
@@ -29,7 +31,9 @@ namespace runtime
 /// time passes. take() hands over every message queued since the last read; latest() only the
 /// newest, which it keeps, so a later latest() with nothing new returns it again.
 ///
-class TaskContextBase
+/// A context belongs to the simulation and is passed to the task by reference, never copied.
+///
+class TaskContextBase : private boost::noncopyable
 {
   public:
     virtual ~TaskContextBase() = default;

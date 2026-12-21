@@ -3,6 +3,8 @@
 
 #include "bitsim/bitsim_types.h"
 
+#include <boost/noncopyable.hpp>
+
 namespace bitsim
 {
 namespace runtime
@@ -21,14 +23,12 @@ namespace runtime
 /// SensorTask and DiffDriveCommandTask do. The plant only moves time on. In bitsim the physics is
 /// Chrono's: CHRONO_DiffDrivePlant steps a Chrono robot and its system.
 ///
-class PlantBase
+/// A plant is the robot and its world: it is shared, never copied.
+///
+class PlantBase : private boost::noncopyable
 {
   public:
     virtual ~PlantBase() = default;
-
-    // A plant is the robot and its world: it is shared, never copied
-    PlantBase(const PlantBase &) = delete;
-    PlantBase &operator=(const PlantBase &) = delete;
 
     ///
     /// @brief Advance the robot and its world by h seconds

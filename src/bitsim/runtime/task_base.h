@@ -3,6 +3,8 @@
 
 #include "bitsim/runtime/task_context_base.h"
 
+#include <boost/noncopyable.hpp>
+
 namespace bitsim
 {
 namespace runtime
@@ -20,7 +22,9 @@ namespace runtime
 /// releases the next job when its period comes, or when a message arrives on one of its triggers,
 /// as a ROS 2 executor calls a timer's or a subscription's callback.
 ///
-class TaskBase
+/// A task is added to a StackSimulation by shared pointer and never copied.
+///
+class TaskBase : private boost::noncopyable
 {
   public:
     virtual ~TaskBase() = default;
