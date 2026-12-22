@@ -1,5 +1,12 @@
 # Changelog
 
+## [20.2.0](https://github.com/pockerman/bitsim/compare/v20.1.1...v20.2.0) (2026-12-22)
+
+
+### Features
+
+* **examples:** processes_and_messages, the robot's stack in processes on one core and two ([#417](https://github.com/pockerman/bitsim/issues/417)) ([46b5f2a](https://github.com/pockerman/bitsim/commit/46b5f2ac22732dee0cb898d043e787ae69f97202))
+
 ## [20.1.1](https://github.com/pockerman/bitsim/compare/v20.1.0...v20.1.1) (2026-12-21)
 
 
