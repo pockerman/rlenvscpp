@@ -162,6 +162,8 @@ The examples build on each other; read them in order:
 5. \ref bitsim_example_multi_rate_sensors. The robot at both ends of the chain: sensor tasks at
    200, 50 and 10 Hz read the Chrono robot, an estimator and a controller drive it, and a motor
    driver applies each command.
+6. \ref bitsim_example_processes_and_messages. The same stack in processes, on one core and then
+   two: what each crossing costs, and what it changes in what the tasks read.
 
 ## The robotics course {#bitsim_examples_course}
 
