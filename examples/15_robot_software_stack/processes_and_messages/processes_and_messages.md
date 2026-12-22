@@ -53,26 +53,26 @@ sonar_driver (core0)  -----#####................................................
 estimator (core0)     ..--------##########................................##########..................
 controller (core0)    --------------------####################........................................
 
-The run: 20.90 s
+The run: 21.00 s
 
 task                 process         core       jobs  done  late   response [ms]: min    mean     max     cpu [%]
-motor_driver         robot           core0      1044  1044     0                 0.100   0.100   0.100         0.5
-imu_driver           robot           core0      4181  4180     0                 0.200   0.200   0.200         4.0
-odometry             robot           core0      1046  1045     0                 0.500   0.500   0.500         1.5
-sonar_driver         robot           core0       210   209     0                 1.000   1.000   1.000         0.5
-estimator            robot           core0      4180  4180     0                 1.000   1.095   1.780        20.0
-controller           robot           core0      1046  1045     0                 3.500   3.600   4.000        10.0
+motor_driver         robot           core0      1049  1049     0                 0.100   0.100   0.100         0.5
+imu_driver           robot           core0      4201  4200     0                 0.200   0.200   0.200         4.0
+odometry             robot           core0      1051  1050     0                 0.500   0.500   0.500         1.5
+sonar_driver         robot           core0       211   210     0                 1.000   1.000   1.000         0.5
+estimator            robot           core0      4200  4200     0                 1.000   1.095   1.780        20.0
+controller           robot           core0      1051  1050     0                 3.500   3.600   4.000        10.0
 
 core       load [%]  context switches
-core0          36.5             11704
+core0          36.5             11760
 core1           0.0                 0
 
 topic                published  delivered  lost  dropped   latency [ms]: max   age [ms]: mean     max
-/imu                       4180       4180     0        0                0.020            0.315   1.000
-/odom                      1045       1045     0        0                0.020           11.615  20.300
-/sonar                      209        209     0        0                0.020           41.062  81.000
-/pose                      4180       4180     0        0                0.020           21.400  21.800
-/cmd_vel                   1044       1044     0        0                0.020           47.186  83.020
+/imu                       4200       4200     0        0                0.020            0.315   1.000
+/odom                      1050       1050     0        0                0.020           11.615  20.300
+/sonar                      210        210     0        0                0.020           41.062  81.000
+/pose                      4200       4200     0        0                0.020           21.400  21.800
+/cmd_vel                   1049       1049     0        0                0.020           47.187  83.020
 
 What each crossing took [ms]:
   /imu      within the process                            0.02
@@ -90,10 +90,10 @@ How old the data behind each input was when it was used [ms]:
 
 From the controller's release to the wheels [ms]: mean 3.72   max 4.12
 
-The square was done at 20.86 s. Where the robot ended:
-  truth      x =  -0.032 m   y =   0.066 m   yaw =   -0.68 deg
-  estimate   x =  -0.000 m   y =   0.030 m   yaw =    2.73 deg
-The estimate is 47.9 mm and 3.41 deg from the truth
+The square was done at 20.96 s. Where the robot ended:
+  truth      x =  -0.072 m   y =  -0.112 m   yaw =    0.12 deg
+  estimate   x =  -0.047 m   y =  -0.141 m   yaw =    2.19 deg
+The estimate is 38.6 mm and 2.07 deg from the truth
 
 2. Three processes on core0: the drivers, the estimation and the control
 
@@ -224,20 +224,20 @@ controller's release to the wheels, and where the robot ended.
   controller starts before the new reading arrives and uses the one before. The sonar's age goes
   from 41 to 59 ms on average, and from 81 to 99.5 ms at most. `core0` now carries 6.5 % of load
   and `core1` 30 %.
-- **The robot.** Runs 2 and 3 drive the same square to the millimetre, and their estimates end
-  38.6 and 38.7 mm and 2.07 degrees from the truth. The controller uses the same IMU samples in
-  both. The sonar never hears anything closer than 0.25 m, so its older readings in run 3 change
+- **The robot.** It drives the same square in all three runs, to the millimetre, and the estimate
+  ends 38.6 mm and 2.07 degrees from the truth. The controller uses the same IMU samples in every
+  run. The sonar never hears anything closer than 0.25 m, so its older readings in run 3 change
   nothing. And a command acts from the plant step it arrives in: the steps are 5 ms, and the
-  commands arrive within the same steps in both runs. Placement changed when each message arrived
-  by tenths of a millisecond, too little to move a command into another step.
-- **Run 1 ends elsewhere, 18 cm away, and that is not the stack.** The commands of run 1 arrive in
-  the same steps too, yet its square ends at (-0.032, 0.066) m, done 0.1 s sooner. The cause is
-  Chrono, issue #418: a Chrono step reads memory it never wrote, so a simulation's result depends
-  on what the program allocated before. The first step whose result differs moves the robot by
-  1e-8 m, and 21 s of closed-loop driving grow that into centimetres. Run 1 differed from runs 2
-  and 3 only once this example read its parameters from a file, which changed nothing but its
-  allocations. Until #418 is fixed, read the robot's end pose as one sample, and compare runs by
-  the stack's numbers: the latencies, the ages and the time to the wheels.
+  commands arrive within the same steps in all three runs. Placement changed when each message
+  arrived by tenths of a millisecond, too little to move a command into another step.
+- **The same run can end elsewhere, and that is not the stack.** Built from other bitsim sources
+  that change nothing it uses, run 1 ended at (-0.032, 0.066) m, 18 cm away, done 0.1 s sooner,
+  with the same schedule to the tenth of a millisecond. The cause is Chrono, issue #418: a Chrono
+  step reads memory it never wrote, so a simulation's result depends on what the program
+  allocated before. The first step whose result differs moves the robot by 1e-8 m, and 21 s of
+  closed-loop driving grow that into centimetres. Until #418 is fixed, read the robot's end pose
+  as one sample, and compare runs by the stack's numbers: the latencies, the ages and the time to
+  the wheels.
 
 ## Summary
 

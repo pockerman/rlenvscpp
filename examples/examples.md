@@ -164,6 +164,8 @@ The examples build on each other; read them in order:
    driver applies each command.
 6. \ref bitsim_example_processes_and_messages. The same stack in processes, on one core and then
    two: what each crossing costs, and what it changes in what the tasks read.
+7. \ref bitsim_example_cpu_overload. A mapper shares the core: which deadlines are missed first,
+   how priorities and the scheduling policy decide it, and what the robot feels.
 
 ## The robotics course {#bitsim_examples_course}
 

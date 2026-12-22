@@ -276,6 +276,7 @@ std::string StackReport::chart(const std::vector<std::string> &names, real_t fro
 
 std::string StackReport::summary() const
 {
+    // A space before each column of times keeps them apart when one passes 1000 ms
     std::ostringstream text;
     text << std::fixed << std::setprecision(2) << "The run: " << duration << " s\n\n"
          << "task                 process         core       jobs  done  late   response [ms]: min"
@@ -285,8 +286,8 @@ std::string StackReport::summary() const
         text << std::left << std::setw(20) << stats.name << ' ' << std::setw(15) << stats.process
              << ' ' << std::setw(10) << stats.core << std::right << std::setw(5) << stats.n_released
              << std::setw(6) << stats.n_finished << std::setw(6) << stats.n_deadline_misses
-             << std::setprecision(3) << std::setw(22) << 1000.0 * stats.min_response()
-             << std::setw(8) << 1000.0 * stats.mean_response() << std::setw(8)
+             << std::setprecision(3) << std::setw(22) << 1000.0 * stats.min_response() << ' '
+             << std::setw(7) << 1000.0 * stats.mean_response() << ' ' << std::setw(7)
              << 1000.0 * stats.max_response() << std::setprecision(1) << std::setw(12)
              << (duration > 0.0 ? 100.0 * stats.cpu_time / duration : 0.0) << '\n';
     }
@@ -308,7 +309,8 @@ std::string StackReport::summary() const
              << stats.n_published << std::setw(11) << stats.n_delivered << std::setw(6)
              << stats.n_lost << std::setw(9) << stats.n_dropped << std::setprecision(3)
              << std::setw(21) << 1000.0 * stats.max_latency() << std::setw(17)
-             << 1000.0 * stats.mean_age() << std::setw(8) << 1000.0 * stats.max_age() << '\n';
+             << 1000.0 * stats.mean_age() << ' ' << std::setw(7) << 1000.0 * stats.max_age()
+             << '\n';
     }
     return text.str();
 }

@@ -16,7 +16,7 @@
 // Usage: messages_and_clocks
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/diff_drive_velocity_cmd.h"
+#include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
 #include "bitsim/geometry/pose.h"
 #include "bitsim/geometry/rotations.h"
 #include "bitsim/maths/math_utils.h"
@@ -36,7 +36,7 @@ namespace
 {
 
 using bitsim::real_t;
-using bitsim::control::DiffDriveVelocityCmd;
+using bitsim::control::cmds::DiffDriveVelocityCmd;
 using bitsim::geometry::Pose;
 using bitsim::runtime::ClockConfig;
 using bitsim::runtime::ConstantExecutionTime;
@@ -69,7 +69,7 @@ const real_t TARGET_YAW = 1.0;   // [rad]
 const real_t HEADING_GAIN = 2.0; // [1/s]
 
 // The messages are the library's: an IMUMessage on /imu, a geometry::Pose on /pose and a
-// control::DiffDriveVelocityCmd on /cmd_vel
+// control::cmds::DiffDriveVelocityCmd on /cmd_vel
 
 // Reads the gyroscope, here a constant turn, and publishes it
 class ImuTask final : public TaskBase

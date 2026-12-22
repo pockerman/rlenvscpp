@@ -68,7 +68,7 @@ CHRONO_LineFollowingWorld::CHRONO_LineFollowingWorld(const LineFollowingWorldCon
     last_position_ = position();
 }
 
-void CHRONO_LineFollowingWorld::step(const control::DiffDriveVelocityCmd &command)
+void CHRONO_LineFollowingWorld::step(const control::cmds::DiffDriveVelocityCmd &command)
 {
     robot_.set_velocity(command.v, command.omega);
     robot_.update(config_.step_size);

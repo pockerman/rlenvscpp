@@ -69,7 +69,7 @@ using bitsim::sensors::UltrasonicSensor;
 using bitsim::utils::render::FrameRecorder;
 using bitsim::utils::render::InsetCamera;
 using bitsim::utils::render::Trail;
-using Command = bitsim::control::DiffDriveVelocityCmd;
+using Command = bitsim::control::cmds::DiffDriveVelocityCmd;
 using Point = std::array<real_t, 2>;
 
 // The track, the boxes on it and the robot of the line following example

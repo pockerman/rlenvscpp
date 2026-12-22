@@ -65,10 +65,10 @@ QuadrotorFlightController::QuadrotorFlightController(
     max_rotor_speed_ = std::sqrt(max_thrust_ / (4.0 * config_.k_1));
 }
 
-RealVec QuadrotorFlightController::rotor_speeds(const RCCommand &input,
+RealVec QuadrotorFlightController::rotor_speeds(const cmds::RCCommand &input,
                                                 const dynamics::QuadrotorDynamics &quadrotor) const
 {
-    const RCCommand command = input.clamped();
+    const cmds::RCCommand command = input.clamped();
     if (!command.armed)
     {
         return RealVec::Zero(4);

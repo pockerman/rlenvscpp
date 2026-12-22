@@ -2,7 +2,7 @@
 #define BITSIM_CONTROL_INFRARED_LINE_FOLLOWER_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/diff_drive_velocity_cmd.h"
+#include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
 
 namespace bitsim
 {
@@ -47,7 +47,7 @@ class InfraredLineFollower
     ///
     /// @brief The command for the elements' last reading, dt [s] after the last command
     ///
-    DiffDriveVelocityCmd command(const sensors::InfraredSensor &ir, real_t dt);
+    cmds::DiffDriveVelocityCmd command(const sensors::InfraredSensor &ir, real_t dt);
 
     ///
     /// @brief True when no element saw the line at the last command

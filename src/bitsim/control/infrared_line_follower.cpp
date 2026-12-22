@@ -8,7 +8,8 @@ namespace bitsim
 namespace control
 {
 
-DiffDriveVelocityCmd InfraredLineFollower::command(const sensors::InfraredSensor &ir, real_t dt)
+cmds::DiffDriveVelocityCmd InfraredLineFollower::command(const sensors::InfraredSensor &ir,
+                                                         real_t dt)
 {
     // Where the line is: +1 under the left element, 0 under the middle one, -1 under the right
     real_t sum = 0.0;

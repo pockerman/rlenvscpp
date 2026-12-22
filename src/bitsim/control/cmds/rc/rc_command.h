@@ -1,11 +1,11 @@
-#ifndef BITSIM_CONTROL_RC_COMMAND_H
-#define BITSIM_CONTROL_RC_COMMAND_H
+#ifndef BITSIM_CONTROL_CMDS_RC_RC_COMMAND_H
+#define BITSIM_CONTROL_CMDS_RC_RC_COMMAND_H
 
 #include "bitsim/bitsim_types.h"
 
 namespace bitsim
 {
-namespace control
+namespace control::cmds
 {
 
 ///
@@ -44,7 +44,7 @@ inline RCCommand RCCommand::clamped() const noexcept
             clamp(roll, -1.0, 1.0), armed};
 }
 
-} // namespace control
+} // namespace control::cmds
 } // namespace bitsim
 
-#endif // BITSIM_CONTROL_RC_COMMAND_H
+#endif // BITSIM_CONTROL_CMDS_RC_RC_COMMAND_H

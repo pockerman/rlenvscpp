@@ -21,7 +21,7 @@ itself is QuadrotorDynamics, not Chrono.
 
 | Piece | Where | What it does |
 | ----- | ----- | ------------ |
-| \ref bitsim::control::RCCommand "RCCommand" | bitsim | the throttle in [0, 1], yaw, pitch and roll in [-1, 1], and whether the motors are armed |
+| \ref bitsim::control::cmds::RCCommand "RCCommand" | bitsim | the throttle in [0, 1], yaw, pitch and roll in [-1, 1], and whether the motors are armed |
 | \ref bitsim::utils::render::KeyboardRC "KeyboardRC" | bitsim | the keyboard of the window as the sticks |
 | \ref bitsim::boards::RCTransmitterBase "RCTransmitterBase" | bitsim | sends the commands; a backend decides where to |
 | \ref bitsim::boards::SIM_RCLink "SIM_RCLink" | bitsim | the radio to a simulated drone, with the receiver's failsafe |

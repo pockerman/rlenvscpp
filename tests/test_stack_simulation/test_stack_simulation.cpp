@@ -3,7 +3,7 @@
 // analysis, R = C + sum over higher priorities of ceil(R / T_j) C_j.
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/diff_drive_velocity_cmd.h"
+#include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/diff_drive_tasks.h"
 #include "bitsim/runtime/execution_time_base.h"
@@ -1334,7 +1334,7 @@ TEST(TestTopics, RejectsWhatCannotBe)
 namespace
 {
 
-using bitsim::control::DiffDriveVelocityCmd;
+using bitsim::control::cmds::DiffDriveVelocityCmd;
 using bitsim::runtime::DiffDriveCommandTask;
 using bitsim::runtime::DiffDriveInterfaceBase;
 using bitsim::runtime::DiffDriveOdometryTask;

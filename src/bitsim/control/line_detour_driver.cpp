@@ -23,8 +23,9 @@ LineDetourDriver::LineDetourDriver(real_t ir_ahead, const Parameters &parameters
 {
 }
 
-DiffDriveVelocityCmd LineDetourDriver::command(const sensors::InfraredSensor &ir, real_t sonar,
-                                               real_t driven, real_t heading, real_t dt)
+cmds::DiffDriveVelocityCmd LineDetourDriver::command(const sensors::InfraredSensor &ir,
+                                                     real_t sonar, real_t driven, real_t heading,
+                                                     real_t dt)
 {
     switch (state_)
     {

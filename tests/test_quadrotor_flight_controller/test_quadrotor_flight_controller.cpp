@@ -3,7 +3,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/boards/sim_rc_link.h"
 #include "bitsim/control/quadrotor_flight_controller.h"
-#include "bitsim/control/rc_command.h"
+#include "bitsim/control/cmds/rc/rc_command.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 #include "bitsim/dynamics/system_state.h"
 
@@ -25,7 +25,7 @@ using bitsim::RealColVec3d;
 using bitsim::RealVec;
 using bitsim::boards::SIM_RCLink;
 using bitsim::control::QuadrotorFlightController;
-using bitsim::control::RCCommand;
+using bitsim::control::cmds::RCCommand;
 using bitsim::dynamics::QuadrotorDynamics;
 using bitsim::dynamics::QuadrotorDynamicsConfig;
 using bitsim::dynamics::SysState;

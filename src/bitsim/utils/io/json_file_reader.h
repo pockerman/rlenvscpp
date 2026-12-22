@@ -4,6 +4,8 @@
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/utils/io/file_reader_base.h"
 #include <filesystem>
+#include <stdexcept>
+#include <string>
 
 namespace bitsim
 {
@@ -54,9 +56,55 @@ class JSONFileReader final : public FileReaderBase
      */
     const json &get(const std::string &label) const { return data_.at(label); };
 
+    /// @brief The value at the label, which must be positive
+    /// @throws std::invalid_argument if it is not
+    template <typename T> T get_positive(const std::string &label) const;
+
+    /// @brief The value at the label, which must not be negative
+    /// @throws std::invalid_argument if it is
+    template <typename T> T get_not_negative(const std::string &label) const;
+
   private:
     json data_;
 };
+
+/// @brief The value of key in a JSON object, which must be positive
+/// @throws std::invalid_argument if it is not, naming the key
+template <typename T> T get_positive(const nlohmann::json &object, const std::string &key);
+
+/// @brief The value of key in a JSON object, which must not be negative
+/// @throws std::invalid_argument if it is, naming the key
+template <typename T> T get_not_negative(const nlohmann::json &object, const std::string &key);
+
+template <typename T> T get_positive(const nlohmann::json &object, const std::string &key)
+{
+    const auto value = object.at(key).get<T>();
+    if (!(value > T{0}))
+    {
+        throw std::invalid_argument("JSON: " + key + " must be positive");
+    }
+    return value;
+}
+
+template <typename T> T get_not_negative(const nlohmann::json &object, const std::string &key)
+{
+    const auto value = object.at(key).get<T>();
+    if (value < T{0})
+    {
+        throw std::invalid_argument("JSON: " + key + " must not be negative");
+    }
+    return value;
+}
+
+template <typename T> T JSONFileReader::get_positive(const std::string &label) const
+{
+    return io::get_positive<T>(data_, label);
+}
+
+template <typename T> T JSONFileReader::get_not_negative(const std::string &label) const
+{
+    return io::get_not_negative<T>(data_, label);
+}
 
 template <typename T> T JSONFileReader::get_value(const std::string &label) const
 {
