@@ -17,7 +17,7 @@ namespace
 
 using json = TaskRegistry::json;
 
-void check_robot(const StackFileContext &context, const std::string &type)
+void check_robot(const StackContext &context, const std::string &type)
 {
     if (!context.robot)
     {
@@ -25,7 +25,7 @@ void check_robot(const StackFileContext &context, const std::string &type)
     }
 }
 
-std::shared_ptr<DiffDriveInterfaceBase> diff_drive_robot(const StackFileContext &context,
+std::shared_ptr<DiffDriveInterfaceBase> diff_drive_robot(const StackContext &context,
                                                          const std::string &type)
 {
     check_robot(context, type);
@@ -46,7 +46,7 @@ void check_sensor(const std::shared_ptr<sensors::SensorBase> &sensor, const std:
     }
 }
 
-std::shared_ptr<TaskBase> build_sensor(const json &task, const StackFileContext &context)
+std::shared_ptr<TaskBase> build_sensor(const json &task, const StackContext &context)
 {
     check_robot(context, "sensor");
     const auto name = task.at("sensor").get<std::string>();
@@ -55,13 +55,13 @@ std::shared_ptr<TaskBase> build_sensor(const json &task, const StackFileContext 
     return std::make_shared<SensorTask>(sensor, task.at("publishes").get<std::string>());
 }
 
-std::shared_ptr<TaskBase> build_odometry(const json &task, const StackFileContext &context)
+std::shared_ptr<TaskBase> build_odometry(const json &task, const StackContext &context)
 {
     return std::make_shared<DiffDriveOdometryTask>(diff_drive_robot(context, "diff_drive_odometry"),
                                                    task.at("publishes").get<std::string>());
 }
 
-std::shared_ptr<TaskBase> build_command(const json &task, const StackFileContext &context)
+std::shared_ptr<TaskBase> build_command(const json &task, const StackContext &context)
 {
     return std::make_shared<DiffDriveCommandTask>(diff_drive_robot(context, "diff_drive_command"),
                                                   task.at("subscribes").get<std::string>());
@@ -90,7 +90,7 @@ const TaskRegistry::TaskType &find_type(const std::string &type)
 } // namespace
 
 std::shared_ptr<TaskBase> TaskRegistry::create(const std::string &type, const json &task,
-                                               const StackFileContext &context)
+                                               const StackContext &context)
 {
     const auto &task_type = find_type(type);
     try
@@ -115,7 +115,7 @@ void TaskRegistry::register_type(const std::string &type, TaskType task_type)
 
 bool TaskRegistry::is_registered(const std::string &type) { return types().count(type) > 0; }
 
-const std::vector<std::string> &TaskRegistry::keys(const std::string &type)
+std::vector<std::string> TaskRegistry::keys(const std::string &type)
 {
     return find_type(type).keys;
 }

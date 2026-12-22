@@ -12,7 +12,7 @@
 /// | "processes" | a list of processes | read_process_config() |
 /// | "topics" | a list of topics, optional: a topic not listed has the defaults of TopicConfig |
 /// read_topic_config() | | "tasks" | a list of tasks | read_task_config(), and the TaskRegistry for
-/// one with a "type" | | "plant_step" | the plant's step [s], when the StackFileContext has a plant
+/// one with a "type" | | "plant_step" | the plant's step [s], when the StackContext has a plant
 /// | | | "ideal" | true for no execution times, latencies, losses or clock errors; false by default
 /// | |
 ///

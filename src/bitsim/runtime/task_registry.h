@@ -2,7 +2,7 @@
 #define BITSIM_RUNTIME_TASK_REGISTRY_H
 
 #include "bitsim/extern/nlohmann/json/json.hpp"
-#include "bitsim/runtime/stack_file_context.h"
+#include "bitsim/runtime/stack_context.h"
 #include "bitsim/runtime/task_base.h"
 
 #include <functional>
@@ -20,7 +20,7 @@ namespace runtime
 /// @brief The task types a stack file can name, by their "type", and how each is built
 ///
 /// @details A task of a stack file with a "type" gets its code from the type's builder, which is
-/// given the task's JSON object and the StackFileContext; a task without one only takes time. A
+/// given the task's JSON object and the StackContext; a task without one only takes time. A
 /// type lists the keys of its own that a task may have, next to those of every task, so that a
 /// key misspelt in a file is an error rather than ignored.
 ///
@@ -42,7 +42,7 @@ class TaskRegistry
 
     /// @brief Builds a task's code from its JSON object
     using Builder =
-        std::function<std::shared_ptr<TaskBase>(const json &task, const StackFileContext &context)>;
+        std::function<std::shared_ptr<TaskBase>(const json &task, const StackContext &context)>;
 
     /// @brief A task type: its builder, and the keys of its own a task of it may have
     struct TaskType
@@ -57,7 +57,7 @@ class TaskRegistry
     /// cannot build; a missing key or a value of the wrong kind is an std::invalid_argument too
     ///
     static std::shared_ptr<TaskBase> create(const std::string &type, const json &task,
-                                            const StackFileContext &context);
+                                            const StackContext &context);
 
     ///
     /// @brief Add a type, or replace the one of that name
@@ -65,13 +65,18 @@ class TaskRegistry
     ///
     static void register_type(const std::string &type, TaskType task_type);
 
+    ///
+    /// @brief Whether a type of that name is registered: the library's, or one register_type()
+    /// added
+    ///
     static bool is_registered(const std::string &type);
 
     ///
-    /// @brief The keys of its own a task of the type may have
+    /// @brief The keys of its own a task of the type may have, from what register_type() was given
+    /// for it, or the library's table. A copy: register_type() can replace the type later
     /// @throws std::invalid_argument for a type not registered
     ///
-    static const std::vector<std::string> &keys(const std::string &type);
+    static std::vector<std::string> keys(const std::string &type);
 };
 
 } // namespace runtime

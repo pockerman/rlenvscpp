@@ -7,6 +7,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <stdexcept>
 
 namespace
@@ -16,6 +17,7 @@ using bitsim::int_t;
 using bitsim::real_t;
 using bitsim::uint_t;
 using bitsim::utils::io::get_not_negative;
+using bitsim::utils::io::get_optional;
 using bitsim::utils::io::get_positive;
 using bitsim::utils::io::JSONFileReader;
 using json = nlohmann::json;
@@ -59,6 +61,14 @@ TEST(JSONCheckedReads, MissingKeyThrows)
     EXPECT_THROW(get_positive<real_t>(OBJECT, "absent"), json::out_of_range);
 }
 
+TEST(JSONCheckedReads, AnOptionalValueIsNoneWhenLeftOut)
+{
+    EXPECT_EQ(get_optional<real_t>(OBJECT, "period"), std::optional<real_t>(0.05));
+    EXPECT_FALSE(get_optional<real_t>(OBJECT, "absent").has_value());
+    EXPECT_DOUBLE_EQ(get_optional<real_t>(OBJECT, "absent").value_or(0.1), 0.1);
+    EXPECT_THROW(get_optional<std::string>(OBJECT, "period"), json::type_error);
+}
+
 TEST(JSONCheckedReads, ThroughTheFileReader)
 {
     const auto path = std::filesystem::temp_directory_path() / "bitsim_test_json_file_reader.json";
@@ -72,6 +82,8 @@ TEST(JSONCheckedReads, ThroughTheFileReader)
     EXPECT_DOUBLE_EQ(reader.get_not_negative<real_t>("offset"), 0.0);
     EXPECT_THROW(reader.get_positive<real_t>("offset"), std::invalid_argument);
     EXPECT_THROW(reader.get_not_negative<real_t>("gain"), std::invalid_argument);
+    EXPECT_EQ(reader.get_optional<real_t>("step"), std::optional<real_t>(0.005));
+    EXPECT_FALSE(reader.get_optional<real_t>("absent").has_value());
     reader.close();
     std::filesystem::remove(path);
 }

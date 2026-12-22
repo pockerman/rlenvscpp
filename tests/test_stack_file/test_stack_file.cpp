@@ -38,7 +38,7 @@ using bitsim::runtime::Executor;
 using bitsim::runtime::PlantBase;
 using bitsim::runtime::ProcessConfig;
 using bitsim::runtime::SchedulingPolicy;
-using bitsim::runtime::StackFileContext;
+using bitsim::runtime::StackContext;
 using bitsim::runtime::StackReport;
 using bitsim::runtime::StackSimulation;
 using bitsim::runtime::StackSimulationOptions;
@@ -49,7 +49,7 @@ using bitsim::runtime::TaskRegistry;
 using bitsim::runtime::TopicConfig;
 using json = nlohmann::json;
 
-const auto NO_CONTEXT = StackFileContext{};
+const auto NO_CONTEXT = StackContext{};
 const auto OPTIONS = StackSimulationOptions{};
 
 // Two tasks on one core, FIFO: "fast" every 5 ms for 1 ms at priority 20, "slow" every 10 ms for
@@ -132,17 +132,17 @@ void SpeedController::setup(TaskContextBase &context)
 void register_test_types()
 {
     TaskRegistry::register_type(
-        "test_publisher", {[](const json &, const StackFileContext &) {
+        "test_publisher", {[](const json &, const StackContext &) {
                                return std::make_shared<NumberPublisher>();
                            },
                            {}});
     TaskRegistry::register_type(
-        "test_subscriber", {[](const json &, const StackFileContext &) {
+        "test_subscriber", {[](const json &, const StackContext &) {
                                 return std::make_shared<NumberSubscriber>();
                             },
                             {}});
     TaskRegistry::register_type(
-        "speed_controller", {[](const json &, const StackFileContext &) {
+        "speed_controller", {[](const json &, const StackContext &) {
                                  return std::make_shared<SpeedController>();
                              },
                              {}});
@@ -276,7 +276,7 @@ struct LineWorld
 
     std::shared_ptr<LineRobot> robot{std::make_shared<LineRobot>()};
     std::shared_ptr<LinePlant> plant{std::make_shared<LinePlant>(robot)};
-    StackFileContext context{robot, plant};
+    StackContext context{robot, plant};
 };
 
 class TestStackFile : public ::testing::Test
@@ -462,7 +462,7 @@ TEST_F(TestStackFile, APlantAndItsStepComeTogether)
 TEST_F(TestStackFile, TheRobotsTypesNeedARobotAndItsSensor)
 {
     LineWorld world;
-    const auto no_robot = StackFileContext{nullptr, world.plant};
+    const auto no_robot = StackContext{nullptr, world.plant};
     EXPECT_THROW(StackSimulation::from_json(LINE_STACK, no_robot, OPTIONS), std::invalid_argument);
 
     auto stack = LINE_STACK;

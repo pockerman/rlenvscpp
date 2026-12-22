@@ -6,7 +6,7 @@
 #include "bitsim/runtime/core_config.h"
 #include "bitsim/runtime/plant_base.h"
 #include "bitsim/runtime/process_config.h"
-#include "bitsim/runtime/stack_file_context.h"
+#include "bitsim/runtime/stack_context.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
 #include "bitsim/runtime/task_config.h"
@@ -95,7 +95,7 @@ class StackSimulation
     /// where it is, naming the entry; for a plant without a "plant_step" or the reverse; or as the
     /// add_ methods and TaskRegistry::create() throw
     ///
-    static StackSimulation from_json(const nlohmann::json &stack, const StackFileContext &context,
+    static StackSimulation from_json(const nlohmann::json &stack, const StackContext &context,
                                      const StackSimulationOptions &options);
 
     ///
@@ -103,8 +103,7 @@ class StackSimulation
     /// @throws std::runtime_error for a file that cannot be read, std::invalid_argument for one
     /// that is not JSON, or as from_json()
     ///
-    static StackSimulation from_file(const std::filesystem::path &file,
-                                     const StackFileContext &context,
+    static StackSimulation from_file(const std::filesystem::path &file, const StackContext &context,
                                      const StackSimulationOptions &options);
 
     ///
