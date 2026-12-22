@@ -1,5 +1,16 @@
 # Changelog
 
+## [21.0.0](https://github.com/pockerman/bitsim/compare/v20.2.0...v21.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **examples:** cpu_overload, and the commands in bitsim::control::cmds ([#421](https://github.com/pockerman/bitsim/issues/421))
+
+### Features
+
+* **examples:** cpu_overload, and the commands in bitsim::control::cmds ([#421](https://github.com/pockerman/bitsim/issues/421)) ([b18a3e5](https://github.com/pockerman/bitsim/commit/b18a3e52303b46e1c71a3fbb80fbcc16677040a3))
+
 ## [20.2.0](https://github.com/pockerman/bitsim/compare/v20.1.1...v20.2.0) (2026-12-22)
 
 
