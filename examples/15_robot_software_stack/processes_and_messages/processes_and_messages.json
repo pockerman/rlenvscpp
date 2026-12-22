@@ -1,0 +1,61 @@
+{
+  "robot": "bitsim_diff_drive_robot.json",
+  "simulation": {
+    "plant_step": 0.005,
+    "run_step": 0.1,
+    "max_run_time": 40.0
+  },
+  "chart": {
+    "from": 2.000,
+    "to": 2.008,
+    "step": 0.0001
+  },
+  "topics": {
+    "depth": 10,
+    "same_process_latency": 0.00002,
+    "same_core_latency": 0.0001,
+    "other_core_latency": 0.0005,
+    "loss": 0.0
+  },
+  "process_priority": 50,
+  "tasks": {
+    "motor_driver": {"period": 0.0, "execution": {"constant": 0.0001}, "priority": 95},
+    "imu_driver": {"period": 0.005, "execution": {"constant": 0.0002}, "priority": 90},
+    "odometry": {"period": 0.020, "execution": {"constant": 0.0003}, "priority": 85},
+    "sonar_driver": {"period": 0.100, "execution": {"constant": 0.0005}, "priority": 80},
+    "estimator": {"period": 0.0, "execution": {"constant": 0.001}, "priority": 75},
+    "controller": {"period": 0.020, "execution": {"constant": 0.002}, "priority": 70}
+  },
+  "square": {
+    "side": 1.0,
+    "speed": 0.3,
+    "heading_gain": 3.0,
+    "turn_gain": 2.5,
+    "max_turn_rate": 1.0,
+    "heading_tolerance": 0.01,
+    "stop_distance": 0.25
+  },
+  "runs": [
+    {
+      "title": "1. One process on core0",
+      "one_process": true,
+      "drivers_core": "core0",
+      "estimation_core": "core0",
+      "control_core": "core0"
+    },
+    {
+      "title": "2. Three processes on core0: the drivers, the estimation and the control",
+      "one_process": false,
+      "drivers_core": "core0",
+      "estimation_core": "core0",
+      "control_core": "core0"
+    },
+    {
+      "title": "3. The drivers on core0, the estimation and the control on core1",
+      "one_process": false,
+      "drivers_core": "core0",
+      "estimation_core": "core1",
+      "control_core": "core1"
+    }
+  ]
+}

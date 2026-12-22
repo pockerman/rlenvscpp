@@ -14,7 +14,10 @@
 // Each run says what every crossing took, how old the data behind each input was, how long a
 // command took from the controller's release to the wheels, and where the robot ended.
 //
-// Usage: processes_and_messages
+// Every parameter, the latencies, the tasks' rates, execution times and priorities, the square
+// and the runs, is in processes_and_messages.json: change it there and run again.
+//
+// Usage: processes_and_messages [--config <file>]
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
@@ -27,13 +30,14 @@
 #include "bitsim/runtime/chrono_diff_drive_plant.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/diff_drive_tasks.h"
-#include "bitsim/runtime/execution_time_models.h"
+#include "bitsim/runtime/execution_time_base.h"
 #include "bitsim/runtime/sensor_task.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"
 #include "bitsim/runtime/task_base.h"
 #include "bitsim/sensors/messages/sensor_reading.h"
 #include "bitsim/systems/chrono_system.h"
+#include "bitsim/utils/io/json_file_reader.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChSystemNSC.h>
@@ -43,9 +47,11 @@
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -60,10 +66,10 @@ using bitsim::geometry::Pose;
 using bitsim::maths::wrap_angle;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
 using bitsim::runtime::CHRONO_DiffDrivePlant;
-using bitsim::runtime::ConstantExecutionTime;
 using bitsim::runtime::DiffDriveCommandTask;
 using bitsim::runtime::DiffDriveInterfaceBase;
 using bitsim::runtime::DiffDriveOdometryTask;
+using bitsim::runtime::ExecutionTimeBase;
 using bitsim::runtime::ProcessConfig;
 using bitsim::runtime::Publisher;
 using bitsim::runtime::SchedulingPolicy;
@@ -77,37 +83,174 @@ using bitsim::runtime::TaskContextBase;
 using bitsim::runtime::TopicConfig;
 using bitsim::runtime::TraceEventType;
 using bitsim::sensors::SensorReading;
+using bitsim::utils::io::JSONFileReader;
+using json = nlohmann::json;
 
-const std::string ROBOT_FILE = bitsim::consts::ROBOTS_DIR + "/bitsim_diff_drive_robot.json";
+// The example's parameters, in the working directory: the build copies it next to the executable
+const std::string CONFIG_FILE = "processes_and_messages.json";
 
-const real_t PLANT_STEP = 0.005;  // [s] of Chrono, as in first_robot_app
-const real_t RUN_STEP = 0.1;      // [s] between two checks of whether the square is done
-const real_t MAX_RUN_TIME = 40.0; // [s]
-const real_t CHART_FROM = 2.000;  // [s]
-const real_t CHART_TO = 2.008;    // [s]
-const real_t CHART_STEP = 0.0001; // [s] a column of the chart
+void check_positive(const std::string &name, real_t value)
+{
+    if (value <= 0.0)
+    {
+        throw std::invalid_argument("processes_and_messages: " + name + " must be positive");
+    }
+}
 
-// The time a message takes: a copy within a process, a context switch to another process on the
-// same core, an inter-process transfer to another core, as in messages_and_clocks
-const real_t SAME_PROCESS = 0.00002; // [s]
-const real_t SAME_CORE = 0.0001;     // [s]
-const real_t OTHER_CORE = 0.0005;    // [s]
-const bitsim::uint_t QUEUE_DEPTH = 10;
+void check_not_negative(const std::string &name, real_t value)
+{
+    if (value < 0.0)
+    {
+        throw std::invalid_argument("processes_and_messages: " + name + " must not be negative");
+    }
+}
 
-// The rates and the execution times of the tasks
-const real_t IMU_PERIOD = 0.005;      // [s]
-const real_t ODOMETRY_PERIOD = 0.020; // [s]
-const real_t SONAR_PERIOD = 0.100;    // [s]
-const real_t CONTROL_PERIOD = 0.020;  // [s]
+// The value of key in an object of the configuration, checked
+real_t read_positive(const json &object, const std::string &key)
+{
+    const auto value = object.at(key).get<real_t>();
+    check_positive(key, value);
+    return value;
+}
+
+real_t read_not_negative(const json &object, const std::string &key)
+{
+    const auto value = object.at(key).get<real_t>();
+    check_not_negative(key, value);
+    return value;
+}
 
 // The square, and how the controller drives it
-const real_t SIDE = 1.0;               // [m]
-const real_t SPEED = 0.3;              // [m/s] along a side
-const real_t HEADING_GAIN = 3.0;       // [1/s] holding the heading of a side
-const real_t TURN_GAIN = 2.5;          // [1/s] turning on the spot
-const real_t MAX_TURN_RATE = 1.0;      // [rad/s]
-const real_t HEADING_TOLERANCE = 0.01; // [rad] when a turn is done
-const real_t STOP_DISTANCE = 0.25;     // [m] the sonar stops the robot closer than this
+struct SquareConfig
+{
+    explicit SquareConfig(const json &square);
+
+    real_t side;              // [m]
+    real_t speed;             // [m/s] along a side
+    real_t heading_gain;      // [1/s] holding the heading of a side
+    real_t turn_gain;         // [1/s] turning on the spot
+    real_t max_turn_rate;     // [rad/s]
+    real_t heading_tolerance; // [rad] when a turn is done
+    real_t stop_distance;     // [m] the sonar stops the robot closer than this
+};
+
+SquareConfig::SquareConfig(const json &square)
+    : side(read_positive(square, "side")), speed(read_positive(square, "speed")),
+      heading_gain(read_positive(square, "heading_gain")),
+      turn_gain(read_positive(square, "turn_gain")),
+      max_turn_rate(read_positive(square, "max_turn_rate")),
+      heading_tolerance(read_positive(square, "heading_tolerance")),
+      stop_distance(read_not_negative(square, "stop_distance"))
+{
+}
+
+// The time a message takes on every topic: a copy within a process, a context switch to another
+// process on the same core, an inter-process transfer to another core [s]; how many messages a
+// subscriber keeps, and the probability that one is lost
+struct TopicTiming
+{
+    explicit TopicTiming(const json &topics);
+
+    uint_t depth;
+    real_t same_process;
+    real_t same_core;
+    real_t other_core;
+    real_t loss;
+};
+
+TopicTiming::TopicTiming(const json &topics)
+    : depth(topics.at("depth").get<uint_t>()),
+      same_process(read_not_negative(topics, "same_process_latency")),
+      same_core(read_not_negative(topics, "same_core_latency")),
+      other_core(read_not_negative(topics, "other_core_latency")),
+      loss(read_not_negative(topics, "loss"))
+{
+}
+
+// The rate, the execution time and the priority of a task. A period of 0 releases the task by its
+// triggers only; the execution time is any model ExecutionTimeBase builds from JSON
+struct TaskTiming
+{
+    explicit TaskTiming(const json &task);
+
+    real_t period; // [s]
+    std::shared_ptr<ExecutionTimeBase> execution;
+    int_t priority;
+};
+
+TaskTiming::TaskTiming(const json &task)
+    : period(read_not_negative(task, "period")),
+      execution(ExecutionTimeBase::create(task.at("execution"))),
+      priority(task.at("priority").get<int_t>())
+{
+}
+
+// Where the stack runs: all of it in one process, "robot", on core0, or in three processes, the
+// drivers, the estimation and the control, each on its core. The tasks keep their priorities
+struct Deployment
+{
+    explicit Deployment(const json &run);
+
+    std::string title;
+    bool one_process;
+    std::string drivers_core;
+    std::string estimation_core;
+    std::string control_core;
+};
+
+Deployment::Deployment(const json &run)
+    : title(run.at("title").get<std::string>()), one_process(run.at("one_process").get<bool>()),
+      drivers_core(run.at("drivers_core").get<std::string>()),
+      estimation_core(run.at("estimation_core").get<std::string>()),
+      control_core(run.at("control_core").get<std::string>())
+{
+}
+
+// Everything in the configuration file
+struct ExampleConfig
+{
+    explicit ExampleConfig(const JSONFileReader &file);
+
+    std::string robot;   // a file in bitsim's robots directory
+    real_t plant_step;   // [s] of Chrono
+    real_t run_step;     // [s] between two checks of whether the square is done
+    real_t max_run_time; // [s]
+    real_t chart_from;   // [s]
+    real_t chart_to;     // [s]
+    real_t chart_step;   // [s] a column of the chart
+    TopicTiming topics;
+    int_t process_priority;
+    std::map<std::string, TaskTiming> tasks;
+    SquareConfig square;
+    std::vector<Deployment> runs;
+};
+
+ExampleConfig::ExampleConfig(const JSONFileReader &file)
+    : robot(file.get("robot").get<std::string>()),
+      plant_step(read_positive(file.get("simulation"), "plant_step")),
+      run_step(read_positive(file.get("simulation"), "run_step")),
+      max_run_time(read_positive(file.get("simulation"), "max_run_time")),
+      chart_from(read_not_negative(file.get("chart"), "from")),
+      chart_to(read_positive(file.get("chart"), "to")),
+      chart_step(read_positive(file.get("chart"), "step")), topics(file.get("topics")),
+      process_priority(file.get("process_priority").get<int_t>()), square(file.get("square"))
+{
+    for (const auto &[name, task] : file.get("tasks").items())
+    {
+        tasks.emplace(name, TaskTiming(task));
+    }
+    for (const auto &run : file.get("runs"))
+    {
+        runs.emplace_back(run);
+    }
+}
+
+ExampleConfig read_config(const std::filesystem::path &path)
+{
+    JSONFileReader file(path);
+    file.open();
+    return ExampleConfig(file);
+}
 
 // The positions of the gyroscope's vertical axis and of the range in a SensorReading
 const uint_t GYRO_Z = 5;
@@ -173,11 +316,14 @@ void EstimatorTask::run(TaskContextBase &context)
     context.publish(pose_, pose());
 }
 
-// Drives the square from the latest pose: a side, holding its heading, until it has gone SIDE,
-// then a quarter turn on the spot, four times. It stops if the sonar hears something too close
+// Drives the square from the latest pose: a side, holding its heading, until it has gone the side's
+// length, then a quarter turn on the spot, four times. It stops if the sonar hears something too
+// close
 class ControllerTask final : public TaskBase
 {
   public:
+    explicit ControllerTask(const SquareConfig &square) : square_(square) {}
+
     void setup(TaskContextBase &context) override;
     void run(TaskContextBase &context) override;
 
@@ -190,6 +336,7 @@ class ControllerTask final : public TaskBase
   private:
     DiffDriveVelocityCmd decide_(const Pose &pose);
 
+    SquareConfig square_;
     Subscription<Pose> pose_;
     Subscription<SensorReading> sonar_;
     Publisher<DiffDriveVelocityCmd> command_;
@@ -217,7 +364,7 @@ void ControllerTask::run(TaskContextBase &context)
     }
     if (const auto sonar = context.latest(sonar_))
     {
-        stopped_ = sonar->value().values.at(RANGE) < STOP_DISTANCE;
+        stopped_ = sonar->value().values.at(RANGE) < square_.stop_distance;
     }
     const auto pose = context.latest(pose_);
     const auto command = stopped_ || !pose ? STOP : decide_(pose->value());
@@ -235,9 +382,10 @@ DiffDriveVelocityCmd ControllerTask::decide_(const Pose &pose)
     {
         // The heading still to turn, the short way round: wrap_angle brings it into (-pi, pi]
         const auto error = wrap_angle(heading_ - yaw);
-        if (std::abs(error) >= HEADING_TOLERANCE)
+        if (std::abs(error) >= square_.heading_tolerance)
         {
-            return {0.0, std::clamp(TURN_GAIN * error, -MAX_TURN_RATE, MAX_TURN_RATE)};
+            return {0.0, std::clamp(square_.turn_gain * error, -square_.max_turn_rate,
+                                    square_.max_turn_rate)};
         }
         turning_ = false;
         start_x_ = pose.position.x();
@@ -247,84 +395,75 @@ DiffDriveVelocityCmd ControllerTask::decide_(const Pose &pose)
             return STOP;
         }
     }
-    if (std::hypot(pose.position.x() - start_x_, pose.position.y() - start_y_) >= SIDE)
+    if (std::hypot(pose.position.x() - start_x_, pose.position.y() - start_y_) >= square_.side)
     {
         ++n_sides_;
         heading_ = wrap_angle(heading_ + PI / 2.0);
         turning_ = true;
         return STOP;
     }
-    return {SPEED, HEADING_GAIN * wrap_angle(heading_ - yaw)};
+    return {square_.speed, square_.heading_gain * wrap_angle(heading_ - yaw)};
 }
 
-// Where the stack runs: all of it in one process, "robot", on core0, or in three processes, the
-// drivers, the estimation and the control, each on its core. The tasks keep their priorities
-struct Deployment
-{
-    bool one_process;
-    std::string drivers_core;
-    std::string estimation_core;
-    std::string control_core;
-};
-
-TaskConfig build_task_config(const std::string &name, const std::string &process, real_t period,
-                             real_t execution, int_t priority,
+TaskConfig build_task_config(const std::string &name, const std::string &process,
+                             const TaskTiming &timing,
                              const std::vector<std::string> &triggers = {})
 {
     TaskConfig config;
     config.name = name;
     config.process = process;
-    config.period = period;
+    config.period = timing.period;
     config.triggers = triggers;
-    config.priority = priority;
-    config.execution = std::make_shared<ConstantExecutionTime>(execution);
+    config.priority = timing.priority;
+    config.execution = timing.execution;
     return config;
 }
 
-ProcessConfig build_process_config(const std::string &name, const std::string &core)
+ProcessConfig build_process_config(const std::string &name, const std::string &core, int_t priority)
 {
     ProcessConfig config;
     config.name = name;
     config.core = core;
     config.policy = SchedulingPolicy::FIFO;
-    config.priority = 50;
+    config.priority = priority;
     return config;
 }
 
-TopicConfig build_topic_config(const std::string &name)
+TopicConfig build_topic_config(const std::string &name, const TopicTiming &timing)
 {
-    return {name, QUEUE_DEPTH, SAME_PROCESS, SAME_CORE, OTHER_CORE, 0.0};
+    return {name,       timing.depth, timing.same_process, timing.same_core, timing.other_core,
+            timing.loss};
 }
 
-void add_processes(StackSimulation &sim, const Deployment &deployment)
+void add_processes(StackSimulation &sim, const Deployment &deployment, int_t priority)
 {
     if (deployment.one_process)
     {
-        sim.add_process(build_process_config("robot", "core0"));
+        sim.add_process(build_process_config("robot", "core0", priority));
         return;
     }
-    sim.add_process(build_process_config("drivers", deployment.drivers_core))
-        .add_process(build_process_config("estimation", deployment.estimation_core))
-        .add_process(build_process_config("control", deployment.control_core));
+    sim.add_process(build_process_config("drivers", deployment.drivers_core, priority))
+        .add_process(build_process_config("estimation", deployment.estimation_core, priority))
+        .add_process(build_process_config("control", deployment.control_core, priority));
 }
 
 // The Chrono system, with a floor, and the robot on it at the origin, heading along x
 struct World
 {
-    World();
+    explicit World(const std::string &robot_file);
 
     chrono::ChSystemNSC system;
     std::shared_ptr<CHRONO_DiffDriveRobot> robot{std::make_shared<CHRONO_DiffDriveRobot>()};
 };
 
-World::World()
+World::World(const std::string &robot_file)
 {
     bitsim::systems::setup_chrono_system(system);
     bitsim::worlds::ChronoGroundConfig ground;
     ground.restitution = 0.4;
     bitsim::worlds::add_chrono_ground(system, ground);
 
-    robot->load(std::filesystem::path(ROBOT_FILE));
+    robot->load(bitsim::consts::build_robot_file_path(robot_file));
     robot->set_world_pose(0.0, 0.0, 0.0);
     robot->add_to_sys(system);
     robot->set_floor([](real_t, real_t) { return 0.9; });
@@ -341,42 +480,43 @@ struct RunResult
 };
 
 // The tasks of multi_rate_sensors, with their priorities, in the processes of the deployment
-RunResult run(const Deployment &deployment)
+RunResult run(const ExampleConfig &config, const Deployment &deployment)
 {
-    World world;
+    World world(config.robot);
     auto estimator = std::make_shared<EstimatorTask>();
-    auto controller = std::make_shared<ControllerTask>();
+    auto controller = std::make_shared<ControllerTask>(config.square);
     auto plant = std::make_shared<CHRONO_DiffDrivePlant>(world.system, world.robot);
 
     StackSimulation sim;
     sim.add_cores({"core0", "core1"})
-        .add_topic(build_topic_config("/imu"))
-        .add_topic(build_topic_config("/odom"))
-        .add_topic(build_topic_config("/sonar"))
-        .add_topic(build_topic_config("/pose"))
-        .add_topic(build_topic_config("/cmd_vel"))
-        .set_plant(plant, PLANT_STEP);
-    add_processes(sim, deployment);
+        .add_topic(build_topic_config("/imu", config.topics))
+        .add_topic(build_topic_config("/odom", config.topics))
+        .add_topic(build_topic_config("/sonar", config.topics))
+        .add_topic(build_topic_config("/pose", config.topics))
+        .add_topic(build_topic_config("/cmd_vel", config.topics))
+        .set_plant(plant, config.plant_step);
+    add_processes(sim, deployment, config.process_priority);
 
     const auto in = [&](const std::string &process)
     { return deployment.one_process ? std::string("robot") : process; };
     const auto sensor = [&](const std::string &name) { return world.robot->sensors().get(name); };
-    sim.add_task(build_task_config("motor_driver", in("drivers"), 0.0, 0.0001, 95, {"/cmd_vel"}),
-                 std::make_shared<DiffDriveCommandTask>(world.robot, "/cmd_vel"))
-        .add_task(build_task_config("imu_driver", in("drivers"), IMU_PERIOD, 0.0002, 90),
+    const auto timing = [&](const std::string &task) { return config.tasks.at(task); };
+    sim.add_task(
+           build_task_config("motor_driver", in("drivers"), timing("motor_driver"), {"/cmd_vel"}),
+           std::make_shared<DiffDriveCommandTask>(world.robot, "/cmd_vel"))
+        .add_task(build_task_config("imu_driver", in("drivers"), timing("imu_driver")),
                   std::make_shared<SensorTask>(sensor("IMU"), "/imu"))
-        .add_task(build_task_config("odometry", in("drivers"), ODOMETRY_PERIOD, 0.0003, 85),
+        .add_task(build_task_config("odometry", in("drivers"), timing("odometry")),
                   std::make_shared<DiffDriveOdometryTask>(world.robot, "/odom"))
-        .add_task(build_task_config("sonar_driver", in("drivers"), SONAR_PERIOD, 0.0005, 80),
+        .add_task(build_task_config("sonar_driver", in("drivers"), timing("sonar_driver")),
                   std::make_shared<SensorTask>(sensor("FrontSonar"), "/sonar"))
-        .add_task(build_task_config("estimator", in("estimation"), 0.0, 0.001, 75, {"/imu"}),
+        .add_task(build_task_config("estimator", in("estimation"), timing("estimator"), {"/imu"}),
                   estimator)
-        .add_task(build_task_config("controller", in("control"), CONTROL_PERIOD, 0.002, 70),
-                  controller);
+        .add_task(build_task_config("controller", in("control"), timing("controller")), controller);
 
-    while (!controller->done() && sim.now() < MAX_RUN_TIME)
+    while (!controller->done() && sim.now() < config.max_run_time)
     {
-        sim.run_until(sim.now() + RUN_STEP);
+        sim.run_until(sim.now() + config.run_step);
     }
     const auto centre = world.robot->axle_center();
     return {sim.report(), estimator->pose(),
@@ -472,18 +612,18 @@ std::string where_it_ended(const RunResult &result)
     return text.str();
 }
 
-void show(const std::string &title, const Deployment &deployment)
+void show(const ExampleConfig &config, const Deployment &deployment)
 {
-    const auto result = run(deployment);
+    const auto result = run(config, deployment);
     const auto &report = result.report;
     const auto &d = deployment;
     const auto wheels = command_to_wheels(report);
 
     std::cout
-        << title << "\n\n"
+        << deployment.title << "\n\n"
         << report.chart({"motor_driver", "imu_driver", "odometry", "sonar_driver", "estimator",
                          "controller"},
-                        CHART_FROM, CHART_TO, CHART_STEP)
+                        config.chart_from, config.chart_to, config.chart_step)
         << '\n'
         << report.summary() << '\n'
         << "What each crossing took [ms]:\n"
@@ -508,14 +648,34 @@ void show(const std::string &title, const Deployment &deployment)
         << where_it_ended(result) << '\n';
 }
 
+// The file given with --config, or the example's own; none for other arguments
+std::optional<std::filesystem::path> config_file(int argc, char **argv)
+{
+    if (argc == 1)
+    {
+        return std::filesystem::path(CONFIG_FILE);
+    }
+    if (argc == 3 && std::string(argv[1]) == "--config")
+    {
+        return std::filesystem::path(argv[2]);
+    }
+    return std::nullopt;
+}
+
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
-    show("1. One process on core0", {true, "core0", "core0", "core0"});
-    show("2. Three processes on core0: the drivers, the estimation and the control",
-         {false, "core0", "core0", "core0"});
-    show("3. The drivers on core0, the estimation and the control on core1",
-         {false, "core0", "core1", "core1"});
+    const auto file = config_file(argc, argv);
+    if (!file)
+    {
+        std::cerr << "Usage: processes_and_messages [--config <file>]" << std::endl;
+        return 1;
+    }
+    const auto config = read_config(*file);
+    for (const auto &deployment : config.runs)
+    {
+        show(config, deployment);
+    }
     return 0;
 }
