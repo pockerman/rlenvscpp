@@ -13,9 +13,13 @@
  * BoardDiffDriveRobot. The application is the same code in both.
  *
  * The Runner models an ideal computer: the application takes no time. A StackSimulation models a
- * real one: tasks, each a TaskBase, whose jobs take time (ExecutionTime), on cores that schedule
- * them as Linux does, FIFO or round-robin; it reports a trace of every job and the statistics of
- * each task and core (StackReport).
+ * real one: tasks, each a TaskBase, whose jobs take time (ExecutionTimeBase), in processes on cores
+ * that schedule them as Linux does, FIFO, round-robin or NORMAL; typed topics with latencies, queue
+ * depths and losses; a clock per process; and a plant, the simulated robot (PlantBase). It reports
+ * a trace of every job and message and the statistics of each task, topic and core (StackReport).
+ *
+ * A stack can be built in C++, or read from a stack file, StackSimulation::from_file(): the
+ * entries stack_file.h describes, and tasks built by their "type" from the TaskRegistry.
  */
 
 namespace bitsim

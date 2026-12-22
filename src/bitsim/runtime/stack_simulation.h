@@ -2,14 +2,17 @@
 #define BITSIM_RUNTIME_STACK_SIMULATION_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/runtime/core_config.h"
 #include "bitsim/runtime/plant_base.h"
 #include "bitsim/runtime/process_config.h"
+#include "bitsim/runtime/stack_file_context.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
 #include "bitsim/runtime/task_config.h"
 #include "bitsim/runtime/topic_config.h"
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -64,6 +67,9 @@ struct StackSimulationOptions
 ///
 /// The simulation can be advanced in steps, with run_until(), and reported on at any point.
 ///
+/// A stack can be described in JSON, a stack file, and read with from_file() or from_json();
+/// stack_file.h says what each entry holds.
+///
 class StackSimulation
 {
   public:
@@ -74,6 +80,32 @@ class StackSimulation
     StackSimulation &operator=(const StackSimulation &) = delete;
     StackSimulation(StackSimulation &&) noexcept;
     StackSimulation &operator=(StackSimulation &&) noexcept;
+
+    ///
+    /// @brief The stack a JSON object describes: its "cores", "processes", "topics" and "tasks",
+    /// in that order, as stack_file.h reads them; the "plant_step" if the context has a plant; and
+    /// "ideal": true to give every task no execution time, every topic no latency and no loss, and
+    /// every process a perfect clock
+    ///
+    /// @details A task with a "type" gets its code from the TaskRegistry, with the context; one
+    /// without only takes time. A key no entry takes is an error, so a misspelt one is not ignored.
+    /// After it, add_ calls can add more, and task() gives a task's code.
+    ///
+    /// @throws std::invalid_argument for an entry that is missing, of the wrong kind, or not taken
+    /// where it is, naming the entry; for a plant without a "plant_step" or the reverse; or as the
+    /// add_ methods and TaskRegistry::create() throw
+    ///
+    static StackSimulation from_json(const nlohmann::json &stack, const StackFileContext &context,
+                                     const StackSimulationOptions &options);
+
+    ///
+    /// @brief The stack the JSON file describes, as from_json()
+    /// @throws std::runtime_error for a file that cannot be read, std::invalid_argument for one
+    /// that is not JSON, or as from_json()
+    ///
+    static StackSimulation from_file(const std::filesystem::path &file,
+                                     const StackFileContext &context,
+                                     const StackSimulationOptions &options);
 
     ///
     /// @brief Add a core; the add_ methods return the simulation, so calls can be chained
@@ -147,6 +179,22 @@ class StackSimulation
     /// @brief The trace and statistics from the start to now()
     ///
     StackReport report() const;
+
+    ///
+    /// @brief The code of a task, by name: none for a task that only takes time. A stack read from
+    /// a file built its tasks itself; this is how the application gets them back
+    /// @throws std::out_of_range for a task the simulation does not have
+    ///
+    std::shared_ptr<TaskBase> task(const std::string &name) const;
+
+    ///
+    /// @brief The code of a task, as task(), of the type T; none if it is not a T
+    /// @throws as task()
+    ///
+    template <typename T> std::shared_ptr<T> task(const std::string &name) const
+    {
+        return std::dynamic_pointer_cast<T>(task(name));
+    }
 
   private:
     struct Impl;
