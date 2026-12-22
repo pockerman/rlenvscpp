@@ -33,9 +33,15 @@ deadline if it has not finished by 2020 ms. It needs bitsim built with Chrono, `
 ```
 
 Every parameter is in `cpu_overload.json`, which the build copies next to the executable: the
-stack's tasks, the topics, the square, and the runs, each with the policy of the stack's process
-and its mapper's policy, period, execution time and priority. Change it, or give another file with
+stack's tasks, the topics, the square, where the tasks find the gyroscope's vertical axis and the
+sonar's range in a sensor's reading, and the runs, each with the policy of the stack's process and
+its mapper's policy, period, execution time and priority. Change it, or give another file with
 `--config`, and run again without compiling. A run without a `"mapper"` has none.
+
+The code is in three files: `cpu_overload_config.h` reads and checks the configuration, with the checked reads
+`get_positive` and `get_not_negative` of \ref bitsim::utils::io::JSONFileReader "JSONFileReader";
+`cpu_overload_tasks.h` holds the estimator and the controller, the two tasks the library does not
+have; `cpu_overload.cpp` builds the stack, runs it and reports.
 
 It takes about two minutes: five squares of about 21 s, with Chrono stepping the robot every 5 ms.
 The output:
@@ -51,31 +57,31 @@ sonar_driver (core0)  -#........................................................
 estimator (core0)     --##......##........##........##........-##.......##........##........##........-##.......##........##........##........
 controller (core0)    ----####................................---####.................................---####.................................
 
-The run: 20.90 s
+The run: 21.00 s
 
 task                 process         core       jobs  done  late   response [ms]: min    mean     max     cpu [%]
-motor_driver         robot           core0      1044  1044     0                 0.100   0.100   0.100         0.5
-imu_driver           robot           core0      4181  4180     0                 0.200   0.200   0.200         4.0
-odometry             robot           core0      1046  1045     0                 0.500   0.500   0.500         1.5
-sonar_driver         robot           core0       210   209     0                 1.000   1.000   1.000         0.5
-estimator            robot           core0      4180  4180     0                 1.000   1.095   1.780        20.0
-controller           robot           core0      1046  1045     0                 3.500   3.600   4.000        10.0
+motor_driver         robot           core0      1049  1049     0                 0.100   0.100   0.100         0.5
+imu_driver           robot           core0      4201  4200     0                 0.200   0.200   0.200         4.0
+odometry             robot           core0      1051  1050     0                 0.500   0.500   0.500         1.5
+sonar_driver         robot           core0       211   210     0                 1.000   1.000   1.000         0.5
+estimator            robot           core0      4200  4200     0                 1.000   1.095   1.780        20.0
+controller           robot           core0      1051  1050     0                 3.500   3.600   4.000        10.0
 
 core       load [%]  context switches
-core0          36.5             11704
+core0          36.5             11760
 
 topic                published  delivered  lost  dropped   latency [ms]: max   age [ms]: mean     max
-/imu                       4180       4180     0        0                0.020            0.315   1.000
-/odom                      1045       1045     0        0                0.020           11.615  20.300
-/sonar                      209        209     0        0                0.020           41.062  81.000
-/pose                      4180       4180     0        0                0.020           21.400  21.800
-/cmd_vel                   1044       1044     0        0                0.020           47.186  83.020
+/imu                       4200       4200     0        0                0.020            0.315   1.000
+/odom                      1050       1050     0        0                0.020           11.615  20.300
+/sonar                      210        210     0        0                0.020           41.062  81.000
+/pose                      4200       4200     0        0                0.020           21.400  21.800
+/cmd_vel                   1049       1049     0        0                0.020           47.187  83.020
 
 Deadlines missed:
-  imu_driver         0 of  4181
-  odometry           0 of  1046
-  sonar_driver       0 of   210
-  controller         0 of  1046
+  imu_driver         0 of  4201
+  odometry           0 of  1051
+  sonar_driver       0 of   211
+  controller         0 of  1051
 
 The controller's response [ms]: mean 3.60   max 4.00
 From the controller's release to the wheels [ms]: mean 3.72   max 4.12
@@ -88,10 +94,10 @@ How old the data behind each input was when it was used [ms]:
   controller    /sonar   mean  41.06   max  81.00
   motor_driver  /cmd_vel mean  47.19   max  83.02
 
-The square was done at 20.86 s. Where the robot ended:
-  truth      x =  -0.032 m   y =   0.066 m   yaw =   -0.68 deg
-  estimate   x =  -0.000 m   y =   0.030 m   yaw =    2.73 deg
-The estimate is 47.9 mm and 3.41 deg from the truth
+The square was done at 20.96 s. Where the robot ended:
+  truth      x =  -0.072 m   y =  -0.112 m   yaw =    0.12 deg
+  estimate   x =  -0.047 m   y =  -0.141 m   yaw =    2.19 deg
+The estimate is 38.6 mm and 2.07 deg from the truth
 
 2. A mapper of 25 ms every 50 ms, above the controller
 
@@ -330,7 +336,7 @@ of 0.1 and 0.2 ms of the motor driver and the IMU driver mostly fall between two
   after a mapper job: 40 % of its deadlines. The drivers and the estimator, above the mapper, miss
   none. Commands now reach the wheels 19.6 ms after the controller's release on average and up to
   37.8 ms, and up to 48.4 ms apart instead of 20.5. They still all arrive, one per job, so the robot
-  drives its square; the square takes 21.58 s instead of 20.86 and 20.96 s.
+  drives its square; the square takes 21.58 s instead of 20.96 s.
 - **3. The same mapper below the controller.** The same 86.5 %, and no deadline missed. The stack
   runs exactly as in run 1, to the tenth of a millisecond; the mapper takes the time it leaves,
   39.7 ms of response for 25 ms of work. The mapper's priority, not the load, decided run 2: a
@@ -350,10 +356,13 @@ of 0.1 and 0.2 ms of the motor driver and the IMU driver mostly fall between two
   stack most of the time; a real-time one does it every time.
 - **The robot.** Only run 2 changes what the stack does, and it changes it by tens of milliseconds:
   at 0.3 m/s the robot drives 6 to 11 mm between a late command and its time, and the controller
-  corrects it at the next one. It finishes 0.6 to 0.7 s later. Runs 1, 3 and 4 do the same thing to the
-  tenth of a millisecond, yet run 1 ends 18 cm from runs 3 and 4: that is Chrono, issue #418, which
-  reads memory it never wrote, so a run's end depends on the program's allocations. Read the end
-  poses as one sample each, and compare the runs by the stack's numbers.
+  corrects it at the next one. It finishes 0.6 s later. Runs 1, 3 and 4 do the same thing to the
+  tenth of a millisecond, and end in the same place.
+- **The same run can end elsewhere, and that is not the stack.** Chrono reads memory it never
+  wrote, issue #418, so a run's end depends on the program's allocations: another build of this
+  example ended run 1 at 20.86 s at (-0.032, 0.066), 18 cm from runs 3 and 4, with the stack's
+  numbers unchanged. Read the end poses as one sample each, and compare the runs by the stack's
+  numbers.
 
 ## Summary
 

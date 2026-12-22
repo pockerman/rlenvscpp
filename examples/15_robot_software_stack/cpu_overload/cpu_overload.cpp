@@ -18,32 +18,27 @@
 // cpu_overload.json: change it there and run again.
 //
 // Usage: cpu_overload [--config <file>]
+#include "cpu_overload_config.h"
+#include "cpu_overload_tasks.h"
+
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
-#include "bitsim/estimation/gyro_heading.h"
 #include "bitsim/geometry/pose.h"
 #include "bitsim/geometry/rotations.h"
 #include "bitsim/maths/math_utils.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/runtime/chrono_diff_drive_plant.h"
-#include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/diff_drive_tasks.h"
-#include "bitsim/runtime/execution_time_base.h"
 #include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/sensor_task.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"
-#include "bitsim/runtime/task_base.h"
-#include "bitsim/sensors/messages/sensor_reading.h"
 #include "bitsim/systems/chrono_system.h"
-#include "bitsim/utils/io/json_file_reader.h"
 #include "bitsim/worlds/chrono_ground.h"
 
 #include <chrono/physics/ChSystemNSC.h>
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -51,7 +46,6 @@
 #include <memory>
 #include <optional>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -61,381 +55,30 @@ namespace
 using bitsim::int_t;
 using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::control::cmds::DiffDriveVelocityCmd;
 using bitsim::geometry::Pose;
 using bitsim::maths::wrap_angle;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;
 using bitsim::runtime::CHRONO_DiffDrivePlant;
 using bitsim::runtime::DiffDriveCommandTask;
-using bitsim::runtime::DiffDriveInterfaceBase;
 using bitsim::runtime::DiffDriveOdometryTask;
-using bitsim::runtime::ExecutionTimeBase;
 using bitsim::runtime::ProcessConfig;
-using bitsim::runtime::Publisher;
 using bitsim::runtime::SchedulingPolicy;
 using bitsim::runtime::SensorTask;
 using bitsim::runtime::StackReport;
 using bitsim::runtime::StackSimulation;
-using bitsim::runtime::Subscription;
-using bitsim::runtime::TaskBase;
 using bitsim::runtime::TaskConfig;
-using bitsim::runtime::TaskContextBase;
 using bitsim::runtime::TopicConfig;
 using bitsim::runtime::TraceEventType;
-using bitsim::sensors::SensorReading;
-using bitsim::utils::io::JSONFileReader;
-using json = nlohmann::json;
+using cpu_overload::ControllerTask;
+using cpu_overload::EstimatorTask;
+using cpu_overload::ExampleConfig;
+using cpu_overload::PI;
+using cpu_overload::RunConfig;
+using cpu_overload::TaskTiming;
+using cpu_overload::TopicTiming;
 
 // The example's parameters, in the working directory: the build copies it next to the executable
-const std::string CONFIG_FILE = "cpu_overload.json";
-
-void check_positive(const std::string &name, real_t value)
-{
-    if (value <= 0.0)
-    {
-        throw std::invalid_argument("cpu_overload: " + name + " must be positive");
-    }
-}
-
-void check_not_negative(const std::string &name, real_t value)
-{
-    if (value < 0.0)
-    {
-        throw std::invalid_argument("cpu_overload: " + name + " must not be negative");
-    }
-}
-
-// The value of key in an object of the configuration, checked
-real_t read_positive(const json &object, const std::string &key)
-{
-    const auto value = object.at(key).get<real_t>();
-    check_positive(key, value);
-    return value;
-}
-
-real_t read_not_negative(const json &object, const std::string &key)
-{
-    const auto value = object.at(key).get<real_t>();
-    check_not_negative(key, value);
-    return value;
-}
-
-// The square, and how the controller drives it
-struct SquareConfig
-{
-    explicit SquareConfig(const json &square);
-
-    real_t side;              // [m]
-    real_t speed;             // [m/s] along a side
-    real_t heading_gain;      // [1/s] holding the heading of a side
-    real_t turn_gain;         // [1/s] turning on the spot
-    real_t max_turn_rate;     // [rad/s]
-    real_t heading_tolerance; // [rad] when a turn is done
-    real_t stop_distance;     // [m] the sonar stops the robot closer than this
-};
-
-SquareConfig::SquareConfig(const json &square)
-    : side(read_positive(square, "side")), speed(read_positive(square, "speed")),
-      heading_gain(read_positive(square, "heading_gain")),
-      turn_gain(read_positive(square, "turn_gain")),
-      max_turn_rate(read_positive(square, "max_turn_rate")),
-      heading_tolerance(read_positive(square, "heading_tolerance")),
-      stop_distance(read_not_negative(square, "stop_distance"))
-{
-}
-
-// The time a message takes on every topic: a copy within a process, a context switch to another
-// process on the same core, an inter-process transfer to another core [s]; how many messages a
-// subscriber keeps, and the probability that one is lost
-struct TopicTiming
-{
-    explicit TopicTiming(const json &topics);
-
-    uint_t depth;
-    real_t same_process;
-    real_t same_core;
-    real_t other_core;
-    real_t loss;
-};
-
-TopicTiming::TopicTiming(const json &topics)
-    : depth(topics.at("depth").get<uint_t>()),
-      same_process(read_not_negative(topics, "same_process_latency")),
-      same_core(read_not_negative(topics, "same_core_latency")),
-      other_core(read_not_negative(topics, "other_core_latency")),
-      loss(read_not_negative(topics, "loss"))
-{
-}
-
-// The rate, the execution time and the priority of a task. A period of 0 releases the task by its
-// triggers only; the execution time is any model ExecutionTimeBase builds from JSON
-struct TaskTiming
-{
-    explicit TaskTiming(const json &task);
-
-    real_t period; // [s]
-    std::shared_ptr<ExecutionTimeBase> execution;
-    int_t priority;
-};
-
-TaskTiming::TaskTiming(const json &task)
-    : period(read_not_negative(task, "period")),
-      execution(ExecutionTimeBase::create(task.at("execution"))),
-      priority(task.at("priority").get<int_t>())
-{
-}
-
-// The scheduling policies by the names a configuration gives them
-const std::map<std::string, SchedulingPolicy> POLICIES{
-    {"FIFO", SchedulingPolicy::FIFO},
-    {"ROUND_ROBIN", SchedulingPolicy::ROUND_ROBIN},
-    {"NORMAL", SchedulingPolicy::NORMAL}};
-
-void check_policy(const std::string &name)
-{
-    if (POLICIES.count(name) == 0)
-    {
-        throw std::invalid_argument("cpu_overload: no scheduling policy " + name +
-                                    "; FIFO, ROUND_ROBIN or NORMAL");
-    }
-}
-
-SchedulingPolicy read_policy(const json &object, const std::string &key)
-{
-    const auto name = object.at(key).get<std::string>();
-    check_policy(name);
-    return POLICIES.at(name);
-}
-
-// The load a run adds: a periodic task, "mapper", in a process of its own, "mapping", on the core
-// of the stack. Its priority counts only under FIFO and ROUND_ROBIN
-struct LoadConfig
-{
-    explicit LoadConfig(const json &load);
-
-    SchedulingPolicy policy;
-    TaskTiming timing;
-};
-
-LoadConfig::LoadConfig(const json &load) : policy(read_policy(load, "policy")), timing(load) {}
-
-// A run: the policy of the stack's process, and the mapper, if there is one
-struct RunConfig
-{
-    explicit RunConfig(const json &run);
-
-    std::string title;
-    SchedulingPolicy stack_policy;
-    std::optional<LoadConfig> mapper;
-};
-
-RunConfig::RunConfig(const json &run)
-    : title(run.at("title").get<std::string>()), stack_policy(read_policy(run, "stack_policy"))
-{
-    if (run.contains("mapper"))
-    {
-        mapper.emplace(run.at("mapper"));
-    }
-}
-
-// Everything in the configuration file
-struct ExampleConfig
-{
-    explicit ExampleConfig(const JSONFileReader &file);
-
-    std::string robot;   // a file in bitsim's robots directory
-    real_t plant_step;   // [s] of Chrono
-    real_t run_step;     // [s] between two checks of whether the square is done
-    real_t max_run_time; // [s]
-    real_t chart_from;   // [s]
-    real_t chart_to;     // [s]
-    real_t chart_step;   // [s] a column of the chart
-    TopicTiming topics;
-    int_t process_priority;
-    std::map<std::string, TaskTiming> tasks;
-    SquareConfig square;
-    std::vector<RunConfig> runs;
-};
-
-ExampleConfig::ExampleConfig(const JSONFileReader &file)
-    : robot(file.get("robot").get<std::string>()),
-      plant_step(read_positive(file.get("simulation"), "plant_step")),
-      run_step(read_positive(file.get("simulation"), "run_step")),
-      max_run_time(read_positive(file.get("simulation"), "max_run_time")),
-      chart_from(read_not_negative(file.get("chart"), "from")),
-      chart_to(read_positive(file.get("chart"), "to")),
-      chart_step(read_positive(file.get("chart"), "step")), topics(file.get("topics")),
-      process_priority(file.get("process_priority").get<int_t>()), square(file.get("square"))
-{
-    for (const auto &[name, task] : file.get("tasks").items())
-    {
-        tasks.emplace(name, TaskTiming(task));
-    }
-    for (const auto &run : file.get("runs"))
-    {
-        runs.emplace_back(run);
-    }
-}
-
-ExampleConfig read_config(const std::filesystem::path &path)
-{
-    JSONFileReader file(path);
-    file.open();
-    return ExampleConfig(file);
-}
-
-// The positions of the gyroscope's vertical axis and of the range in a SensorReading
-const uint_t GYRO_Z = 5;
-const uint_t RANGE = 0;
-
-const real_t PI = bitsim::consts::maths::PI;
-
-// Stand still: no speed, no turn
-const DiffDriveVelocityCmd STOP{0.0, 0.0};
-
-// Turns the gyroscope into a heading and the odometry's distance into a position. It integrates
-// each sample over the time since the one before, by their stamps
-class EstimatorTask final : public TaskBase
-{
-  public:
-    void setup(TaskContextBase &context) override;
-    void run(TaskContextBase &context) override;
-
-    Pose pose() const { return Pose::planar(x_, y_, heading_.heading()); }
-
-  private:
-    Subscription<SensorReading> imu_;
-    Subscription<DiffDriveInterfaceBase::Pose> odometry_;
-    Publisher<Pose> pose_;
-    bitsim::estimation::GyroHeading heading_{0.0, 0.0};
-    std::optional<real_t> last_stamp_;
-    std::optional<DiffDriveInterfaceBase::Pose> last_odometry_;
-    real_t x_{0.0};
-    real_t y_{0.0};
-};
-
-void EstimatorTask::setup(TaskContextBase &context)
-{
-    imu_ = context.subscribe<SensorReading>("/imu");
-    odometry_ = context.subscribe<DiffDriveInterfaceBase::Pose>("/odom");
-    pose_ = context.advertise<Pose>("/pose");
-}
-
-void EstimatorTask::run(TaskContextBase &context)
-{
-    for (const auto &sample : context.take(imu_))
-    {
-        if (last_stamp_)
-        {
-            heading_.update(sample.value().values.at(GYRO_Z), sample.stamp - *last_stamp_);
-        }
-        last_stamp_ = sample.stamp;
-    }
-    if (const auto odometry = context.latest(odometry_))
-    {
-        // The distance driven since the last odometry, along the odometry's heading, goes along
-        // the gyroscope's
-        const auto &now = odometry->value();
-        if (last_odometry_)
-        {
-            const auto distance = (now.x - last_odometry_->x) * std::cos(now.yaw) +
-                                  (now.y - last_odometry_->y) * std::sin(now.yaw);
-            x_ += distance * std::cos(heading_.heading());
-            y_ += distance * std::sin(heading_.heading());
-        }
-        last_odometry_ = now;
-    }
-    context.publish(pose_, pose());
-}
-
-// Drives the square from the latest pose: a side, holding its heading, until it has gone the side's
-// length, then a quarter turn on the spot, four times. It stops if the sonar hears something too
-// close
-class ControllerTask final : public TaskBase
-{
-  public:
-    explicit ControllerTask(const SquareConfig &square) : square_(square) {}
-
-    void setup(TaskContextBase &context) override;
-    void run(TaskContextBase &context) override;
-
-    bool done() const noexcept { return stopped_ || (n_sides_ == 4 && !turning_); }
-    bool stopped() const noexcept { return stopped_; }
-
-    // When the controller found the square done [s, by its clock]
-    real_t done_time() const noexcept { return done_time_; }
-
-  private:
-    DiffDriveVelocityCmd decide_(const Pose &pose);
-
-    SquareConfig square_;
-    Subscription<Pose> pose_;
-    Subscription<SensorReading> sonar_;
-    Publisher<DiffDriveVelocityCmd> command_;
-    real_t heading_{0.0};
-    real_t start_x_{0.0};
-    real_t start_y_{0.0};
-    bool turning_{false};
-    uint_t n_sides_{0};
-    bool stopped_{false};
-    real_t done_time_{0.0};
-};
-
-void ControllerTask::setup(TaskContextBase &context)
-{
-    pose_ = context.subscribe<Pose>("/pose");
-    sonar_ = context.subscribe<SensorReading>("/sonar");
-    command_ = context.advertise<DiffDriveVelocityCmd>("/cmd_vel");
-}
-
-void ControllerTask::run(TaskContextBase &context)
-{
-    if (done())
-    {
-        return;
-    }
-    if (const auto sonar = context.latest(sonar_))
-    {
-        stopped_ = sonar->value().values.at(RANGE) < square_.stop_distance;
-    }
-    const auto pose = context.latest(pose_);
-    const auto command = stopped_ || !pose ? STOP : decide_(pose->value());
-    context.publish(command_, command);
-    if (done())
-    {
-        done_time_ = context.now();
-    }
-}
-
-DiffDriveVelocityCmd ControllerTask::decide_(const Pose &pose)
-{
-    const auto yaw = bitsim::geometry::to_yaw_pitch_roll(pose.rotation).yaw;
-    if (turning_)
-    {
-        // The heading still to turn, the short way round: wrap_angle brings it into (-pi, pi]
-        const auto error = wrap_angle(heading_ - yaw);
-        if (std::abs(error) >= square_.heading_tolerance)
-        {
-            return {0.0, std::clamp(square_.turn_gain * error, -square_.max_turn_rate,
-                                    square_.max_turn_rate)};
-        }
-        turning_ = false;
-        start_x_ = pose.position.x();
-        start_y_ = pose.position.y();
-        if (done())
-        {
-            return STOP;
-        }
-    }
-    if (std::hypot(pose.position.x() - start_x_, pose.position.y() - start_y_) >= square_.side)
-    {
-        ++n_sides_;
-        heading_ = wrap_angle(heading_ + PI / 2.0);
-        turning_ = true;
-        return STOP;
-    }
-    return {square_.speed, square_.heading_gain * wrap_angle(heading_ - yaw)};
-}
+const auto CONFIG_FILE = std::string("cpu_overload.json");
 
 // A task in a process of the given policy: its own priority counts only under a real-time policy,
 // and a NORMAL process takes none
@@ -505,8 +148,8 @@ struct RunResult
 RunResult run(const ExampleConfig &config, const RunConfig &run_config)
 {
     World world(config.robot);
-    auto estimator = std::make_shared<EstimatorTask>();
-    auto controller = std::make_shared<ControllerTask>(config.square);
+    auto estimator = std::make_shared<EstimatorTask>(config.readings.gyro_z);
+    auto controller = std::make_shared<ControllerTask>(config.square, config.readings.range);
     auto plant = std::make_shared<CHRONO_DiffDrivePlant>(world.system, world.robot);
 
     StackSimulation sim;
@@ -623,8 +266,8 @@ std::string where_it_ended(const RunResult &result)
 }
 
 // The periodic tasks of the stack, and the mapper: the ones with deadlines
-const std::vector<std::string> PERIODIC{"imu_driver", "odometry", "sonar_driver", "controller",
-                                        "mapper"};
+const auto PERIODIC =
+    std::vector<std::string>{"imu_driver", "odometry", "sonar_driver", "controller", "mapper"};
 
 // When a task first missed a deadline [s], if it did
 std::optional<real_t> first_miss(const StackReport &report, const std::string &task)
@@ -746,7 +389,7 @@ int main(int argc, char **argv)
         std::cerr << "Usage: cpu_overload [--config <file>]" << std::endl;
         return 1;
     }
-    const auto config = read_config(*file);
+    const auto config = ExampleConfig::read_from_file(*file);
     for (const auto &run_config : config.runs)
     {
         show(config, run_config);

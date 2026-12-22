@@ -17,6 +17,10 @@
     "other_core_latency": 0.0005,
     "loss": 0.0
   },
+  "readings": {
+    "imu_gyro_z": 5,
+    "sonar_range": 0
+  },
   "process_priority": 50,
   "tasks": {
     "motor_driver": {"period": 0.0, "execution": {"constant": 0.0001}, "priority": 95},
