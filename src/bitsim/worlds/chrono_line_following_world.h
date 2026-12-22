@@ -7,7 +7,7 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/diff_drive_velocity_cmd.h"
+#include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
 #include "bitsim/rigid_bodies/chrono_robots/contact_counter.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
 #include "bitsim/sensors/downward_camera.h"
@@ -99,7 +99,7 @@ class CHRONO_LineFollowingWorld : private boost::noncopyable
     ///
     /// \brief Drive at command for one step_size
     ///
-    void step(const control::DiffDriveVelocityCmd &command);
+    void step(const control::cmds::DiffDriveVelocityCmd &command);
 
     real_t time() const { return system_.GetChTime(); }
 

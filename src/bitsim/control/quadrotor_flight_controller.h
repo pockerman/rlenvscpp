@@ -2,7 +2,7 @@
 #define BITSIM_CONTROL_QUADROTOR_FLIGHT_CONTROLLER_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/rc_command.h"
+#include "bitsim/control/cmds/rc/rc_command.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 
 namespace bitsim
@@ -78,7 +78,7 @@ class QuadrotorFlightController
     ///
     /// @brief The rotor speeds [rad/s] for the command and the state of the quadrotor
     ///
-    RealVec rotor_speeds(const RCCommand &command,
+    RealVec rotor_speeds(const cmds::RCCommand &command,
                          const dynamics::QuadrotorDynamics &quadrotor) const;
 
     ///

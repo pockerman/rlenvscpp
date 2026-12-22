@@ -31,7 +31,7 @@ samples queued since its last job. It needs bitsim built with Chrono, `ENABLE_CH
 | \ref bitsim::runtime::CHRONO_DiffDrivePlant "CHRONO_DiffDrivePlant" | the Chrono robot in its system as a plant: a step steps its motors and the system | the robot of `robots/bitsim_diff_drive_robot.json` |
 | \ref bitsim::runtime::SensorTask "SensorTask" | a sensor's driver: each job reads the sensor and publishes a \ref bitsim::sensors::SensorReading "SensorReading" | `imu_driver`, `sonar_driver` |
 | \ref bitsim::runtime::DiffDriveOdometryTask "DiffDriveOdometryTask" | reads the wheel encoders and publishes the odometry's pose | `odometry` |
-| \ref bitsim::runtime::DiffDriveCommandTask "DiffDriveCommandTask" | the motor driver: applies the newest \ref bitsim::control::DiffDriveVelocityCmd "DiffDriveVelocityCmd" to the robot | `motor_driver`, released by `/cmd_vel` |
+| \ref bitsim::runtime::DiffDriveCommandTask "DiffDriveCommandTask" | the motor driver: applies the newest \ref bitsim::control::cmds::DiffDriveVelocityCmd "DiffDriveVelocityCmd" to the robot | `motor_driver`, released by `/cmd_vel` |
 
 The tasks reach the robot only through its interface, \ref bitsim::runtime::DiffDriveInterfaceBase
 "DiffDriveInterfaceBase", so the same tasks could drive the robot on a board. The plant only moves

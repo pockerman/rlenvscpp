@@ -21,7 +21,7 @@
 
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/diff_drive_velocity_cmd.h"
+#include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
 #include "bitsim/estimation/gyro_heading.h"
 #include "bitsim/geometry/pose.h"
 #include "bitsim/geometry/rotations.h"
@@ -58,7 +58,7 @@ namespace
 
 using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::control::DiffDriveVelocityCmd;
+using bitsim::control::cmds::DiffDriveVelocityCmd;
 using bitsim::geometry::Pose;
 using bitsim::maths::wrap_angle;
 using bitsim::rb::bitsim_chrono::CHRONO_DiffDriveRobot;

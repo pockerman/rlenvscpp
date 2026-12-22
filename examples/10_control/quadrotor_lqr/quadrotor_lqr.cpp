@@ -11,9 +11,9 @@
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
+#include "bitsim/control/cmds/rc/rc_command.h"
 #include "bitsim/control/lqr.h"
 #include "bitsim/control/quadrotor_flight_controller.h"
-#include "bitsim/control/rc_command.h"
 #include "bitsim/dynamics/quadrotor_dynamics.h"
 #include "bitsim/dynamics/system_state.h"
 
@@ -45,8 +45,8 @@ using bitsim::RealVec;
 using bitsim::uint_t;
 using bitsim::control::Matrix;
 using bitsim::control::QuadrotorFlightController;
-using bitsim::control::RCCommand;
 using bitsim::control::Vector;
+using bitsim::control::cmds::RCCommand;
 using bitsim::dynamics::QuadrotorDynamics;
 using bitsim::dynamics::QuadrotorDynamicsConfig;
 using bitsim::dynamics::SysState;

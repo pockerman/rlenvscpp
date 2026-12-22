@@ -35,7 +35,7 @@ DiffDriveCommandTask::DiffDriveCommandTask(std::shared_ptr<DiffDriveInterfaceBas
 
 void DiffDriveCommandTask::setup(TaskContextBase &context)
 {
-    command_ = context.subscribe<control::DiffDriveVelocityCmd>(topic_);
+    command_ = context.subscribe<control::cmds::DiffDriveVelocityCmd>(topic_);
 }
 
 void DiffDriveCommandTask::run(TaskContextBase &context)

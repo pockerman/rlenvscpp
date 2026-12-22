@@ -2,7 +2,7 @@
 #define BITSIM_BOARDS_RC_TRANSMITTER_BASE_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/rc_command.h"
+#include "bitsim/control/cmds/rc/rc_command.h"
 
 #include <string>
 
@@ -29,7 +29,7 @@ class RCTransmitterBase
     ///
     /// @brief Send a command at time [s], the clock of the application
     ///
-    virtual void send(const control::RCCommand &command, real_t time) = 0;
+    virtual void send(const control::cmds::RCCommand &command, real_t time) = 0;
 
     ///
     /// @brief The name of the backend, such as SIMULATION

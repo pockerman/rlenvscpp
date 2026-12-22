@@ -1,11 +1,11 @@
-#ifndef BITSIM_CONTROL_DIFF_DRIVE_VELOCITY_CMD_H
-#define BITSIM_CONTROL_DIFF_DRIVE_VELOCITY_CMD_H
+#ifndef BITSIM_CONTROL_CMDS_DIFF_DRIVE_DIFF_DRIVE_VELOCITY_CMD_H
+#define BITSIM_CONTROL_CMDS_DIFF_DRIVE_DIFF_DRIVE_VELOCITY_CMD_H
 
 #include "bitsim/bitsim_types.h"
 
 namespace bitsim
 {
-namespace control
+namespace control::cmds
 {
 
 ///
@@ -19,7 +19,7 @@ struct DiffDriveVelocityCmd
     real_t omega{0.0};
 };
 
-} // namespace control
+} // namespace control::cmds
 } // namespace bitsim
 
-#endif // BITSIM_CONTROL_DIFF_DRIVE_VELOCITY_CMD_H
+#endif // BITSIM_CONTROL_CMDS_DIFF_DRIVE_DIFF_DRIVE_VELOCITY_CMD_H

@@ -16,7 +16,14 @@ namespace bitsim
 ///
 namespace control
 {
+///
+/// @brief The commands controllers give and robots take: a differential drive's velocities in
+/// `cmds/diff_drive`, a radio transmitter's sticks in `cmds/rc`
+///
+namespace cmds
+{
 }
+} // namespace control
 } // namespace bitsim
 
 #endif // BITSIM_CONTROL_CONTROL_MODULE_H

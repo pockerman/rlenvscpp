@@ -67,7 +67,7 @@ bool KeyboardRC::OnEvent(const irr::SEvent &event)
     return true;
 }
 
-control::RCCommand KeyboardRC::command(real_t dt)
+control::cmds::RCCommand KeyboardRC::command(real_t dt)
 {
     const real_t up = is_down_(irr::KEY_KEY_W) ? 1.0 : 0.0;
     const real_t down = is_down_(irr::KEY_KEY_S) ? 1.0 : 0.0;
@@ -76,7 +76,7 @@ control::RCCommand KeyboardRC::command(real_t dt)
     const auto axis = [this](irr::EKEY_CODE plus, irr::EKEY_CODE minus)
     { return deflection_ * ((is_down_(plus) ? 1.0 : 0.0) - (is_down_(minus) ? 1.0 : 0.0)); };
 
-    control::RCCommand command;
+    control::cmds::RCCommand command;
     command.throttle = throttle_;
     command.yaw = axis(irr::KEY_KEY_D, irr::KEY_KEY_A);
     command.pitch = axis(irr::KEY_UP, irr::KEY_DOWN);

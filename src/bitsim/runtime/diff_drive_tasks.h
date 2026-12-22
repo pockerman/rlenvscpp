@@ -8,7 +8,7 @@
  */
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/diff_drive_velocity_cmd.h"
+#include "bitsim/control/cmds/diff_drive/diff_drive_velocity_cmd.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/task_base.h"
 #include "bitsim/runtime/topic_endpoints.h"
@@ -23,8 +23,8 @@ namespace runtime
 
 ///
 /// @ingroup bitsim_runtime
-/// @brief The motor driver: each job applies to the robot the newest control::DiffDriveVelocityCmd
-/// that arrived on its topic since the last job
+/// @brief The motor driver: each job applies to the robot the newest
+/// control::cmds::DiffDriveVelocityCmd that arrived on its topic since the last job
 ///
 /// @details Release it by its topic, TaskConfig::triggers, to apply each command as it arrives, or
 /// give it a period to apply the newest one at a fixed rate. The command reaches the wheels when
@@ -50,7 +50,7 @@ class DiffDriveCommandTask final : public TaskBase
   private:
     std::shared_ptr<DiffDriveInterfaceBase> robot_;
     std::string topic_;
-    Subscription<control::DiffDriveVelocityCmd> command_;
+    Subscription<control::cmds::DiffDriveVelocityCmd> command_;
     uint_t n_applied_{0};
 };
 

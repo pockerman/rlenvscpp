@@ -12,7 +12,7 @@
 #if defined(BITSIM_IRRLICHT) && defined(BITSIM_CHRONO)
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/control/rc_command.h"
+#include "bitsim/control/cmds/rc/rc_command.h"
 
 #include <irrlicht.h>
 
@@ -57,7 +57,7 @@ class KeyboardRC : public irr::IEventReceiver
     ///
     /// @brief The command for the keys held now, dt [s] after the last call
     ///
-    control::RCCommand command(real_t dt);
+    control::cmds::RCCommand command(real_t dt);
 
     ///
     /// @brief True once after R was pressed

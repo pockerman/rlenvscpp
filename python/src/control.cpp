@@ -1,19 +1,20 @@
 // bitsim.control: the controllers
 #include "common.h"
 
+#include "bitsim/control/cmds/rc/rc_command.h"
 #include "bitsim/control/fixed_wing_autopilot.h"
 #include "bitsim/control/fixed_wing_mission.h"
 #include "bitsim/control/linear_mpc.h"
 #include "bitsim/control/lqr.h"
 #include "bitsim/control/pid_controller.h"
 #include "bitsim/control/quadrotor_flight_controller.h"
-#include "bitsim/control/rc_command.h"
 
 namespace bitsim::python
 {
 namespace
 {
 using namespace bitsim::control;
+using cmds::RCCommand;
 using dynamics::FixedWingDynamics;
 
 /// A FixedWingMission refers to its autopilot: it is kept here, so that the Python object keeps
