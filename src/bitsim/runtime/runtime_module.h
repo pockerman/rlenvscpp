@@ -17,6 +17,9 @@
  * that schedule them as Linux does, FIFO, round-robin or NORMAL; typed topics with latencies, queue
  * depths and losses; a clock per process; and a plant, the simulated robot (PlantBase). It reports
  * a trace of every job and message and the statistics of each task, topic and core (StackReport).
+ * Chains, paths of topics from a sensor to the motors (ChainConfig), give the end-to-end latency
+ * and the data age of what the robot acts on (ChainStats). The Python module bitsim.stack_trace
+ * draws a trace as a Gantt chart.
  *
  * A stack can be built in C++, or read from a stack file, StackSimulation::from_file(): the
  * entries stack_file.h describes, and tasks built by their "type" from the TaskRegistry.

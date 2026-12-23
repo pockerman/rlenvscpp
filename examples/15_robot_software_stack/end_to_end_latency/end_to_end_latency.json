@@ -1,0 +1,13 @@
+{
+  "seed": 3,
+  "duration": 10.0,
+  "chart": {"from": 0.018, "to": 0.034, "step": 0.0002},
+  "runs": [
+    {"title": "A controller every 20 ms", "stack": "end_to_end_latency_sampled.json",
+     "trace": "end_to_end_latency_sampled.csv"},
+    {"title": "The same controller, 2.5 ms after the IMU",
+     "stack": "end_to_end_latency_aligned.json", "trace": "end_to_end_latency_aligned.csv"},
+    {"title": "A controller woken by every pose", "stack": "end_to_end_latency_triggered.json",
+     "trace": "end_to_end_latency_triggered.csv"}
+  ]
+}

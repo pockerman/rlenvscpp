@@ -33,6 +33,9 @@ std::string to_string(TaskState state)
 
 namespace
 {
+// The percentile of a chain's latencies and ages the summary shows
+const auto SUMMARY_PERCENTILE = 0.95;
+
 // The least, the largest and the mean of values; 0 for none
 real_t min_of(const std::vector<real_t> &values)
 {
@@ -48,6 +51,19 @@ real_t mean_of(const std::vector<real_t> &values)
 {
     return values.empty() ? 0.0 : maths::mean(values);
 }
+
+// The value a fraction p of values do not exceed, by the nearest rank; 0 for none
+real_t percentile_of(std::vector<real_t> values, real_t p)
+{
+    if (values.empty())
+    {
+        return 0.0;
+    }
+    std::sort(values.begin(), values.end());
+    const auto rank = static_cast<uint_t>(
+        std::ceil(std::clamp(p, 0.0, 1.0) * static_cast<real_t>(values.size())));
+    return values[rank == 0 ? 0 : rank - 1];
+}
 } // namespace
 
 real_t TaskStats::min_response() const { return min_of(response_times); }
@@ -56,20 +72,21 @@ real_t TaskStats::mean_response() const { return mean_of(response_times); }
 
 real_t TaskStats::max_response() const { return max_of(response_times); }
 
-real_t TaskStats::response_percentile(real_t p) const
-{
-    if (response_times.empty())
-    {
-        return 0.0;
-    }
-    auto sorted = response_times;
-    std::sort(sorted.begin(), sorted.end());
-    const auto rank = static_cast<uint_t>(
-        std::ceil(std::clamp(p, 0.0, 1.0) * static_cast<real_t>(sorted.size())));
-    return sorted[rank == 0 ? 0 : rank - 1];
-}
+real_t TaskStats::response_percentile(real_t p) const { return percentile_of(response_times, p); }
 
 real_t TaskStats::max_start_delay() const { return max_of(start_delays); }
+
+real_t ChainStats::mean_latency() const { return mean_of(latencies); }
+
+real_t ChainStats::max_latency() const { return max_of(latencies); }
+
+real_t ChainStats::mean_age() const { return mean_of(ages); }
+
+real_t ChainStats::max_age() const { return max_of(ages); }
+
+real_t ChainStats::latency_percentile(real_t p) const { return percentile_of(latencies, p); }
+
+real_t ChainStats::age_percentile(real_t p) const { return percentile_of(ages, p); }
 
 real_t TopicStats::max_latency() const { return max_of(latencies); }
 
@@ -96,6 +113,17 @@ const TopicStats &StackReport::topic(const std::string &name) const
     if (it == topics.end())
     {
         throw std::out_of_range("StackReport: no topic " + name);
+    }
+    return *it;
+}
+
+const ChainStats &StackReport::chain(const std::string &name) const
+{
+    const auto it = std::find_if(chains.begin(), chains.end(),
+                                 [&](const ChainStats &stats) { return stats.name == name; });
+    if (it == chains.end())
+    {
+        throw std::out_of_range("StackReport: no chain " + name);
     }
     return *it;
 }
@@ -311,6 +339,22 @@ std::string StackReport::summary() const
              << std::setw(21) << 1000.0 * stats.max_latency() << std::setw(17)
              << 1000.0 * stats.mean_age() << ' ' << std::setw(7) << 1000.0 * stats.max_age()
              << '\n';
+    }
+    if (chains.empty())
+    {
+        return text.str();
+    }
+    text << "\nchain                readings  ends   latency [ms]: mean     p95     max"
+            "   age [ms]: mean     p95     max\n";
+    for (const auto &stats : chains)
+    {
+        text << std::left << std::setw(20) << stats.name << std::right << std::setw(10)
+             << stats.n_entered << std::setw(6) << stats.n_ends << std::setprecision(3)
+             << std::setw(20) << 1000.0 * stats.mean_latency() << ' ' << std::setw(7)
+             << 1000.0 * stats.latency_percentile(SUMMARY_PERCENTILE) << ' ' << std::setw(7)
+             << 1000.0 * stats.max_latency() << std::setw(17) << 1000.0 * stats.mean_age() << ' '
+             << std::setw(7) << 1000.0 * stats.age_percentile(SUMMARY_PERCENTILE) << ' '
+             << std::setw(7) << 1000.0 * stats.max_age() << '\n';
     }
     return text.str();
 }

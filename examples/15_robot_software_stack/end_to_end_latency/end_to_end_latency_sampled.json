@@ -1,0 +1,31 @@
+{
+  "cores": ["core0", "core1"],
+  "processes": [
+    {"name": "drivers", "core": "core0", "policy": "FIFO", "priority": 90},
+    {"name": "estimation", "core": "core1", "policy": "FIFO", "priority": 60},
+    {"name": "control", "core": "core1", "policy": "FIFO", "priority": 50}
+  ],
+  "topics": [
+    {"name": "/imu",
+     "latency": {"same_process": 0.00002, "same_core": 0.0001, "other_core": 0.0005}},
+    {"name": "/pose",
+     "latency": {"same_process": 0.00002, "same_core": 0.0001, "other_core": 0.0005}},
+    {"name": "/cmd_vel",
+     "latency": {"same_process": 0.00002, "same_core": 0.0001, "other_core": 0.0005}}
+  ],
+  "tasks": [
+    {"name": "imu_driver", "process": "drivers", "type": "stage", "output": "/imu",
+     "period": 0.005, "priority": 90, "execution": {"uniform": [0.00015, 0.00025]}},
+    {"name": "estimator", "process": "estimation", "type": "stage", "input": "/imu",
+     "output": "/pose", "triggers": ["/imu"], "priority": 60,
+     "execution": {"uniform": [0.0005, 0.0012]}},
+    {"name": "controller", "process": "control", "type": "stage", "input": "/pose",
+     "output": "/cmd_vel", "period": 0.02, "priority": 50,
+     "execution": {"uniform": [0.001, 0.002]}},
+    {"name": "motor_driver", "process": "drivers", "type": "stage", "input": "/cmd_vel",
+     "triggers": ["/cmd_vel"], "priority": 80, "execution": {"constant": 0.0001}}
+  ],
+  "chains": [
+    {"name": "imu_to_motors", "topics": ["/imu", "/pose", "/cmd_vel"]}
+  ]
+}

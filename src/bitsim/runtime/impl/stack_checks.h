@@ -8,7 +8,9 @@
  */
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/runtime/chain_config.h"
 #include "bitsim/runtime/core_config.h"
+#include "bitsim/runtime/impl/stack_chains.h"
 #include "bitsim/runtime/impl/stack_scheduling.h"
 #include "bitsim/runtime/plant_base.h"
 #include "bitsim/runtime/process_config.h"
@@ -40,6 +42,9 @@ uint_t check_task(const TaskConfig &config, const std::vector<Process> &processe
                   const std::vector<Task> &tasks);
 
 void check_topic(const TopicConfig &config);
+
+// Checks a chain: a name not taken, at least two topics, none twice
+void check_chain(const ChainConfig &config, const std::vector<Chain> &chains);
 
 // Checks a plant and its step
 void check_plant(const std::shared_ptr<PlantBase> &plant, real_t step);

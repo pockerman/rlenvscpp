@@ -8,10 +8,12 @@
  */
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/runtime/impl/stack_chains.h"
 #include "bitsim/runtime/impl/stack_time.h"
 
 #include <memory>
 #include <utility>
+#include <vector>
 
 namespace bitsim
 {
@@ -37,6 +39,8 @@ struct StoredMessage
     Time origin;
     // the message's number on its topic
     uint_t sequence;
+    // the readings behind it of each chain its topic is on
+    std::vector<ChainMark> chains;
 };
 
 ///
@@ -54,6 +58,7 @@ struct PendingMessage
     std::shared_ptr<const void> data;
     real_t stamp;
     Time origin;
+    std::vector<ChainMark> chains;
 };
 
 ///
