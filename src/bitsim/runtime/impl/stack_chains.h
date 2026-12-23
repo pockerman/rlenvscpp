@@ -59,19 +59,42 @@ struct Chain
 };
 
 ///
-/// @brief Add a mark to the marks a job has read: one per chain and position, which keeps the
-/// oldest and the newest reading of all those read
+/// @brief Record that a job read a message on a chain's topic that is not the chain's last.
 ///
-void merge(std::vector<ChainMark> &marks, const ChainMark &mark);
+/// A job keeps one mark for each chain and position it read from; the job's messages on the
+/// chain's next topic carry it on. When the job reads several messages on the same topic, as a
+/// task that reads all its queue does, their marks are folded into one: the oldest of their
+/// oldest readings and the newest of their newest.
+///
+/// @param marks The marks the job has read so far
+/// @param mark The mark of the message read
+///
+void add_read_mark(std::vector<ChainMark> &marks, const ChainMark &mark);
 
 ///
-/// @brief A reading entered the chain: a message on its first topic, from its origin
+/// @brief A message was published on the chain's first topic: a sensor reading enters the chain.
+///
+/// The reading waits, by its origin, until a job reads the chain's last topic with a message that
+/// carries it or a newer reading; that read gives the reading's latency. Readings from several
+/// publishers may come out of order, so the waiting list is kept sorted.
+///
+/// @param chain The chain
+/// @param origin The true time of the reading behind the message
 ///
 void enter(Chain &chain, Time origin);
 
 ///
-/// @brief The chain's last topic was read at the time now, with the mark: its data age, and the
-/// latency of each reading waiting that is no newer than the newest behind the mark
+/// @brief A job read a message on the chain's last topic: the chain reached an end.
+///
+/// The read gives one data age, the time now less the oldest reading behind the message. Every
+/// reading still waiting whose origin is no newer than the newest behind the message has now been
+/// acted on: it gives a latency, the time now less its origin, and stops waiting. A reading the
+/// stack skipped, as a slower task does when it reads only the latest message, thus counts once
+/// a newer reading reaches the end.
+///
+/// @param chain The chain
+/// @param mark The mark of the message read
+/// @param now The true time of the read
 ///
 void reach_end(Chain &chain, const ChainMark &mark, Time now);
 

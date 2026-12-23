@@ -15,7 +15,7 @@ Chain::Chain(const ChainConfig &config) : config(config)
     stats.topics = config.topics;
 }
 
-void merge(std::vector<ChainMark> &marks, const ChainMark &mark)
+void add_read_mark(std::vector<ChainMark> &marks, const ChainMark &mark)
 {
     const auto found =
         std::find_if(marks.begin(), marks.end(),

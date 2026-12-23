@@ -329,7 +329,7 @@ auto StackSimulation::Impl::Context::read_(uint_t subscription, const StoredMess
         }
         else
         {
-            impl::merge(job_->chain_reads, mark);
+            impl::add_read_mark(job_->chain_reads, mark);
         }
     }
     return {message.data, message.stamp, to_seconds(message.origin), message.sequence};

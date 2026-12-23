@@ -37,9 +37,7 @@
 namespace
 {
 
-using bitsim::real_t;
 using bitsim::uint_t;
-using bitsim::runtime::ChainStats;
 using bitsim::runtime::StackContext;
 using bitsim::runtime::StackReport;
 using bitsim::runtime::StackSimulation;
@@ -56,12 +54,11 @@ const auto TASKS =
 const auto MEDIAN = 0.5;
 const auto P95 = 0.95;
 
-// A run's chain, and the share of its core the controller took
+// What a run gives
 struct RunResult
 {
     std::string title;
-    ChainStats chain;
-    real_t controller_cpu; // [%]
+    StackReport report;
 };
 
 RunResult show(const ExampleConfig &config, uint_t number, const RunConfig &run)
@@ -74,8 +71,7 @@ RunResult show(const ExampleConfig &config, uint_t number, const RunConfig &run)
     std::cout << number << ". " << run.title << "\n\n"
               << report.chart(TASKS, config.chart_from, config.chart_to, config.chart_step) << '\n'
               << report.summary() << "\nThe trace is in " << run.trace.string() << "\n\n";
-    return {run.title, report.chain(CHAIN),
-            100.0 * report.task("controller").cpu_time / report.duration};
+    return {run.title, report};
 }
 
 std::string comparison(const std::vector<RunResult> &results)
@@ -88,14 +84,16 @@ std::string comparison(const std::vector<RunResult> &results)
          << std::fixed << std::setprecision(2);
     for (const auto &result : results)
     {
-        const auto &chain = result.chain;
+        const auto &chain = result.report.chain(CHAIN);
+        const auto controller_cpu =
+            100.0 * result.report.task("controller").cpu_time / result.report.duration;
         text << std::left << std::setw(44) << result.title << std::right << std::setw(17)
              << 1000.0 * chain.latency_percentile(MEDIAN) << std::setw(7)
              << 1000.0 * chain.latency_percentile(P95) << std::setw(7)
              << 1000.0 * chain.max_latency() << std::setw(13)
              << 1000.0 * chain.age_percentile(MEDIAN) << std::setw(7)
              << 1000.0 * chain.age_percentile(P95) << std::setw(7) << 1000.0 * chain.max_age()
-             << std::setw(21) << result.controller_cpu << '\n';
+             << std::setw(21) << controller_cpu << '\n';
     }
     return text.str();
 }
