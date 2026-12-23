@@ -1,5 +1,12 @@
 # Changelog
 
+## [21.1.0](https://github.com/pockerman/bitsim/compare/v21.0.0...v21.1.0) (2026-12-23)
+
+
+### Features
+
+* **runtime:** stack files, a task registry and the ideal switch ([#425](https://github.com/pockerman/bitsim/issues/425)) ([c025192](https://github.com/pockerman/bitsim/commit/c02519289847ecdd7c852305a6a16e931d7e4bcd))
+
 ## [21.0.0](https://github.com/pockerman/bitsim/compare/v20.2.0...v21.0.0) (2026-12-22)
 
 
