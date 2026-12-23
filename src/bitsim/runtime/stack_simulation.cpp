@@ -923,6 +923,16 @@ StackReport StackSimulation::run(real_t duration)
 
 real_t StackSimulation::now() const noexcept { return to_seconds(impl_->now); }
 
+std::shared_ptr<TaskBase> StackSimulation::task(const std::string &name) const
+{
+    const auto index = impl::find_named(impl_->tasks, name);
+    if (!index)
+    {
+        throw std::out_of_range("StackSimulation: no task " + name);
+    }
+    return impl_->task_at(*index).code;
+}
+
 StackReport StackSimulation::report() const
 {
     StackReport report;

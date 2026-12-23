@@ -4,6 +4,7 @@
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/utils/io/file_reader_base.h"
 #include <filesystem>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -64,6 +65,9 @@ class JSONFileReader final : public FileReaderBase
     /// @throws std::invalid_argument if it is
     template <typename T> T get_not_negative(const std::string &label) const;
 
+    /// @brief The value at the label, or none if the file has no such label
+    template <typename T> std::optional<T> get_optional(const std::string &label) const;
+
   private:
     json data_;
 };
@@ -75,6 +79,23 @@ template <typename T> T get_positive(const nlohmann::json &object, const std::st
 /// @brief The value of key in a JSON object, which must not be negative
 /// @throws std::invalid_argument if it is, naming the key
 template <typename T> T get_not_negative(const nlohmann::json &object, const std::string &key);
+
+/// @brief The value of key in a JSON object, or none if the object has no such key, so that a
+/// caller can tell a value left out from one given: `get_optional<real_t>(task, "period")
+/// .value_or(default_period)`
+/// @throws nlohmann::json::exception for a value of the wrong kind
+template <typename T>
+std::optional<T> get_optional(const nlohmann::json &object, const std::string &key);
+
+template <typename T>
+std::optional<T> get_optional(const nlohmann::json &object, const std::string &key)
+{
+    if (!object.contains(key))
+    {
+        return std::nullopt;
+    }
+    return object.at(key).get<T>();
+}
 
 template <typename T> T get_positive(const nlohmann::json &object, const std::string &key)
 {
@@ -104,6 +125,11 @@ template <typename T> T JSONFileReader::get_positive(const std::string &label) c
 template <typename T> T JSONFileReader::get_not_negative(const std::string &label) const
 {
     return io::get_not_negative<T>(data_, label);
+}
+
+template <typename T> std::optional<T> JSONFileReader::get_optional(const std::string &label) const
+{
+    return io::get_optional<T>(data_, label);
 }
 
 template <typename T> T JSONFileReader::get_value(const std::string &label) const
