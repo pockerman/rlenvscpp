@@ -15,6 +15,8 @@ namespace bitsim
 namespace runtime
 {
 
+// The rows of the table must stay one line each
+// clang-format off
 ///
 /// @ingroup bitsim_runtime
 /// @brief The task types a stack file can name, by their "type", and how each is built
@@ -28,13 +30,18 @@ namespace runtime
 ///
 /// | "type" | Its keys | The task |
 /// | ------ | -------- | -------- |
-/// | "sensor" | "sensor", the name of one of the robot's sensors; "publishes", a topic | SensorTask
-/// | | "diff_drive_odometry" | "publishes", a topic | DiffDriveOdometryTask | |
-/// "diff_drive_command" | "subscribes", a topic | DiffDriveCommandTask |
+/// | "sensor" | "sensor", the name of one of the robot's sensors; "publishes", a topic | SensorTask |
+/// | "diff_drive_odometry" | "publishes", a topic | DiffDriveOdometryTask |
+/// | "diff_drive_command" | "subscribes", a topic | DiffDriveCommandTask |
+/// | "clock_sync_request" | "request", a topic; "client", the name of the client the answers go to | ClockSyncRequestTask |
+/// | "clock_sync_client" | "response", a topic; "client", its name; "correct_rate", true or false, false if left out | ClockSyncClientTask |
+/// | "clock_sync_server" | "request" and "response", topics | ClockSyncServerTask |
 ///
-/// The differential drive types need the context's robot to be a DiffDriveInterfaceBase.
+/// The differential drive types need the context's robot to be a DiffDriveInterfaceBase; the
+/// clock synchronisation types need no robot.
 /// register_type() adds an application's own types, or replaces one.
 ///
+// clang-format on
 class TaskRegistry
 {
   public:

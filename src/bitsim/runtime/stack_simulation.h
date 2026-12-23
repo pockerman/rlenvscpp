@@ -176,7 +176,7 @@ class StackSimulation
     /// first topic or reads its last, or two topics in a row that no task links, reading the one
     /// and publishing the other
     /// @throws std::logic_error from a task that subscribes or advertises outside setup(), or
-    /// reads or publishes outside run()
+    /// reads, publishes or corrects its clock outside run()
     ///
     void run_until(real_t t);
 

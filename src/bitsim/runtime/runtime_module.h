@@ -21,6 +21,12 @@
  * and the data age of what the robot acts on (ChainStats). The Python module bitsim.stack_trace
  * draws a trace as a Gantt chart.
  *
+ * A task can correct its process's clock, TaskContextBase::correct_clock(), with a step and a
+ * change of rate (ClockCorrection), and the process's periodic tasks follow the corrected clock.
+ * ClockSyncRequestTask, ClockSyncServerTask and ClockSyncClientTask synchronise a process's clock
+ * with another's over topics, as NTP does, from the stamps of the messages and the times they
+ * arrived (Message::received). The report keeps every process's clock (ProcessStats).
+ *
  * A stack can be built in C++, or read from a stack file, StackSimulation::from_file(): the
  * entries stack_file.h describes, and tasks built by their "type" from the TaskRegistry.
  */

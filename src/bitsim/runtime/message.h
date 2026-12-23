@@ -35,6 +35,10 @@ template <typename T> struct Message
 
     /// @brief The message's number on its topic: 0, 1, 2, ... in the order they were published
     uint_t sequence{0};
+    /// @brief The subscriber's clock when the message arrived in its queue, without the clock's
+    /// noise [s]: the receive timestamp a network stack gives a packet. With the publisher's stamp
+    /// it is what a synchronisation task measures a clock's offset from
+    real_t received{0.0};
 
     const T &value() const { return *data; }
 };

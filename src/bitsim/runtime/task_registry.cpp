@@ -1,7 +1,9 @@
 #include "bitsim/runtime/task_registry.h"
+#include "bitsim/runtime/clock_sync_tasks.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/diff_drive_tasks.h"
 #include "bitsim/runtime/sensor_task.h"
+#include "bitsim/utils/io/json_file_reader.h"
 
 #include <stdexcept>
 #include <unordered_map>
@@ -67,13 +69,39 @@ std::shared_ptr<TaskBase> build_command(const json &task, const StackContext &co
                                                   task.at("subscribes").get<std::string>());
 }
 
+std::shared_ptr<TaskBase> build_clock_sync_request(const json &task, const StackContext &)
+{
+    ClockSyncRequestConfig config;
+    config.request = task.at("request").get<std::string>();
+    config.client = task.at("client").get<std::string>();
+    return std::make_shared<ClockSyncRequestTask>(config);
+}
+
+std::shared_ptr<TaskBase> build_clock_sync_client(const json &task, const StackContext &)
+{
+    ClockSyncClientConfig config;
+    config.response = task.at("response").get<std::string>();
+    config.client = task.at("client").get<std::string>();
+    config.correct_rate = utils::io::get_optional<bool>(task, "correct_rate").value_or(false);
+    return std::make_shared<ClockSyncClientTask>(config);
+}
+
+std::shared_ptr<TaskBase> build_clock_sync_server(const json &task, const StackContext &)
+{
+    return std::make_shared<ClockSyncServerTask>(task.at("request").get<std::string>(),
+                                                 task.at("response").get<std::string>());
+}
+
 // The types by name, the library's first
 std::unordered_map<std::string, TaskRegistry::TaskType> &types()
 {
     static std::unordered_map<std::string, TaskRegistry::TaskType> registered{
         {"sensor", {build_sensor, {"sensor", "publishes"}}},
         {"diff_drive_odometry", {build_odometry, {"publishes"}}},
-        {"diff_drive_command", {build_command, {"subscribes"}}}};
+        {"diff_drive_command", {build_command, {"subscribes"}}},
+        {"clock_sync_request", {build_clock_sync_request, {"request", "client"}}},
+        {"clock_sync_client", {build_clock_sync_client, {"response", "client", "correct_rate"}}},
+        {"clock_sync_server", {build_clock_sync_server, {"request", "response"}}}};
     return registered;
 }
 

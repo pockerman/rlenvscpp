@@ -1,0 +1,11 @@
+{
+  "seed": 5,
+  "duration": 30.0,
+  "sample_step": 5.0,
+  "runs": [
+    {"title": "No synchronisation", "stack": "clock_sync_none.json"},
+    {"title": "NTP every second, steps only", "stack": "clock_sync_steps.json"},
+    {"title": "NTP every second, steps and rate", "stack": "clock_sync_rate.json"},
+    {"title": "As 3, the request 3 ms, the answer 0.5 ms", "stack": "clock_sync_asymmetric.json"}
+  ]
+}

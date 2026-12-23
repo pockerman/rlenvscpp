@@ -3,6 +3,7 @@
 
 #include "bitsim/bitsim_types.h"
 #include "bitsim/runtime/message.h"
+#include "bitsim/runtime/process_clock.h"
 #include "bitsim/runtime/topic_endpoints.h"
 
 #include <boost/noncopyable.hpp>
@@ -90,6 +91,18 @@ class TaskContextBase : private boost::noncopyable
     ///
     template <typename T> void publish(const Publisher<T> &publisher, T value);
 
+    ///
+    /// @brief Correct the clock of the task's process; in run() only
+    ///
+    /// @details As what the job publishes, the correction takes effect when the job finishes: the
+    /// clock jumps by the step then, and runs faster by the rate from then on. The process's
+    /// periodic tasks are released by the corrected clock: a step forward skips the releases it
+    /// jumps over, a step back delays the next one.
+    ///
+    /// @throws std::logic_error outside run()
+    ///
+    virtual void correct_clock(const ClockCorrection &correction) = 0;
+
   protected:
     TaskContextBase() = default;
 
@@ -102,6 +115,7 @@ class TaskContextBase : private boost::noncopyable
         real_t stamp{0.0};
         real_t origin{0.0};
         uint_t sequence{0};
+        real_t received{0.0};
     };
 
     virtual uint_t subscribe_(const std::string &topic, std::type_index type) = 0;
@@ -154,7 +168,7 @@ template <typename T> void TaskContextBase::publish(const Publisher<T> &publishe
 template <typename T> Message<T> TaskContextBase::convert_(RawMessage raw)
 {
     return {std::static_pointer_cast<const T>(std::move(raw.data)), raw.stamp, raw.origin,
-            raw.sequence};
+            raw.sequence, raw.received};
 }
 
 } // namespace runtime
