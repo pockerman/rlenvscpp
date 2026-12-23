@@ -24,8 +24,8 @@ using json = nlohmann::json;
 using utils::io::get_optional;
 
 // The keys of the stack, of each kind of entry, and of their objects
-const auto STACK_KEYS =
-    std::vector<std::string>{"cores", "processes", "topics", "tasks", "plant_step", "ideal"};
+const auto STACK_KEYS = std::vector<std::string>{"cores",  "processes",  "topics", "tasks",
+                                                 "chains", "plant_step", "ideal"};
 const auto CORE_KEYS =
     std::vector<std::string>{"name", "round_robin_slice", "normal_latency",
                              "normal_min_granularity", "normal_wakeup_granularity"};
@@ -33,6 +33,7 @@ const auto CLOCK_KEYS = std::vector<std::string>{"offset", "drift_ppm", "jitter"
 const auto PROCESS_KEYS =
     std::vector<std::string>{"name", "core", "executor", "policy", "priority", "nice", "clock"};
 const auto TOPIC_KEYS = std::vector<std::string>{"name", "depth", "latency", "loss"};
+const auto CHAIN_KEYS = std::vector<std::string>{"name", "topics"};
 const auto LATENCY_KEYS = std::vector<std::string>{"same_process", "same_core", "other_core"};
 const auto TASK_KEYS = std::vector<std::string>{
     "name", "process", "type", "period", "offset", "triggers", "deadline", "priority", "execution"};
@@ -374,6 +375,22 @@ TaskConfig read_task_config(const json &task)
     return config;
 }
 
+ChainConfig read_chain_config(const json &chain)
+{
+    const auto what = entry_name("chain", chain);
+    check_object(chain, what);
+    check_keys(chain, CHAIN_KEYS, what);
+    return read_entry<ChainConfig>(what,
+                                   [&]
+                                   {
+                                       ChainConfig config;
+                                       config.name = chain.at("name").get<std::string>();
+                                       config.topics =
+                                           chain.at("topics").get<std::vector<std::string>>();
+                                       return config;
+                                   });
+}
+
 const std::vector<std::string> &task_keys() { return TASK_KEYS; }
 
 StackSimulation StackSimulation::from_json(const json &stack, const StackContext &context,
@@ -406,6 +423,13 @@ StackSimulation StackSimulation::from_json(const json &stack, const StackContext
     for (const auto &task : list(stack, "tasks"))
     {
         add_task_from_json(sim, task, context, ideal);
+    }
+    if (const auto chains = optional_list(stack, "chains"))
+    {
+        for (const auto &chain : *chains)
+        {
+            sim.add_chain(read_chain_config(chain));
+        }
     }
     return sim;
 }

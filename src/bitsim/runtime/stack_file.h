@@ -1,6 +1,8 @@
 #ifndef BITSIM_RUNTIME_STACK_FILE_H
 #define BITSIM_RUNTIME_STACK_FILE_H
 
+// The rows of the table must stay one line each
+// clang-format off
 /// @file
 /// @brief Reading a stack file: the configurations of StackSimulation from JSON
 ///
@@ -10,11 +12,11 @@
 /// | --- | ----- | ------- |
 /// | "cores" | a list of cores: a name, or an object | read_core_config() |
 /// | "processes" | a list of processes | read_process_config() |
-/// | "topics" | a list of topics, optional: a topic not listed has the defaults of TopicConfig |
-/// read_topic_config() | | "tasks" | a list of tasks | read_task_config(), and the TaskRegistry for
-/// one with a "type" | | "plant_step" | the plant's step [s], when the StackContext has a plant
-/// | | | "ideal" | true for no execution times, latencies, losses or clock errors; false by default
-/// | |
+/// | "topics" | a list of topics, optional: a topic not listed has the defaults of TopicConfig | read_topic_config() |
+/// | "tasks" | a list of tasks | read_task_config(), and the TaskRegistry for one with a "type" |
+/// | "chains" | a list of chains, optional | read_chain_config() |
+/// | "plant_step" | the plant's step [s], when the StackContext has a plant | |
+/// | "ideal" | true for no execution times, latencies, losses or clock errors; false by default | |
 ///
 /// For example:
 ///
@@ -38,14 +40,19 @@
 ///      "execution": {"constant": 0.0002}},
 ///     {"name": "estimator", "process": "control", "type": "estimator", "triggers": ["/imu"],
 ///      "execution": {"uniform": [0.0005, 0.0015]}}
+///   ],
+///   "chains": [
+///     {"name": "imu_to_pose", "topics": ["/imu", "/pose"]}
 ///   ]
 /// }
 /// ```
 ///
 /// Every key of an entry is optional unless it says otherwise, with the default of its
 /// configuration's field. A key an entry does not take is an error.
+// clang-format on
 
 #include "bitsim/extern/nlohmann/json/json.hpp"
+#include "bitsim/runtime/chain_config.h"
 #include "bitsim/runtime/core_config.h"
 #include "bitsim/runtime/process_clock.h"
 #include "bitsim/runtime/process_config.h"
@@ -118,6 +125,13 @@ TopicConfig read_topic_config(const nlohmann::json &topic);
 /// ExecutionTimeBase::create()
 ///
 TaskConfig read_task_config(const nlohmann::json &task);
+
+///
+/// @ingroup bitsim_runtime
+/// @brief A chain: "name" and "topics", a list of topics, both required
+/// @throws as read_core_config()
+///
+ChainConfig read_chain_config(const nlohmann::json &chain);
 
 ///
 /// @ingroup bitsim_runtime

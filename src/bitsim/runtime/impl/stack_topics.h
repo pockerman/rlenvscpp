@@ -7,6 +7,7 @@
  */
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/runtime/impl/stack_chains.h"
 #include "bitsim/runtime/impl/stack_messages.h"
 #include "bitsim/runtime/impl/stack_time.h"
 #include "bitsim/runtime/stack_report.h"
@@ -42,6 +43,8 @@ struct Topic
     std::optional<std::type_index> type;
     // its TopicSubscribers
     std::vector<uint_t> subscribers;
+    // the chains it is on, and where
+    std::vector<ChainLink> chains;
     TopicStats stats;
 };
 

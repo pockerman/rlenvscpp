@@ -172,6 +172,34 @@ void check_topic(const TopicConfig &config)
     }
 }
 
+void check_chain(const ChainConfig &config, const std::vector<Chain> &chains)
+{
+    const auto fail = [&](const std::string &what)
+    { throw std::invalid_argument("StackSimulation: chain " + config.name + " " + what); };
+
+    if (config.name.empty())
+    {
+        throw std::invalid_argument("StackSimulation: a chain needs a name");
+    }
+    if (find_named(chains, config.name))
+    {
+        fail("is there twice");
+    }
+    if (config.topics.size() < 2)
+    {
+        fail("needs at least two topics");
+    }
+    const std::set<std::string> distinct(config.topics.begin(), config.topics.end());
+    if (distinct.size() != config.topics.size())
+    {
+        fail("has a topic twice");
+    }
+    if (distinct.count(""))
+    {
+        fail("has a topic with no name");
+    }
+}
+
 void check_plant(const std::shared_ptr<PlantBase> &plant, real_t step)
 {
     if (!plant)

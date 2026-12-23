@@ -54,6 +54,8 @@ struct Job
     bool started{false};
     // the oldest origin of the messages the job read
     std::optional<Time> read_origin;
+    // the chains' readings behind the messages the job read, by chain and topic
+    std::vector<ChainMark> chain_reads;
     // what it published, which leaves when it finishes
     std::vector<PendingMessage> held;
 };

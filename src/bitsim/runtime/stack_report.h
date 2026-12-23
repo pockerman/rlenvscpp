@@ -173,6 +173,53 @@ struct TopicStats
 
 ///
 /// @ingroup bitsim_runtime
+/// @brief What went through a chain in a run: how long the stack took from a sensor's readings to
+/// acting on them
+///
+/// @details A reading enters the chain when it is published on the chain's first topic. A job that
+/// reads chain messages on one topic passes the readings behind them, the oldest and the newest, to
+/// what it publishes on the next; a job that reads several messages, from a queue, passes the
+/// oldest and the newest of them all. Each read of the last topic is an end of the chain.
+///
+/// - The **end-to-end latency** of a reading is the time from its origin to the first end whose
+///   newest reading is as new as it or newer: when the stack first acted on what the sensor saw. A
+///   reading that a later one overtook, in a queue that dropped it or a task that read only the
+///   latest, is acted on with the later one, so its latency includes the wait for it.
+/// - The **data age** of an end is the time from the oldest reading behind it to the read: how old
+///   the oldest data the stack acted on was.
+///
+/// Readings no end has acted on when the run stops have no latency.
+///
+struct ChainStats
+{
+    std::string name;
+    std::vector<std::string> topics;
+
+    /// @brief Readings published on the first topic, and reads of the last one with readings behind
+    uint_t n_entered{0};
+    uint_t n_ends{0};
+
+    /// @brief The end-to-end latency of every reading acted on [s], in the order they were
+    std::vector<real_t> latencies;
+
+    /// @brief The data age of every end [s], in order
+    std::vector<real_t> ages;
+
+    real_t mean_latency() const;
+    real_t max_latency() const;
+    real_t mean_age() const;
+    real_t max_age() const;
+
+    ///
+    /// @brief The latency, or age, that a fraction p of them did not exceed, p in [0, 1], by the
+    /// nearest rank; 0 with none
+    ///
+    real_t latency_percentile(real_t p) const;
+    real_t age_percentile(real_t p) const;
+};
+
+///
+/// @ingroup bitsim_runtime
 /// @brief How busy a core was in a run
 ///
 struct CoreStats
@@ -201,6 +248,7 @@ struct StackReport
     std::vector<TaskStats> tasks;
     std::vector<CoreStats> cores;
     std::vector<TopicStats> topics;
+    std::vector<ChainStats> chains;
 
     ///
     /// @brief The statistics of a task, by name
@@ -219,6 +267,12 @@ struct StackReport
     /// @throws std::out_of_range for a topic no task used
     ///
     const TopicStats &topic(const std::string &name) const;
+
+    ///
+    /// @brief The statistics of a chain, by name
+    /// @throws std::out_of_range for a chain the simulation does not have
+    ///
+    const ChainStats &chain(const std::string &name) const;
 
     ///
     /// @brief The fraction of the duration the core was busy
@@ -256,7 +310,8 @@ struct StackReport
                       real_t step) const;
 
     ///
-    /// @brief A table of the tasks and cores, to print
+    /// @brief A table of the tasks and cores, and of the topics and chains if there are any, to
+    /// print
     ///
     std::string summary() const;
 };

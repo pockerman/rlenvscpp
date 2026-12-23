@@ -166,6 +166,9 @@ The examples build on each other; read them in order:
    two: what each crossing costs, and what it changes in what the tasks read.
 7. \ref bitsim_example_cpu_overload. A mapper shares the core: which deadlines are missed first,
    how priorities and the scheduling policy decide it, and what the robot feels.
+8. \ref bitsim_example_end_to_end_latency. A stack from stack files, and a chain of topics from
+   the IMU to the motors: how long a reading takes to reach them, and how old the data they act on
+   is, with the controller sampling, phased and woken by every pose.
 
 ## The robotics course {#bitsim_examples_course}
 

@@ -382,7 +382,7 @@ TEST_F(TestStackFile, AMisspeltKeyIsAnError)
     EXPECT_TRUE(contains(error, "perido")) << error;
 
     auto top = TWO_TASKS;
-    top["chains"] = json::array();
+    top["chain"] = json::array();
     EXPECT_THROW(StackSimulation::from_json(top, NO_CONTEXT, OPTIONS), std::invalid_argument);
 }
 

@@ -33,6 +33,9 @@ namespace runtime
 namespace
 {
 
+using impl::Chain;
+using impl::ChainMark;
+using impl::check_chain;
 using impl::check_core;
 using impl::check_cores;
 using impl::check_no_plant;
@@ -75,6 +78,10 @@ struct StackSimulation::Impl
 
     void check_not_started() const;
     void start();
+    void link_chains();
+    void link_chain(uint_t chain);
+    bool has_publisher(uint_t topic) const;
+    bool has_hop(uint_t from, uint_t to) const;
     void handle(const Event &event);
     void release(const Event &event);
     void release_job(uint_t task);
@@ -108,6 +115,8 @@ struct StackSimulation::Impl
     Task &task_at(uint_t index) { return element(tasks, index); }
     const Task &task_at(uint_t index) const { return element(tasks, index); }
     Topic &topic_at(uint_t index) { return element(topics, index); }
+    const Topic &topic_at(uint_t index) const { return element(topics, index); }
+    Chain &chain_at(uint_t index) { return element(chains, index); }
     TopicSubscriber &subscriber_at(uint_t index) { return element(subscribers, index); }
     TopicPublisher &publisher_at(uint_t index) { return element(publishers, index); }
 
@@ -124,6 +133,7 @@ struct StackSimulation::Impl
     std::vector<Topic> topics;
     std::vector<TopicSubscriber> subscribers;
     std::vector<TopicPublisher> publishers;
+    std::vector<Chain> chains;
     // the messages on their way, by number
     std::map<uint_t, MessageInTransit> in_transit;
     uint_t n_in_transit{0};
@@ -246,7 +256,28 @@ void StackSimulation::Impl::Context::publish_(uint_t publisher, std::shared_ptr<
     }
     // The outputs come from the oldest input read so far; with none, from this job
     const Time origin = job_->read_origin ? *job_->read_origin : sim_.now;
-    job_->held.emplace_back(publisher, std::move(data), now_, origin);
+    auto &held = job_->held.emplace_back(publisher, std::move(data), now_, origin);
+
+    // A chain starts with the message on its first topic; on the others the message carries the
+    // readings of the messages the job read on the topic before
+    for (const auto &link : sim_.topic_at(sim_.publisher_at(publisher).topic).chains)
+    {
+        if (link.position == 0)
+        {
+            held.chains.emplace_back(link.chain, 0, origin, origin);
+            continue;
+        }
+        const auto &reads = job_->chain_reads;
+        const auto before =
+            std::find_if(reads.begin(), reads.end(),
+                         [&](const ChainMark &mark) {
+                             return mark.chain == link.chain && mark.position == link.position - 1;
+                         });
+        if (before != reads.end())
+        {
+            held.chains.emplace_back(link.chain, link.position, before->oldest, before->newest);
+        }
+    }
 }
 
 void StackSimulation::Impl::Context::in_setup_(const std::string &what) const
@@ -288,6 +319,19 @@ auto StackSimulation::Impl::Context::read_(uint_t subscription, const StoredMess
     sim_.task_at(task_).stats.input_ages[stats.name].push_back(age);
     job_->read_origin =
         job_->read_origin ? std::min(*job_->read_origin, message.origin) : message.origin;
+    // On a chain's last topic the read is an end of the chain; on another, its readings pass on
+    for (const auto &mark : message.chains)
+    {
+        auto &chain = sim_.chain_at(mark.chain);
+        if (mark.position + 1 == chain.config.topics.size())
+        {
+            impl::reach_end(chain, mark, sim_.now);
+        }
+        else
+        {
+            impl::merge(job_->chain_reads, mark);
+        }
+    }
     return {message.data, message.stamp, to_seconds(message.origin), message.sequence};
 }
 
@@ -312,6 +356,7 @@ void StackSimulation::Impl::start()
             task_at(i).code->setup(context);
         }
     }
+    link_chains();
     for (uint_t i = 0; i < tasks.size(); ++i)
     {
         const auto &task = task_at(i);
@@ -324,6 +369,74 @@ void StackSimulation::Impl::start()
         const real_t first = std::ceil((clock.at(0) - task.config.offset) / task.config.period);
         push_periodic_release(i, static_cast<uint_t>(std::max(first, 0.0)));
     }
+}
+
+// Each chain's topics learn where they are on it, once the tasks have said what they use
+void StackSimulation::Impl::link_chains()
+{
+    for (uint_t i = 0; i < chains.size(); ++i)
+    {
+        link_chain(i);
+    }
+}
+
+void StackSimulation::Impl::link_chain(uint_t index)
+{
+    const auto &config = chain_at(index).config;
+    const auto fail = [&](const std::string &what)
+    { throw std::invalid_argument("StackSimulation: chain " + config.name + " " + what); };
+
+    std::vector<uint_t> path;
+    for (const auto &name : config.topics)
+    {
+        const auto topic = find_named(topics, name);
+        if (!topic)
+        {
+            fail("has a topic no task uses: " + name);
+        }
+        path.push_back(*topic);
+    }
+    if (!has_publisher(path.front()))
+    {
+        fail("has no task that publishes its first topic, " + config.topics.front());
+    }
+    for (uint_t k = 0; k + 1 < path.size(); ++k)
+    {
+        if (!has_hop(path[k], path[k + 1]))
+        {
+            fail("has no task that reads " + config.topics[k] + " and publishes " +
+                 config.topics[k + 1]);
+        }
+    }
+    if (topic_at(path.back()).subscribers.empty())
+    {
+        fail("has no task that reads its last topic, " + config.topics.back());
+    }
+    for (uint_t k = 0; k < path.size(); ++k)
+    {
+        topic_at(path[k]).chains.emplace_back(index, k);
+    }
+}
+
+bool StackSimulation::Impl::has_publisher(uint_t topic) const
+{
+    return std::any_of(publishers.begin(), publishers.end(),
+                       [&](const TopicPublisher &publisher) { return publisher.topic == topic; });
+}
+
+// Whether a task reads the topic from and publishes on the topic to
+bool StackSimulation::Impl::has_hop(uint_t from, uint_t to) const
+{
+    const auto &readers = topic_at(from).subscribers;
+    return std::any_of(
+        publishers.begin(), publishers.end(),
+        [&](const TopicPublisher &publisher)
+        {
+            return publisher.topic == to &&
+                   std::any_of(readers.begin(), readers.end(),
+                               [&](uint_t reader)
+                               { return element(subscribers, reader).task == publisher.task; });
+        });
 }
 
 // The release of period k, when the process's clock reads offset + k period
@@ -461,7 +574,15 @@ void StackSimulation::Impl::finish(const Event &event)
 void StackSimulation::Impl::publish(const Task &task, uint_t job, const PendingMessage &held)
 {
     auto &topic = topic_at(publisher_at(held.publisher).topic);
-    const StoredMessage message{held.data, held.stamp, held.origin, topic.stats.n_published++};
+    StoredMessage message{held.data, held.stamp, held.origin, topic.stats.n_published++};
+    message.chains = held.chains;
+    for (const auto &mark : held.chains)
+    {
+        if (mark.position == 0)
+        {
+            impl::enter(chain_at(mark.chain), mark.oldest);
+        }
+    }
     record(TraceEventType::PUBLISH, task, job, topic.config.name);
 
     const uint_t publisher_task = publisher_at(held.publisher).task;
@@ -876,6 +997,14 @@ StackSimulation &StackSimulation::add_topic(const TopicConfig &config)
     return *this;
 }
 
+StackSimulation &StackSimulation::add_chain(const ChainConfig &config)
+{
+    impl_->check_not_started();
+    check_chain(config, impl_->chains);
+    impl_->chains.emplace_back(config);
+    return *this;
+}
+
 void StackSimulation::run_until(real_t t)
 {
     const Time end = to_time(t);
@@ -949,6 +1078,10 @@ StackReport StackSimulation::report() const
     for (const auto &topic : impl_->topics)
     {
         report.topics.push_back(topic.stats);
+    }
+    for (const auto &chain : impl_->chains)
+    {
+        report.chains.push_back(chain.stats);
     }
     return report;
 }

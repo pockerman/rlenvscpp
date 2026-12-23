@@ -5,3 +5,5 @@ BITSIM_ADD_EXAMPLE(messages_and_clocks SMOKE_TEST)
 BITSIM_ADD_EXAMPLE(multi_rate_sensors REQUIRES CHRONO SMOKE_TEST)
 BITSIM_ADD_EXAMPLE(processes_and_messages REQUIRES CHRONO FILES processes_and_messages.json SMOKE_TEST)
 BITSIM_ADD_EXAMPLE(cpu_overload REQUIRES CHRONO FILES cpu_overload.json SMOKE_TEST)
+BITSIM_ADD_EXAMPLE(end_to_end_latency FILES end_to_end_latency.json end_to_end_latency_sampled.json
+	end_to_end_latency_aligned.json end_to_end_latency_triggered.json SMOKE_TEST)

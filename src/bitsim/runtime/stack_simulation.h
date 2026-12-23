@@ -3,6 +3,7 @@
 
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
+#include "bitsim/runtime/chain_config.h"
 #include "bitsim/runtime/core_config.h"
 #include "bitsim/runtime/plant_base.h"
 #include "bitsim/runtime/process_config.h"
@@ -67,6 +68,9 @@ struct StackSimulationOptions
 ///
 /// The simulation can be advanced in steps, with run_until(), and reported on at any point.
 ///
+/// Chains, add_chain(), follow sensor readings along a path of topics, to measure how long the
+/// stack takes to act on them.
+///
 /// A stack can be described in JSON, a stack file, and read with from_file() or from_json();
 /// stack_file.h says what each entry holds.
 ///
@@ -82,10 +86,10 @@ class StackSimulation
     StackSimulation &operator=(StackSimulation &&) noexcept;
 
     ///
-    /// @brief The stack a JSON object describes: its "cores", "processes", "topics" and "tasks",
-    /// in that order, as stack_file.h reads them; the "plant_step" if the context has a plant; and
-    /// "ideal": true to give every task no execution time, every topic no latency and no loss, and
-    /// every process a perfect clock
+    /// @brief The stack a JSON object describes: its "cores", "processes", "topics", "tasks" and
+    /// "chains", in that order, as stack_file.h reads them; the "plant_step" if the context has a
+    /// plant; and "ideal": true to give every task no execution time, every topic no latency and no
+    /// loss, and every process a perfect clock
     ///
     /// @details A task with a "type" gets its code from the TaskRegistry, with the context; one
     /// without only takes time. A key no entry takes is an error, so a misspelt one is not ignored.
@@ -147,6 +151,16 @@ class StackSimulation
     StackSimulation &add_task(const TaskConfig &config, std::shared_ptr<TaskBase> code = nullptr);
 
     ///
+    /// @brief Follow a chain of topics: StackReport::chains gives its end-to-end latency and data
+    /// age. Its topics are checked when the simulation starts, once the tasks have said what they
+    /// use
+    /// @throws std::invalid_argument for an empty or repeated name, fewer than two topics, or a
+    /// topic given twice
+    /// @throws std::logic_error once the simulation has started
+    ///
+    StackSimulation &add_chain(const ChainConfig &config);
+
+    ///
     /// @brief Simulate the robot too: step the plant by step seconds, so that before the events
     /// of a time are handled it has been advanced to the last step at or before that time
     /// @throws std::invalid_argument for no plant, a step that is not positive, or a plant set
@@ -157,8 +171,10 @@ class StackSimulation
 
     ///
     /// @brief Handle every event up to the true time t [s]; the first call sets up the tasks
-    /// @throws std::invalid_argument for a time before now(), or, from a task's setup(), for a
-    /// topic used with two types
+    /// @throws std::invalid_argument for a time before now(); from a task's setup(), for a topic
+    /// used with two types; or for a chain with a topic no task uses, no task that publishes its
+    /// first topic or reads its last, or two topics in a row that no task links, reading the one
+    /// and publishing the other
     /// @throws std::logic_error from a task that subscribes or advertises outside setup(), or
     /// reads or publishes outside run()
     ///
