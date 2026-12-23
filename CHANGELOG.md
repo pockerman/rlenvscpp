@@ -1,5 +1,12 @@
 # Changelog
 
+## [21.2.0](https://github.com/pockerman/bitsim/compare/v21.1.0...v21.2.0) (2026-12-23)
+
+
+### Features
+
+* **runtime:** chains with end-to-end latency and data age; a Gantt chart of the trace ([#427](https://github.com/pockerman/bitsim/issues/427)) ([0091f58](https://github.com/pockerman/bitsim/commit/0091f58caf70247d6e22bde3941f2cf7c82f4aa7))
+
 ## [21.1.0](https://github.com/pockerman/bitsim/compare/v21.0.0...v21.1.0) (2026-12-23)
 
 
