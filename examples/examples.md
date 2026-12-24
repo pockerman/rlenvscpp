@@ -169,6 +169,8 @@ The examples build on each other; read them in order:
 8. \ref bitsim_example_end_to_end_latency. A stack from stack files, and a chain of topics from
    the IMU to the motors: how long a reading takes to reach them, and how old the data they act on
    is, with the controller sampling, phased and woken by every pose.
+9. \ref bitsim_example_clock_sync. A camera on a computer of its own, whose clock is behind the
+   robot's and drifts: what it does to data paired by stamp, and NTP over topics to put it right.
 
 ## The robotics course {#bitsim_examples_course}
 

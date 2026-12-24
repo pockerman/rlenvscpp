@@ -23,7 +23,7 @@
 #include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/extern/nlohmann/json/json.hpp"
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/downward_camera.h"
 #include "bitsim/utils/io/print_utils.h"

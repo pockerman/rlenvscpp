@@ -1,0 +1,32 @@
+{
+  "cores": ["core0", "core1"],
+  "processes": [
+    {"name": "robot", "core": "core0", "policy": "FIFO", "priority": 80},
+    {"name": "camera", "core": "core1", "policy": "FIFO", "priority": 80,
+     "clock": {"offset": -0.012, "drift_ppm": -150.0}}
+  ],
+  "topics": [
+    {"name": "/imu", "depth": 20, "latency": {"same_process": 0.00002}},
+    {"name": "/image", "latency": {"other_core": 0.002}},
+    {"name": "/sync/request", "latency": {"other_core": 0.003}},
+    {"name": "/sync/response", "latency": {"other_core": 0.0005}}
+  ],
+  "tasks": [
+    {"name": "imu_driver", "process": "robot", "type": "driver", "publishes": "/imu",
+     "period": 0.005, "priority": 90, "execution": {"uniform": [0.00015, 0.00025]}},
+    {"name": "fusion", "process": "robot", "type": "fusion", "imu": "/imu", "image": "/image",
+     "buffer": 20, "triggers": ["/image"], "priority": 60,
+     "execution": {"uniform": [0.001, 0.002]}},
+    {"name": "camera_driver", "process": "camera", "type": "driver", "publishes": "/image",
+     "period": 0.0333333, "priority": 50, "execution": {"uniform": [0.002, 0.004]}},
+    {"name": "sync_server", "process": "robot", "type": "clock_sync_server",
+     "request": "/sync/request", "response": "/sync/response", "triggers": ["/sync/request"],
+     "priority": 70, "execution": {"constant": 0.00005}},
+    {"name": "sync_timer", "process": "camera", "type": "clock_sync_request",
+     "request": "/sync/request", "client": "camera", "period": 1.0, "priority": 70,
+     "execution": {"constant": 0.00005}},
+    {"name": "sync_client", "process": "camera", "type": "clock_sync_client",
+     "response": "/sync/response", "client": "camera", "correct_rate": true,
+     "triggers": ["/sync/response"], "priority": 70, "execution": {"constant": 0.00005}}
+  ]
+}

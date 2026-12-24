@@ -1,11 +1,11 @@
 #include "bitsim/runtime/stack_simulation.h"
+#include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/runtime/impl/stack_checks.h"
 #include "bitsim/runtime/impl/stack_events.h"
 #include "bitsim/runtime/impl/stack_messages.h"
 #include "bitsim/runtime/impl/stack_scheduling.h"
 #include "bitsim/runtime/impl/stack_time.h"
 #include "bitsim/runtime/impl/stack_topics.h"
-#include "bitsim/runtime/process_clock.h"
 
 #include <algorithm>
 #include <array>
@@ -86,6 +86,9 @@ struct StackSimulation::Impl
     void release(const Event &event);
     void release_job(uint_t task);
     void push_periodic_release(uint_t task, uint_t period);
+    Time periodic_release(uint_t task, uint_t period) const;
+    void correct_clock(uint_t process, const ClockCorrection &correction);
+    void move_releases(uint_t process);
     void check_deadline(const Event &event);
     void finish(const Event &event);
     void publish(const Task &task, uint_t job, const PendingMessage &held);
@@ -110,6 +113,7 @@ struct StackSimulation::Impl
     // these run for every event: they are checked in Debug builds only
     Core &core_at(uint_t index) { return element(cores, index); }
     Process &process_at(uint_t index) { return element(processes, index); }
+    const Process &process_at(uint_t index) const { return element(processes, index); }
     Thread &thread_at(uint_t index) { return element(threads, index); }
     const Thread &thread_at(uint_t index) const { return element(threads, index); }
     Task &task_at(uint_t index) { return element(tasks, index); }
@@ -171,6 +175,7 @@ class StackSimulation::Impl::Context final : public TaskContextBase
     uint_t job() const override { return job_ ? job_->number : 0; }
     real_t release_time() const override { return release_; }
     const std::string &task_name() const override { return sim_.task_at(task_).config.name; }
+    void correct_clock(const ClockCorrection &correction) override;
 
   protected:
     uint_t subscribe_(const std::string &topic, std::type_index type) override;
@@ -280,6 +285,12 @@ void StackSimulation::Impl::Context::publish_(uint_t publisher, std::shared_ptr<
     }
 }
 
+void StackSimulation::Impl::Context::correct_clock(const ClockCorrection &correction)
+{
+    in_run_("correct its clock");
+    job_->corrections.push_back(correction);
+}
+
 void StackSimulation::Impl::Context::in_setup_(const std::string &what) const
 {
     if (job_)
@@ -332,7 +343,8 @@ auto StackSimulation::Impl::Context::read_(uint_t subscription, const StoredMess
             impl::add_read_mark(job_->chain_reads, mark);
         }
     }
-    return {message.data, message.stamp, to_seconds(message.origin), message.sequence};
+    return {message.data, message.stamp, to_seconds(message.origin), message.sequence,
+            message.received};
 }
 
 void StackSimulation::Impl::record(TraceEventType type, const Task &task, uint_t job,
@@ -439,14 +451,52 @@ bool StackSimulation::Impl::has_hop(uint_t from, uint_t to) const
         });
 }
 
-// The release of period k, when the process's clock reads offset + k period
 void StackSimulation::Impl::push_periodic_release(uint_t index, uint_t k)
+{
+    auto &task = task_at(index);
+    task.next_period = k;
+    task.next_release = periodic_release(index, k);
+    events.push(task.next_release, EventKind::RELEASE, index, k);
+}
+
+// The release of period k, when the process's clock reads offset + k period, or now if it has
+// passed it
+Time StackSimulation::Impl::periodic_release(uint_t index, uint_t k) const
 {
     const auto &task = task_at(index);
     const auto &clock = process_at(task.process).clock;
     const Time time =
         to_time(clock.when(task.config.offset + static_cast<real_t>(k) * task.config.period));
-    events.push(std::max<Time>(time, now), EventKind::RELEASE, index, k);
+    return std::max<Time>(time, now);
+}
+
+// Correct a process's clock now, and release its periodic tasks by the corrected clock
+void StackSimulation::Impl::correct_clock(uint_t process, const ClockCorrection &correction)
+{
+    process_at(process).clock.correct(to_seconds(now), correction);
+    move_releases(process);
+}
+
+// The next release of each periodic task of the process, by the process's clock as it is now: the
+// first period the clock has not passed, and none the task was released for already
+void StackSimulation::Impl::move_releases(uint_t process)
+{
+    const auto clock_now = process_at(process).clock.at(to_seconds(now));
+    for (uint_t i = 0; i < tasks.size(); ++i)
+    {
+        const auto &task = task_at(i);
+        if (!task.periodic || task.process != process)
+        {
+            continue;
+        }
+        const auto first = std::ceil((clock_now - task.config.offset) / task.config.period);
+        const auto period = std::max(task.next_period, static_cast<uint_t>(std::max(first, 0.0)));
+        if (period == task.next_period && periodic_release(i, period) == task.next_release)
+        {
+            continue; // the release did not move: the event queued for it stands
+        }
+        push_periodic_release(i, period);
+    }
 }
 
 void StackSimulation::Impl::handle(const Event &event)
@@ -456,6 +506,11 @@ void StackSimulation::Impl::handle(const Event &event)
 
 void StackSimulation::Impl::release(const Event &event)
 {
+    const auto &task = task_at(event.index);
+    if (event.value != task.next_period || event.time != task.next_release)
+    {
+        return; // a correction of the clock moved the release
+    }
     release_job(event.index);
     push_periodic_release(event.index, event.value + 1);
 }
@@ -552,10 +607,14 @@ void StackSimulation::Impl::finish(const Event &event)
     ++task.stats.n_finished;
     task.stats.response_times.push_back(to_seconds(now - job.release));
     record(TraceEventType::FINISH, task, job.number);
-    // What the job published leaves now
+    // What the job published leaves now, and its corrections of the clock take effect
     for (const auto &held : job.held)
     {
         publish(task, job.number, held);
+    }
+    for (const auto &correction : job.corrections)
+    {
+        correct_clock(task.process, correction);
     }
 
     if (!thread.jobs.empty())
@@ -637,6 +696,7 @@ void StackSimulation::Impl::deliver(const Event &event)
         subscription.queue.pop_front();
     }
     subscription.queue.push_back(delivery.message);
+    subscription.queue.back().received = process_at(task.process).clock.at(to_seconds(now));
     ++topic.stats.n_delivered;
     topic.stats.latencies.push_back(to_seconds(now - delivery.published));
     record(TraceEventType::DELIVER, task, delivery.message.sequence, topic.config.name);
@@ -1082,6 +1142,11 @@ StackReport StackSimulation::report() const
     for (const auto &chain : impl_->chains)
     {
         report.chains.push_back(chain.stats);
+    }
+    for (const auto &process : impl_->processes)
+    {
+        report.processes.emplace_back(process.config.name,
+                                      impl_->cores.at(process.core).config.name, process.clock);
     }
     return report;
 }

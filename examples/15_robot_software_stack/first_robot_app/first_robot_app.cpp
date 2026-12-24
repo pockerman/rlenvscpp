@@ -27,7 +27,7 @@
 #include "bitsim/bitsim_types.h"
 #include "bitsim/maths/math_utils.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"

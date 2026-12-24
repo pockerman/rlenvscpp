@@ -26,7 +26,7 @@
 #include "bitsim/planning/occupancy_grid.h"
 #include "bitsim/planning/probability_grid.h"
 #include "bitsim/rigid_bodies/chrono_robots/diff_drive_robot.h"
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"
 #include "bitsim/sensors/lidar_sensor.h"

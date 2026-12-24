@@ -7,10 +7,10 @@
  */
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/runtime/core_config.h"
 #include "bitsim/runtime/impl/stack_messages.h"
 #include "bitsim/runtime/impl/stack_time.h"
-#include "bitsim/runtime/process_clock.h"
 #include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"
@@ -58,6 +58,8 @@ struct Job
     std::vector<ChainMark> chain_reads;
     // what it published, which leaves when it finishes
     std::vector<PendingMessage> held;
+    // the corrections it made to its process's clock, which take effect when it finishes
+    std::vector<ClockCorrection> corrections;
 };
 
 // A core, and the threads it schedules
@@ -130,6 +132,10 @@ struct Task
     bool periodic;
     // from a job's release; 0 for none
     Time deadline;
+    // the period of a periodic task's next release, and its true time; a RELEASE event for
+    // another is out of date, since a correction of the clock moved the release
+    uint_t next_period{0};
+    Time next_release{0};
     TaskStats stats;
 };
 

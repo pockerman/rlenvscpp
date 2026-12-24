@@ -2,7 +2,7 @@
 #define BITSIM_RUNTIME_PROCESS_CONFIG_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/process_clock.h"
+#include "bitsim/runtime/clock/process_clock.h"
 
 #include <string>
 

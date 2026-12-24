@@ -1,4 +1,4 @@
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 
 #include <algorithm>
 #include <cmath>

@@ -9,6 +9,7 @@
 #include <numeric>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace bitsim
 {
@@ -64,7 +65,81 @@ real_t percentile_of(std::vector<real_t> values, real_t p)
         std::ceil(std::clamp(p, 0.0, 1.0) * static_cast<real_t>(values.size())));
     return values[rank == 0 ? 0 : rank - 1];
 }
+// The summary's table of the topics; none without topics
+std::string topic_table(const std::vector<TopicStats> &topics)
+{
+    if (topics.empty())
+    {
+        return {};
+    }
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(3)
+         << "\ntopic                published  delivered  lost  dropped   latency [ms]: max"
+            "   age [ms]: mean     max\n";
+    for (const auto &stats : topics)
+    {
+        text << std::left << std::setw(20) << stats.name << std::right << std::setw(11)
+             << stats.n_published << std::setw(11) << stats.n_delivered << std::setw(6)
+             << stats.n_lost << std::setw(9) << stats.n_dropped << std::setw(21)
+             << 1000.0 * stats.max_latency() << std::setw(17) << 1000.0 * stats.mean_age() << ' '
+             << std::setw(7) << 1000.0 * stats.max_age() << '\n';
+    }
+    return text.str();
+}
+
+// The summary's table of the chains; none without chains
+std::string chain_table(const std::vector<ChainStats> &chains)
+{
+    if (chains.empty())
+    {
+        return {};
+    }
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(3)
+         << "\nchain                readings  ends   latency [ms]: mean     p95     max"
+            "   age [ms]: mean     p95     max\n";
+    for (const auto &stats : chains)
+    {
+        text << std::left << std::setw(20) << stats.name << std::right << std::setw(10)
+             << stats.n_entered << std::setw(6) << stats.n_ends << std::setw(20)
+             << 1000.0 * stats.mean_latency() << ' ' << std::setw(7)
+             << 1000.0 * stats.latency_percentile(SUMMARY_PERCENTILE) << ' ' << std::setw(7)
+             << 1000.0 * stats.max_latency() << std::setw(17) << 1000.0 * stats.mean_age() << ' '
+             << std::setw(7) << 1000.0 * stats.age_percentile(SUMMARY_PERCENTILE) << ' '
+             << std::setw(7) << 1000.0 * stats.max_age() << '\n';
+    }
+    return text.str();
+}
+
+// The summary's table of the processes' clocks at the end of the run; none if no clock was
+// corrected
+std::string clock_table(const std::vector<ProcessStats> &processes, real_t duration)
+{
+    const auto corrected =
+        std::any_of(processes.begin(), processes.end(),
+                    [](const ProcessStats &stats) { return !stats.clock.corrections().empty(); });
+    if (!corrected)
+    {
+        return {};
+    }
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(3)
+         << "\nprocess         corrections   drift [ppm]   error at the end [ms]\n";
+    for (const auto &stats : processes)
+    {
+        text << std::left << std::setw(15) << stats.name << std::right << std::setw(12)
+             << stats.clock.corrections().size() << std::setw(14) << stats.clock.drift_ppm()
+             << std::setw(24) << 1000.0 * (stats.clock.at(duration) - duration) << '\n';
+    }
+    return text.str();
+}
+
 } // namespace
+
+ProcessStats::ProcessStats(std::string name, std::string core, ProcessClock clock)
+    : name(std::move(name)), core(std::move(core)), clock(std::move(clock))
+{
+}
 
 real_t TaskStats::min_response() const { return min_of(response_times); }
 
@@ -124,6 +199,17 @@ const ChainStats &StackReport::chain(const std::string &name) const
     if (it == chains.end())
     {
         throw std::out_of_range("StackReport: no chain " + name);
+    }
+    return *it;
+}
+
+const ProcessStats &StackReport::process(const std::string &name) const
+{
+    const auto it = std::find_if(processes.begin(), processes.end(),
+                                 [&](const ProcessStats &stats) { return stats.name == name; });
+    if (it == processes.end())
+    {
+        throw std::out_of_range("StackReport: no process " + name);
     }
     return *it;
 }
@@ -325,37 +411,7 @@ std::string StackReport::summary() const
         text << std::left << std::setw(10) << stats.name << std::right << std::setw(9)
              << 100.0 * load(stats.name) << std::setw(18) << stats.n_context_switches << '\n';
     }
-    if (topics.empty())
-    {
-        return text.str();
-    }
-    text << "\ntopic                published  delivered  lost  dropped   latency [ms]: max"
-            "   age [ms]: mean     max\n";
-    for (const auto &stats : topics)
-    {
-        text << std::left << std::setw(20) << stats.name << std::right << std::setw(11)
-             << stats.n_published << std::setw(11) << stats.n_delivered << std::setw(6)
-             << stats.n_lost << std::setw(9) << stats.n_dropped << std::setprecision(3)
-             << std::setw(21) << 1000.0 * stats.max_latency() << std::setw(17)
-             << 1000.0 * stats.mean_age() << ' ' << std::setw(7) << 1000.0 * stats.max_age()
-             << '\n';
-    }
-    if (chains.empty())
-    {
-        return text.str();
-    }
-    text << "\nchain                readings  ends   latency [ms]: mean     p95     max"
-            "   age [ms]: mean     p95     max\n";
-    for (const auto &stats : chains)
-    {
-        text << std::left << std::setw(20) << stats.name << std::right << std::setw(10)
-             << stats.n_entered << std::setw(6) << stats.n_ends << std::setprecision(3)
-             << std::setw(20) << 1000.0 * stats.mean_latency() << ' ' << std::setw(7)
-             << 1000.0 * stats.latency_percentile(SUMMARY_PERCENTILE) << ' ' << std::setw(7)
-             << 1000.0 * stats.max_latency() << std::setw(17) << 1000.0 * stats.mean_age() << ' '
-             << std::setw(7) << 1000.0 * stats.age_percentile(SUMMARY_PERCENTILE) << ' '
-             << std::setw(7) << 1000.0 * stats.max_age() << '\n';
-    }
+    text << topic_table(topics) << chain_table(chains) << clock_table(processes, duration);
     return text.str();
 }
 

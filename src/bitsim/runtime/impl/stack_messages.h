@@ -39,6 +39,8 @@ struct StoredMessage
     Time origin;
     // the message's number on its topic
     uint_t sequence;
+    // the subscriber's clock when it arrived, set when it is delivered [s]
+    real_t received{0.0};
     // the readings behind it of each chain its topic is on
     std::vector<ChainMark> chains;
 };

@@ -2,6 +2,7 @@
 #define BITSIM_RUNTIME_STACK_REPORT_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/runtime/clock/process_clock.h"
 
 #include <filesystem>
 #include <map>
@@ -235,6 +236,23 @@ struct CoreStats
 
 ///
 /// @ingroup bitsim_runtime
+/// @brief A process in a run: its core, and its clock with the corrections made to it
+///
+/// @details The clock says what the process's clock showed at any time of the run, so
+/// `clock.at(t) - t` is its error at the true time t, and the difference of two processes' clocks
+/// at t is how far apart they were.
+///
+struct ProcessStats
+{
+    ProcessStats(std::string name, std::string core, ProcessClock clock);
+
+    std::string name;
+    std::string core;
+    ProcessClock clock;
+};
+
+///
+/// @ingroup bitsim_runtime
 /// @brief What a StackSimulation reports: the trace and the statistics of each task and core
 ///
 struct StackReport
@@ -249,6 +267,7 @@ struct StackReport
     std::vector<CoreStats> cores;
     std::vector<TopicStats> topics;
     std::vector<ChainStats> chains;
+    std::vector<ProcessStats> processes;
 
     ///
     /// @brief The statistics of a task, by name
@@ -273,6 +292,12 @@ struct StackReport
     /// @throws std::out_of_range for a chain the simulation does not have
     ///
     const ChainStats &chain(const std::string &name) const;
+
+    ///
+    /// @brief A process, by name
+    /// @throws std::out_of_range for a process the simulation does not have
+    ///
+    const ProcessStats &process(const std::string &name) const;
 
     ///
     /// @brief The fraction of the duration the core was busy
@@ -310,8 +335,8 @@ struct StackReport
                       real_t step) const;
 
     ///
-    /// @brief A table of the tasks and cores, and of the topics and chains if there are any, to
-    /// print
+    /// @brief A table of the tasks and cores, of the topics and chains if there are any, and of
+    /// the processes' clocks if one was corrected, to print
     ///
     std::string summary() const;
 };
