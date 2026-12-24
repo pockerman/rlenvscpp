@@ -1,6 +1,6 @@
 #include "bitsim/bitsim_config.h"
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/robot_app.h"
 #include "bitsim/runtime/runner.h"

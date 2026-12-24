@@ -2,7 +2,7 @@
 #define BITSIM_RUNTIME_RUNNER_H
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/clock.h"
+#include "bitsim/runtime/clock/clock.h"
 #include "bitsim/runtime/robot_app.h"
 
 #include <algorithm>
