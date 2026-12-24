@@ -77,8 +77,8 @@ using bitsim::runtime::StackSimulationOptions;
 using navigation_stack::AppConfig;
 using navigation_stack::BoxWorld;
 using navigation_stack::ExampleConfig;
-using navigation_stack::LidarMount;
 using navigation_stack::NavigationApp;
+using navigation_stack::Point;
 using navigation_stack::Pose;
 using navigation_stack::ProbabilityGrid;
 using navigation_stack::RunConfig;
@@ -99,7 +99,7 @@ struct World
     // Where the robot really is: the centre of its axle, and its heading
     Pose truth() const;
     // Where its lidar sits, relative to the centre of the axle
-    LidarMount lidar_mount() const;
+    Point lidar_mount() const;
 
     chrono::ChSystemNSC system;
     std::shared_ptr<CHRONO_DiffDriveRobot> robot{std::make_shared<CHRONO_DiffDriveRobot>()};
@@ -129,7 +129,7 @@ Pose World::truth() const
     return Pose{axle.x(), axle.y(), robot->heading()};
 }
 
-LidarMount World::lidar_mount() const
+Point World::lidar_mount() const
 {
     const auto &mount = robot->get_lidar()->lidar_backend()->position();
     const auto lidar = robot->get_chassis()->GetFrameRefToAbs().TransformPointLocalToParent(
@@ -180,7 +180,7 @@ real_t map_right(const ProbabilityGrid &map, const BoxWorld &warehouse, real_t c
             }
             const auto p = map.to_world(c);
             ++n_occupied;
-            n_right += warehouse.is_free(BoxWorld::Point{p[0], p[1]}, 1.5 * cell) ? 0 : 1;
+            n_right += warehouse.is_free(p, 1.5 * cell) ? 0 : 1;
         }
     }
     return n_occupied == 0 ? 0.0 : static_cast<real_t>(n_right) / static_cast<real_t>(n_occupied);

@@ -3,6 +3,7 @@
 // "diff_drive_app_step"; and SensorBase::set_values(). The expected times are worked out by hand
 // in the comments. The clocks are perfect, so a stamp and a receive time are true times.
 
+#include "bitsim/bitsim_consts.h"
 #include "bitsim/bitsim_types.h"
 #include "bitsim/runtime/diff_drive_app_tasks.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
@@ -23,8 +24,8 @@ namespace
 {
 
 using bitsim::real_t;
+using bitsim::consts::TOLERANCE;
 using bitsim::uint_t;
-using bitsim::runtime::AppSensorTopic;
 using bitsim::runtime::AppStepTopics;
 using bitsim::runtime::DiffDriveApp;
 using bitsim::runtime::DiffDriveAppTasks;
@@ -38,7 +39,6 @@ using json = nlohmann::json;
 using Pose = DiffDriveInterfaceBase::Pose;
 
 const auto OPTIONS = StackSimulationOptions{};
-const auto TOLERANCE = 1.0e-12;
 
 // A sensor whose reading is how many times it has been read; it counts apart from its values, as a
 // real sensor reads its backend, so that set_values() does not change the count
@@ -74,7 +74,7 @@ class CountingSensor final : public SensorBase
 class FakeRobot final : public DiffDriveInterfaceBase
 {
   public:
-    FakeRobot();
+    explicit FakeRobot(const std::vector<std::string> &sensor_names);
 
     SensorManager &sensors() override { return sensors_; }
     void set_velocity(real_t v, real_t omega) override;
@@ -90,9 +90,9 @@ class FakeRobot final : public DiffDriveInterfaceBase
     Pose pose_;
 };
 
-FakeRobot::FakeRobot()
+FakeRobot::FakeRobot(const std::vector<std::string> &sensor_names)
 {
-    for (const auto *name : {"A", "B"})
+    for (const auto &name : sensor_names)
     {
         sensors_.add(std::make_shared<CountingSensor>(name));
     }
@@ -167,12 +167,15 @@ class EagerApp final : public DiffDriveApp
     void step(real_t, DiffDriveInterfaceBase &) override {}
 };
 
+// The sensors of the robot of a Fixture
+const auto SENSORS = std::vector<std::string>{"A", "B"};
+
 // The robot, the application and the context of a stack
 struct Fixture
 {
     explicit Fixture(real_t period = 0.02, real_t distance = 1.0);
 
-    std::shared_ptr<FakeRobot> robot{std::make_shared<FakeRobot>()};
+    std::shared_ptr<FakeRobot> robot{std::make_shared<FakeRobot>(SENSORS)};
     std::shared_ptr<RecordingApp> app;
     StackContext context;
 };
@@ -194,7 +197,7 @@ const auto LATE_READINGS = json::parse(R"({
     {"name": "driver", "process": "p0", "type": "sensor", "sensor": "A", "publishes": "/a",
      "period": 0.01, "priority": 60},
     {"name": "app_sensors", "process": "p0", "type": "diff_drive_app_sensors", "app": "app",
-     "sensors": {"/a": "A"}, "triggers": ["/a"], "priority": 50}
+     "subscribes": ["/a"], "triggers": ["/a"], "priority": 50}
   ]
 })");
 
@@ -211,7 +214,7 @@ const auto TWO_SENSORS = json::parse(R"({
     {"name": "driver_b", "process": "p0", "type": "sensor", "sensor": "B", "publishes": "/b",
      "period": 0.01, "priority": 60},
     {"name": "app_sensors", "process": "p0", "type": "diff_drive_app_sensors", "app": "app",
-     "sensors": {"/a": "A", "/b": "B"}, "triggers": ["/a"], "priority": 50}
+     "subscribes": ["/a", "/b"], "triggers": ["/a"], "priority": 50}
   ]
 })");
 
@@ -284,9 +287,9 @@ TEST(TestAppTasks, EachSensorTaskTakesItsOwnTopics)
     // reading, and A's, released at 0.002, takes A's
     Fixture fixture;
     auto stack = TWO_SENSORS;
-    stack["tasks"][2]["sensors"] = json{{"/a", "A"}};
+    stack["tasks"][2]["subscribes"] = json{"/a"};
     stack["tasks"].push_back(json::parse(R"({"name": "app_b", "process": "p0",
-      "type": "diff_drive_app_sensors", "app": "app", "sensors": {"/b": "B"}, "triggers": ["/b"],
+      "type": "diff_drive_app_sensors", "app": "app", "subscribes": ["/b"], "triggers": ["/b"],
       "priority": 50})"));
     auto sim = StackSimulation::from_json(stack, fixture.context, OPTIONS);
     sim.run(0.005);
@@ -296,6 +299,16 @@ TEST(TestAppTasks, EachSensorTaskTakesItsOwnTopics)
     EXPECT_EQ(readings[0].sensor, "B");
     EXPECT_NEAR(readings[0].stamp, 0.0, TOLERANCE);
     EXPECT_EQ(readings[1].sensor, "A");
+}
+
+TEST(TestAppTasks, AReadingOfASensorTheRobotDoesNotHaveIsAnError)
+{
+    // The driver reads A of the stack's robot; the application's robot has no A
+    Fixture fixture;
+    fixture.context.apps["app"] = std::make_shared<DiffDriveAppTasks>(
+        fixture.app, std::make_shared<FakeRobot>(std::vector<std::string>{"B"}));
+    auto sim = StackSimulation::from_json(LATE_READINGS, fixture.context, OPTIONS);
+    EXPECT_THROW(sim.run(0.02), std::logic_error);
 }
 
 TEST(TestAppTasks, StepSeesTheOdometryThatArrivedAndCommandsOverTheTopic)
@@ -350,14 +363,14 @@ TEST(TestAppTasks, RejectsWhatCannotBe)
 
     DiffDriveAppTasks tasks(fixture.app, fixture.robot);
     EXPECT_THROW(tasks.sensor_task({}), std::invalid_argument);
-    EXPECT_THROW(tasks.sensor_task({{"/a", "C"}}), std::invalid_argument);
-    EXPECT_THROW(tasks.sensor_task({{"/a", "A"}, {"/a", "B"}}), std::invalid_argument);
+    EXPECT_THROW(tasks.sensor_task({""}), std::invalid_argument);
+    EXPECT_THROW(tasks.sensor_task({"/a", "/a"}), std::invalid_argument);
     EXPECT_THROW(tasks.step_task({"", "/cmd"}), std::invalid_argument);
-    tasks.sensor_task({{"/a", "A"}});
+    tasks.sensor_task({"/a"});
     tasks.step_task({"/odom", "/cmd"});
     // A second sensor task takes topics of its own
-    EXPECT_THROW(tasks.sensor_task({{"/a", "B"}}), std::invalid_argument);
-    tasks.sensor_task({{"/b", "B"}});
+    EXPECT_THROW(tasks.sensor_task({"/a"}), std::invalid_argument);
+    tasks.sensor_task({"/b"});
     EXPECT_THROW(tasks.step_task({"/odom", "/cmd"}), std::logic_error);
 }
 

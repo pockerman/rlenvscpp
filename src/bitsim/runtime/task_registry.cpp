@@ -1,4 +1,5 @@
 #include "bitsim/runtime/task_registry.h"
+#include "bitsim/bitsim_consts.h"
 #include "bitsim/runtime/clock/tasks/clock_sync_client_task.h"
 #include "bitsim/runtime/clock/tasks/clock_sync_request_task.h"
 #include "bitsim/runtime/clock/tasks/clock_sync_server_task.h"
@@ -96,9 +97,6 @@ std::shared_ptr<TaskBase> build_clock_sync_server(const json &task, const StackC
                                                  task.at("response").get<std::string>());
 }
 
-// The tolerance on a step task's period, against the application's control period [s]
-const auto PERIOD_TOLERANCE = 1.0e-9;
-
 DiffDriveAppTasks &app_of(const json &task, const StackContext &context)
 {
     const auto name = task.at("app").get<std::string>();
@@ -113,7 +111,7 @@ DiffDriveAppTasks &app_of(const json &task, const StackContext &context)
 void check_step_period(const json &task, const DiffDriveAppTasks &app)
 {
     const auto period = utils::io::get_optional<real_t>(task, "period").value_or(0.0);
-    if (std::abs(period - app.app().control_period()) > PERIOD_TOLERANCE)
+    if (std::abs(period - app.app().control_period()) > consts::TOLERANCE)
     {
         throw std::invalid_argument("TaskRegistry: the step task of " + task.at("app").dump() +
                                     " needs the application's control period, " +
@@ -123,12 +121,7 @@ void check_step_period(const json &task, const DiffDriveAppTasks &app)
 
 std::shared_ptr<TaskBase> build_app_sensors(const json &task, const StackContext &context)
 {
-    std::vector<AppSensorTopic> topics;
-    for (const auto &[topic, sensor] : task.at("sensors").items())
-    {
-        topics.push_back({topic, sensor.get<std::string>()});
-    }
-    return app_of(task, context).sensor_task(topics);
+    return app_of(task, context).sensor_task(task.at("subscribes").get<std::vector<std::string>>());
 }
 
 std::shared_ptr<TaskBase> build_app_step(const json &task, const StackContext &context)
@@ -149,7 +142,7 @@ std::unordered_map<std::string, TaskRegistry::TaskType> &types()
         {"clock_sync_request", {build_clock_sync_request, {"request", "client"}}},
         {"clock_sync_client", {build_clock_sync_client, {"response", "client", "correct_rate"}}},
         {"clock_sync_server", {build_clock_sync_server, {"request", "response"}}},
-        {"diff_drive_app_sensors", {build_app_sensors, {"app", "sensors"}}},
+        {"diff_drive_app_sensors", {build_app_sensors, {"app", "subscribes"}}},
         {"diff_drive_app_step", {build_app_step, {"app", "odometry", "command"}}}};
     return registered;
 }

@@ -69,6 +69,16 @@ inline const real_t PI = std::numbers::pi;
 inline const real_t G = 9.81;
 } // namespace maths
 
+namespace physical
+{
+
+///
+/// @brief The density of a body whose material is not given, that of water [kg/m^3]
+///
+inline const real_t DEFAULT_MATERIAL_DENSITY = 1000.0;
+
+} // namespace physical
+
 } // namespace consts
 
 } // namespace bitsim

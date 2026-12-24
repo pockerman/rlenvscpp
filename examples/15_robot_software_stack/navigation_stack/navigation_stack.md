@@ -66,9 +66,9 @@ and each stack file places the application's tasks like any other:
 {"name": "app_step", "process": "app", "type": "diff_drive_app_step", "app": "navigation",
  "odometry": "/odom", "command": "/cmd_vel", "period": 0.05, "execution": {"constant": 0.002}},
 {"name": "app_imu", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation",
- "sensors": {"/imu": "IMU"}, "triggers": ["/imu"], "execution": {"constant": 0.0001}},
+ "subscribes": ["/imu"], "triggers": ["/imu"], "execution": {"constant": 0.0001}},
 {"name": "app_scan", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation",
- "sensors": {"/scan": "Lidar"}, "triggers": ["/scan"], "execution": {"constant": 0.012}}
+ "subscribes": ["/scan"], "triggers": ["/scan"], "execution": {"constant": 0.012}}
 ```
 
 The step task's period must be the application's control period. The scan and the IMU have sensor

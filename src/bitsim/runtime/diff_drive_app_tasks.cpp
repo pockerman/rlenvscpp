@@ -94,8 +94,7 @@ class InJob
 };
 
 // taken: the topics of the sensor tasks made already
-void check_topics(const std::vector<AppSensorTopic> &topics, const std::set<std::string> &taken,
-                  sensors::SensorManager &sensors)
+void check_topics(const std::vector<std::string> &topics, const std::set<std::string> &taken)
 {
     if (topics.empty())
     {
@@ -104,16 +103,11 @@ void check_topics(const std::vector<AppSensorTopic> &topics, const std::set<std:
     auto seen = taken;
     for (const auto &topic : topics)
     {
-        if (topic.topic.empty() || !seen.insert(topic.topic).second)
+        if (topic.empty() || !seen.insert(topic).second)
         {
             throw std::invalid_argument("DiffDriveAppTasks: a sensor topic is empty, or given "
                                         "twice: '" +
-                                        topic.topic + "'");
-        }
-        if (!sensors.get(topic.sensor))
-        {
-            throw std::invalid_argument("DiffDriveAppTasks: the robot has no sensor '" +
-                                        topic.sensor + "' for " + topic.topic);
+                                        topic + "'");
         }
     }
 }
@@ -168,33 +162,44 @@ struct Arrival
 class AppSensorTask final : public TaskBase
 {
   public:
-    AppSensorTask(std::shared_ptr<DiffDriveAppState> state, std::vector<AppSensorTopic> topics);
+    AppSensorTask(std::shared_ptr<DiffDriveAppState> state, std::vector<std::string> topics);
 
     void setup(TaskContextBase &context) override;
     void run(TaskContextBase &context) override;
 
   private:
+    // The robot's sensor that a reading on a topic names
+    std::shared_ptr<sensors::SensorBase> sensor_of(const sensors::SensorReading &reading,
+                                                   const std::string &topic) const;
+
     std::shared_ptr<DiffDriveAppState> state_;
-    std::vector<AppSensorTopic> topics_;
-    std::vector<std::shared_ptr<sensors::SensorBase>> sensors_;
+    std::vector<std::string> topics_;
     std::vector<Subscription<sensors::SensorReading>> readings_;
 };
 
 AppSensorTask::AppSensorTask(std::shared_ptr<DiffDriveAppState> state,
-                             std::vector<AppSensorTopic> topics)
+                             std::vector<std::string> topics)
     : state_(std::move(state)), topics_(std::move(topics))
 {
-    for (const auto &topic : topics_)
+}
+
+std::shared_ptr<sensors::SensorBase> AppSensorTask::sensor_of(const sensors::SensorReading &reading,
+                                                              const std::string &topic) const
+{
+    auto sensor = state_->robot.sensors().get(reading.sensor);
+    if (!sensor)
     {
-        sensors_.push_back(state_->robot.sensors().get(topic.sensor));
+        throw std::logic_error("DiffDriveAppTasks: a reading on " + topic + " is of the sensor '" +
+                               reading.sensor + "', which the robot does not have");
     }
+    return sensor;
 }
 
 void AppSensorTask::setup(TaskContextBase &context)
 {
     for (const auto &topic : topics_)
     {
-        readings_.push_back(context.subscribe<sensors::SensorReading>(topic.topic));
+        readings_.push_back(context.subscribe<sensors::SensorReading>(topic));
     }
 }
 
@@ -205,7 +210,8 @@ void AppSensorTask::run(TaskContextBase &context)
     {
         for (auto &message : context.take(readings_[i]))
         {
-            arrivals.push_back({std::move(message), sensors_[i]});
+            auto sensor = sensor_of(message.value(), topics_[i]);
+            arrivals.push_back({std::move(message), std::move(sensor)});
         }
     }
     std::stable_sort(arrivals.begin(), arrivals.end(),
@@ -272,15 +278,10 @@ DiffDriveAppTasks::DiffDriveAppTasks(std::shared_ptr<DiffDriveApp> app,
     state_ = std::make_shared<DiffDriveAppState>(std::move(app), std::move(robot));
 }
 
-DiffDriveAppTasks::~DiffDriveAppTasks() = default;
-
-std::shared_ptr<TaskBase> DiffDriveAppTasks::sensor_task(const std::vector<AppSensorTopic> &topics)
+std::shared_ptr<TaskBase> DiffDriveAppTasks::sensor_task(const std::vector<std::string> &topics)
 {
-    check_topics(topics, state_->sensor_topics, state_->robot.sensors());
-    for (const auto &topic : topics)
-    {
-        state_->sensor_topics.insert(topic.topic);
-    }
+    check_topics(topics, state_->sensor_topics);
+    state_->sensor_topics.insert(topics.begin(), topics.end());
     return std::make_shared<AppSensorTask>(state_, topics);
 }
 

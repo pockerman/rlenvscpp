@@ -60,13 +60,6 @@ const auto WALL_THICKNESS = 0.2;
 // application never corrects with one: a small track, out of the way
 const auto UNUSED_TRACK = bitsim::trajectory::RoundedRectangle(0.5, 0.25, 0.1);
 
-// Where the lidar sits: ahead of and to the left of the centre of the axle [m]
-struct LidarMount
-{
-    real_t x{0.0};
-    real_t y{0.0};
-};
-
 // When the robot reached a goal, by the application's clock [s]
 struct GoalReached
 {
@@ -103,7 +96,7 @@ class NavigationApp final : public bitsim::runtime::DiffDriveApp
 {
   public:
     // start: where the robot is at the start, which the EKF starts from
-    NavigationApp(const AppConfig &config, const BoxWorld &world, const LidarMount &mount,
+    NavigationApp(const AppConfig &config, const BoxWorld &world, const Point &mount,
                   const Pose &start);
 
     real_t control_period() const override { return config_.control_period; }
@@ -139,7 +132,8 @@ class NavigationApp final : public bitsim::runtime::DiffDriveApp
     static const std::map<Mission, Handler> &handlers();
 
     AppConfig config_;
-    LidarMount mount_;
+    // Where the lidar sits: ahead of and to the left of the centre of the axle [m]
+    Point mount_;
     OccupancyGrid grid_;
     DiffDriveEKF ekf_;
     ProbabilityGrid map_;
@@ -162,7 +156,7 @@ class NavigationApp final : public bitsim::runtime::DiffDriveApp
 };
 
 inline NavigationApp::NavigationApp(const AppConfig &config, const BoxWorld &world,
-                                    const LidarMount &mount, const Pose &start)
+                                    const Point &mount, const Pose &start)
     : config_(config), mount_(mount),
       grid_(world.occupancy_grid(config.plan_cell, config.clearance)),
       ekf_(ekf_map(world), {start.x, start.y, start.yaw}, {}), map_(empty_map(world, config))
@@ -298,9 +292,9 @@ inline void NavigationApp::take_scan()
     {
         if (backend.is_valid(ranges[i]))
         {
-            ekf_.update_range(
-                {mount_.x, mount_.y, bearings[i], 0.0, 1, backend.min_range(), backend.max_range()},
-                ranges[i]);
+            ekf_.update_range({mount_.x(), mount_.y(), bearings[i], 0.0, 1, backend.min_range(),
+                               backend.max_range()},
+                              ranges[i]);
         }
     }
 
@@ -318,9 +312,9 @@ inline void NavigationApp::take_scan()
     const auto pose = ekf_.pose();
     const auto c = std::cos(pose.yaw);
     const auto s = std::sin(pose.yaw);
-    map_.integrate_scan(
-        {pose.x + c * mount_.x - s * mount_.y, pose.y + s * mount_.x + c * mount_.y, pose.yaw},
-        valid_bearings, valid_ranges, backend.max_range());
+    map_.integrate_scan({pose.x + c * mount_.x() - s * mount_.y(),
+                         pose.y + s * mount_.x() + c * mount_.y(), pose.yaw},
+                        valid_bearings, valid_ranges, backend.max_range());
     ++n_scans_;
 }
 

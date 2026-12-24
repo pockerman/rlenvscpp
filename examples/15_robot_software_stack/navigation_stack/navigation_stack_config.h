@@ -6,9 +6,9 @@
 // parameters, and the runs, each with its stack file. Every value is checked as it is read.
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/geometry/geom_point.h"
 #include "bitsim/utils/io/json_file_reader.h"
 
-#include <array>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -23,7 +23,7 @@ using bitsim::utils::io::JSONFileReader;
 using json = nlohmann::json;
 
 // A point of the floor [m]
-using Point = std::array<real_t, 2>;
+using Point = bitsim::geometry::GeomPoint<2>;
 
 inline real_t positive(const json &object, const std::string &key)
 {

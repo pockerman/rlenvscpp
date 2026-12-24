@@ -18,8 +18,8 @@
     {"name": "odometry", "process": "drivers", "type": "diff_drive_odometry", "publishes": "/odom", "period": 0.02, "priority": 85, "execution": {"constant": 0.0002}},
     {"name": "lidar_driver", "process": "drivers", "type": "sensor", "sensor": "Lidar", "publishes": "/scan", "period": 0.1, "priority": 80, "execution": {"constant": 0.002}},
     {"name": "app_step", "process": "app", "type": "diff_drive_app_step", "app": "navigation", "odometry": "/odom", "command": "/cmd_vel", "period": 0.05, "execution": {"constant": 0.002}},
-    {"name": "app_imu", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation", "sensors": {"/imu": "IMU"}, "triggers": ["/imu"], "execution": {"constant": 0.0001}},
-    {"name": "app_scan", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation", "sensors": {"/scan": "Lidar"}, "triggers": ["/scan"], "execution": {"constant": 0.012}}
+    {"name": "app_imu", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation", "subscribes": ["/imu"], "triggers": ["/imu"], "execution": {"constant": 0.0001}},
+    {"name": "app_scan", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation", "subscribes": ["/scan"], "triggers": ["/scan"], "execution": {"constant": 0.012}}
   ],
   "chains": [
     {"name": "odom_to_cmd", "topics": ["/odom", "/cmd_vel"]}

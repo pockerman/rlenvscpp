@@ -36,7 +36,7 @@ namespace runtime
 /// | "clock_sync_request" | "request", a topic; "client", the name of the client the answers go to | ClockSyncRequestTask |
 /// | "clock_sync_client" | "response", a topic; "client", its name; "correct_rate", true or false, false if left out | ClockSyncClientTask |
 /// | "clock_sync_server" | "request" and "response", topics | ClockSyncServerTask |
-/// | "diff_drive_app_sensors" | "app", the name of an application of the context, StackContext::apps; "sensors", an object from each topic to the sensor it carries | DiffDriveAppTasks::sensor_task() |
+/// | "diff_drive_app_sensors" | "app", the name of an application of the context, StackContext::apps; "subscribes", the topics of SensorTask readings, each naming its sensor | DiffDriveAppTasks::sensor_task() |
 /// | "diff_drive_app_step" | "app", as above; "odometry" and "command", topics; the task's "period" must be the application's control period | DiffDriveAppTasks::step_task() |
 ///
 /// The differential drive types need the context's robot to be a DiffDriveInterfaceBase, and the

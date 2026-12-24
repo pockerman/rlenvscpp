@@ -1,4 +1,5 @@
 #include "bitsim/worlds/chrono_box_world.h"
+#include "bitsim/bitsim_consts.h"
 
 #ifdef BITSIM_CHRONO
 
@@ -16,9 +17,6 @@ namespace worlds
 namespace
 {
 
-// The density of the boxes; they are fixed, so it matters only to Chrono's checks [kg/m^3]
-const auto BOX_DENSITY = 1000.0;
-
 void check_box_world_config(const ChronoBoxWorldConfig &config)
 {
     if (!(config.height > 0.0) || !(config.thickness > 0.0))
@@ -33,7 +31,8 @@ void add_box(chrono::ChSystemNSC &system, const BoxWorld::Box &box, real_t heigh
              const chrono::ChColor &colour)
 {
     auto body = chrono_types::make_shared<chrono::ChBodyEasyBox>(
-        box.x1 - box.x0, box.y1 - box.y0, height, BOX_DENSITY, true, true, material);
+        box.x1 - box.x0, box.y1 - box.y0, height, consts::physical::DEFAULT_MATERIAL_DENSITY, true,
+        true, material);
     body->SetPos(
         chrono::ChVector3d(0.5 * (box.x0 + box.x1), 0.5 * (box.y0 + box.y1), 0.5 * height));
     body->SetFixed(true);
