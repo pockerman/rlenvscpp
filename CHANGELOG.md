@@ -1,5 +1,16 @@
 # Changelog
 
+## [22.0.0](https://github.com/pockerman/bitsim/compare/v21.2.0...v22.0.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **runtime:** clock correction, and NTP style synchronisation over topics ([#429](https://github.com/pockerman/bitsim/issues/429))
+
+### Features
+
+* **runtime:** clock correction, and NTP style synchronisation over topics ([#429](https://github.com/pockerman/bitsim/issues/429)) ([eb36221](https://github.com/pockerman/bitsim/commit/eb36221892b9deb9df61d2c639b2809e8dc17c85))
+
 ## [21.2.0](https://github.com/pockerman/bitsim/compare/v21.1.0...v21.2.0) (2026-12-23)
 
 
