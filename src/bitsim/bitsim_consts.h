@@ -26,6 +26,12 @@ inline const std::string INVALID_STR = std::string("INVALID");
 inline const real_t TOLERANCE = 1.0e-8;
 
 ///
+/// @brief One part per million: a clock's drift, given in parts per million, times PPM is the
+/// fraction by which it runs fast
+///
+inline const real_t PPM = 1.0e-6;
+
+///
 /// @brief The directory that holds the robot, sensor and world definitions
 ///
 /// It is, in this order of preference:

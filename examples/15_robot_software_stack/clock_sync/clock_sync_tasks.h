@@ -48,8 +48,8 @@ class DriverTask final : public TaskBase
     bitsim::runtime::Publisher<uint_t> out_;
 };
 
-// What the fusion did with the images
-struct Pairing
+// How well the fusion paired the images with the IMU readings taken at the same time
+struct PairingStats
 {
     // the true time of the IMU reading taken less that of the image, for each image [s]
     std::vector<real_t> errors;
@@ -68,7 +68,7 @@ class FusionTask final : public TaskBase
     void setup(TaskContextBase &context) override;
     void run(TaskContextBase &context) override;
 
-    const Pairing &pairing() const noexcept { return pairing_; }
+    const PairingStats &pairing_stats() const noexcept { return pairing_stats_; }
 
   private:
     void pair(const Message<uint_t> &image);
@@ -79,7 +79,7 @@ class FusionTask final : public TaskBase
     bitsim::runtime::Subscription<uint_t> imu_;
     bitsim::runtime::Subscription<uint_t> image_;
     std::deque<Message<uint_t>> readings_;
-    Pairing pairing_;
+    PairingStats pairing_stats_;
 };
 
 inline FusionTask::FusionTask(std::string imu, std::string image, uint_t buffer)
@@ -126,8 +126,8 @@ inline void FusionTask::pair(const Message<uint_t> &image)
     // What the fusion can see, the stamps; and what it should have taken, by the true times
     const auto taken = nearest([](const Message<uint_t> &m) { return m.stamp; });
     const auto right = nearest([](const Message<uint_t> &m) { return m.origin; });
-    pairing_.errors.push_back(taken.origin - image.origin);
-    pairing_.n_right += taken.sequence == right.sequence ? 1 : 0;
+    pairing_stats_.errors.push_back(taken.origin - image.origin);
+    pairing_stats_.n_right += taken.sequence == right.sequence ? 1 : 0;
 }
 
 // The task types "driver", with its key "publishes", and "fusion", with "imu", "image" and

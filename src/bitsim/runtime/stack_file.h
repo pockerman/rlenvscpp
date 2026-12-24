@@ -53,8 +53,8 @@
 
 #include "bitsim/extern/nlohmann/json/json.hpp"
 #include "bitsim/runtime/chain_config.h"
+#include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/runtime/core_config.h"
-#include "bitsim/runtime/process_clock.h"
 #include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/task_config.h"
 #include "bitsim/runtime/topic_config.h"

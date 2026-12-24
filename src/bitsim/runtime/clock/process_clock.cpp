@@ -1,4 +1,5 @@
-#include "bitsim/runtime/process_clock.h"
+#include "bitsim/runtime/clock/process_clock.h"
+#include "bitsim/bitsim_consts.h"
 
 #include <algorithm>
 #include <iterator>
@@ -9,11 +10,7 @@ namespace bitsim
 namespace runtime
 {
 
-namespace
-{
-// Parts in a part per million
-constexpr real_t PPM = 1.0e-6;
-} // namespace
+using consts::PPM;
 
 ProcessClock::ProcessClock(const ClockConfig &config)
     : pieces_{{0.0, config.offset, 1.0 + PPM * config.drift_ppm}}, jitter_(config.jitter)

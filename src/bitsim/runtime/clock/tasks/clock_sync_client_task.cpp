@@ -1,7 +1,8 @@
-#include "bitsim/runtime/clock_sync_tasks.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_client_task.h"
+#include "bitsim/bitsim_consts.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_checks.h"
 
 #include <algorithm>
-#include <stdexcept>
 #include <utility>
 
 namespace bitsim
@@ -12,45 +13,15 @@ namespace runtime
 namespace
 {
 
-// Parts in a part per million
-const auto PPM = 1.0e-6;
-
-void check_names(const std::string &what, const std::string &first, const std::string &second)
-{
-    if (first.empty() || second.empty())
-    {
-        throw std::invalid_argument(what + ": the task needs its topics and client named");
-    }
-}
-
-const ClockSyncRequestConfig &checked(const ClockSyncRequestConfig &config)
-{
-    check_names("ClockSyncRequestTask", config.request, config.client);
-    return config;
-}
+using consts::PPM;
 
 const ClockSyncClientConfig &checked(const ClockSyncClientConfig &config)
 {
-    check_names("ClockSyncClientTask", config.response, config.client);
+    impl::check_clock_sync_names("ClockSyncClientTask", config.response, config.client);
     return config;
 }
 
 } // namespace
-
-ClockSyncRequestTask::ClockSyncRequestTask(const ClockSyncRequestConfig &config)
-    : config_(checked(config))
-{
-}
-
-void ClockSyncRequestTask::setup(TaskContextBase &context)
-{
-    request_ = context.advertise<ClockSyncRequest>(config_.request);
-}
-
-void ClockSyncRequestTask::run(TaskContextBase &context)
-{
-    context.publish(request_, ClockSyncRequest{config_.client, context.now()});
-}
 
 ClockSyncClientTask::ClockSyncClientTask(const ClockSyncClientConfig &config)
     : config_(checked(config))
@@ -101,28 +72,6 @@ void ClockSyncClientTask::measure(TaskContextBase &context, const ClockSyncRespo
     context.correct_clock(correction);
     // A request is sent after the step if its stamp is past the clock both before and after it
     corrected_at_ = context.now() + std::max(0.0, offset);
-}
-
-ClockSyncServerTask::ClockSyncServerTask(std::string request, std::string response)
-    : request_topic_(std::move(request)), response_topic_(std::move(response))
-{
-    check_names("ClockSyncServerTask", request_topic_, response_topic_);
-}
-
-void ClockSyncServerTask::setup(TaskContextBase &context)
-{
-    request_ = context.subscribe<ClockSyncRequest>(request_topic_);
-    response_ = context.advertise<ClockSyncResponse>(response_topic_);
-}
-
-void ClockSyncServerTask::run(TaskContextBase &context)
-{
-    for (const auto &message : context.take(request_))
-    {
-        const auto &request = message.value();
-        context.publish(response_, ClockSyncResponse{request.client, request.t1, message.received,
-                                                     context.now()});
-    }
 }
 
 } // namespace runtime

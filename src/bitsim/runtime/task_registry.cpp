@@ -1,5 +1,7 @@
 #include "bitsim/runtime/task_registry.h"
-#include "bitsim/runtime/clock_sync_tasks.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_client_task.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_request_task.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_server_task.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/diff_drive_tasks.h"
 #include "bitsim/runtime/sensor_task.h"

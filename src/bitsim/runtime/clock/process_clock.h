@@ -1,5 +1,5 @@
-#ifndef BITSIM_RUNTIME_PROCESS_CLOCK_H
-#define BITSIM_RUNTIME_PROCESS_CLOCK_H
+#ifndef BITSIM_RUNTIME_CLOCK_PROCESS_CLOCK_H
+#define BITSIM_RUNTIME_CLOCK_PROCESS_CLOCK_H
 
 #include "bitsim/bitsim_types.h"
 
@@ -132,4 +132,4 @@ class ProcessClock
 } // namespace runtime
 } // namespace bitsim
 
-#endif // BITSIM_RUNTIME_PROCESS_CLOCK_H
+#endif // BITSIM_RUNTIME_CLOCK_PROCESS_CLOCK_H

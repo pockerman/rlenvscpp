@@ -2,8 +2,8 @@
 #define BITSIM_RUNTIME_TASK_CONTEXT_BASE_H
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/runtime/message.h"
-#include "bitsim/runtime/process_clock.h"
 #include "bitsim/runtime/topic_endpoints.h"
 
 #include <boost/noncopyable.hpp>

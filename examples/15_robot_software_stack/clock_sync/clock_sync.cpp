@@ -50,7 +50,7 @@ using bitsim::runtime::StackSimulation;
 using bitsim::runtime::StackSimulationOptions;
 using clock_sync::ExampleConfig;
 using clock_sync::FusionTask;
-using clock_sync::Pairing;
+using clock_sync::PairingStats;
 using clock_sync::RunConfig;
 
 const auto CONFIG_FILE = std::string("clock_sync.json");
@@ -63,7 +63,7 @@ struct RunResult
 {
     std::string title;
     StackReport report;
-    Pairing pairing;
+    PairingStats pairing_stats;
 };
 
 RunResult show(const ExampleConfig &config, uint_t number, const RunConfig &run)
@@ -72,7 +72,7 @@ RunResult show(const ExampleConfig &config, uint_t number, const RunConfig &run)
                                           StackSimulationOptions{config.seed, false});
     const auto report = sim.run(config.duration);
     std::cout << number << ". " << run.title << "\n\n" << report.summary() << '\n';
-    return {run.title, report, sim.task<FusionTask>(FUSION)->pairing()};
+    return {run.title, report, sim.task<FusionTask>(FUSION)->pairing_stats()};
 }
 
 // How far the camera's clock is ahead of the robot's at the true time t [s]
@@ -113,7 +113,7 @@ std::string pairing_table(const std::vector<RunResult> &results)
          << std::fixed;
     for (const auto &result : results)
     {
-        const auto &errors = result.pairing.errors;
+        const auto &errors = result.pairing_stats.errors;
         std::vector<real_t> sizes(errors.size());
         std::transform(errors.begin(), errors.end(), sizes.begin(),
                        [](real_t error) { return std::abs(error); });
@@ -123,7 +123,7 @@ std::string pairing_table(const std::vector<RunResult> &results)
              << (sizes.empty() ? 0.0 : 1000.0 * bitsim::maths::mean(sizes)) << std::setw(14)
              << (sizes.empty() ? 0.0 : 1000.0 * *std::max_element(sizes.begin(), sizes.end()))
              << std::setprecision(1) << std::setw(12)
-             << 100.0 * static_cast<real_t>(result.pairing.n_right) / n_images << '\n';
+             << 100.0 * static_cast<real_t>(result.pairing_stats.n_right) / n_images << '\n';
     }
     return text.str();
 }

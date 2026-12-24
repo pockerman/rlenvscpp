@@ -4,9 +4,11 @@
 // the comments.
 
 #include "bitsim/bitsim_types.h"
-#include "bitsim/runtime/clock_sync_tasks.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_client_task.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_request_task.h"
+#include "bitsim/runtime/clock/tasks/clock_sync_server_task.h"
 #include "bitsim/runtime/execution_time_models.h"
-#include "bitsim/runtime/process_clock.h"
+#include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/runtime/stack_context.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/stack_simulation.h"

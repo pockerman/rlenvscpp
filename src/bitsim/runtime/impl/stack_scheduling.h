@@ -7,10 +7,10 @@
  */
 
 #include "bitsim/bitsim_types.h"
+#include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/runtime/core_config.h"
 #include "bitsim/runtime/impl/stack_messages.h"
 #include "bitsim/runtime/impl/stack_time.h"
-#include "bitsim/runtime/process_clock.h"
 #include "bitsim/runtime/process_config.h"
 #include "bitsim/runtime/stack_report.h"
 #include "bitsim/runtime/task_base.h"

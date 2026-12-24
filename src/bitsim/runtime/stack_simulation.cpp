@@ -1,11 +1,11 @@
 #include "bitsim/runtime/stack_simulation.h"
+#include "bitsim/runtime/clock/process_clock.h"
 #include "bitsim/runtime/impl/stack_checks.h"
 #include "bitsim/runtime/impl/stack_events.h"
 #include "bitsim/runtime/impl/stack_messages.h"
 #include "bitsim/runtime/impl/stack_scheduling.h"
 #include "bitsim/runtime/impl/stack_time.h"
 #include "bitsim/runtime/impl/stack_topics.h"
-#include "bitsim/runtime/process_clock.h"
 
 #include <algorithm>
 #include <array>

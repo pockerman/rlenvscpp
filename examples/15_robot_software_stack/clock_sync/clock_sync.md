@@ -1,5 +1,10 @@
 \page bitsim_example_clock_sync Clocks that disagree, and synchronising them over topics
 
+This example follows \ref bitsim_example_end_to_end_latency, and builds its stack from stack files
+as that one does. In \ref bitsim_example_messages_and_clocks a process's clock had an offset and a
+drift, and the stamps it gave were off by them; here two processes' clocks disagree, and a task
+corrects one of them.
+
 Each computer on a robot has its own clock, and no two agree: they start apart, and their
 crystals run at slightly different rates, tens to hundreds of parts per million. A message is
 stamped by the clock of the computer that sent it, so when data from two computers meets, their
