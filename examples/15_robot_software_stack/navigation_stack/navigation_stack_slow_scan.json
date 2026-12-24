@@ -1,0 +1,26 @@
+{
+  "cores": ["core0"],
+  "plant_step": 0.002,
+  "processes": [
+    {"name": "drivers", "core": "core0", "executor": "THREAD_PER_TASK", "policy": "FIFO", "priority": 80},
+    {"name": "app", "core": "core0", "executor": "SINGLE_THREADED", "policy": "FIFO", "priority": 50}
+  ],
+  "topics": [
+    {"name": "/scan", "latency": {"same_core": 0.0005}},
+    {"name": "/imu", "depth": 20, "latency": {"same_core": 0.0001}},
+    {"name": "/odom", "latency": {"same_core": 0.0001}},
+    {"name": "/cmd_vel", "latency": {"same_core": 0.0001}}
+  ],
+  "tasks": [
+    {"name": "motor_driver", "process": "drivers", "type": "diff_drive_command", "subscribes": "/cmd_vel", "triggers": ["/cmd_vel"], "priority": 90, "execution": {"constant": 0.0001}},
+    {"name": "imu_driver", "process": "drivers", "type": "sensor", "sensor": "IMU", "publishes": "/imu", "period": 0.01, "priority": 85, "execution": {"constant": 0.0002}},
+    {"name": "odometry", "process": "drivers", "type": "diff_drive_odometry", "publishes": "/odom", "period": 0.02, "priority": 85, "execution": {"constant": 0.0002}},
+    {"name": "lidar_driver", "process": "drivers", "type": "sensor", "sensor": "Lidar", "publishes": "/scan", "period": 0.1, "priority": 80, "execution": {"constant": 0.002}},
+    {"name": "app_step", "process": "app", "type": "diff_drive_app_step", "app": "navigation", "odometry": "/odom", "command": "/cmd_vel", "period": 0.05, "execution": {"constant": 0.002}},
+    {"name": "app_imu", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation", "sensors": {"/imu": "IMU"}, "triggers": ["/imu"], "execution": {"constant": 0.0001}},
+    {"name": "app_scan", "process": "app", "type": "diff_drive_app_sensors", "app": "navigation", "sensors": {"/scan": "Lidar"}, "triggers": ["/scan"], "execution": {"constant": 0.06}}
+  ],
+  "chains": [
+    {"name": "odom_to_cmd", "topics": ["/odom", "/cmd_vel"]}
+  ]
+}

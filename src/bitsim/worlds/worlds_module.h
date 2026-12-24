@@ -13,6 +13,8 @@
  *   measure;
  * - add_chrono_ground() and make_chrono_material(): the ground most simulations of a robot on a
  *   floor start from, in a system bitsim::systems sets up. They need Chrono;
+ * - add_chrono_box_world(): a BoxWorld's walls and obstacles in a Chrono system, for a robot to
+ *   drive and its lidar to see. It needs Chrono;
  * - CHRONO_LineFollowingWorld: a track drawn on a Chrono floor, boxes standing on it, and a
  *   CHRONO_DiffDriveRobot that follows the line. It needs Chrono and OpenCV.
  */

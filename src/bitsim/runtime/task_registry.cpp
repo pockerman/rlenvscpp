@@ -2,11 +2,13 @@
 #include "bitsim/runtime/clock/tasks/clock_sync_client_task.h"
 #include "bitsim/runtime/clock/tasks/clock_sync_request_task.h"
 #include "bitsim/runtime/clock/tasks/clock_sync_server_task.h"
+#include "bitsim/runtime/diff_drive_app_tasks.h"
 #include "bitsim/runtime/diff_drive_interface_base.h"
 #include "bitsim/runtime/diff_drive_tasks.h"
 #include "bitsim/runtime/sensor_task.h"
 #include "bitsim/utils/io/json_file_reader.h"
 
+#include <cmath>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -94,6 +96,49 @@ std::shared_ptr<TaskBase> build_clock_sync_server(const json &task, const StackC
                                                  task.at("response").get<std::string>());
 }
 
+// The tolerance on a step task's period, against the application's control period [s]
+const auto PERIOD_TOLERANCE = 1.0e-9;
+
+DiffDriveAppTasks &app_of(const json &task, const StackContext &context)
+{
+    const auto name = task.at("app").get<std::string>();
+    const auto app = context.apps.find(name);
+    if (app == context.apps.end() || !app->second)
+    {
+        throw std::invalid_argument("TaskRegistry: the context has no application " + name);
+    }
+    return *app->second;
+}
+
+void check_step_period(const json &task, const DiffDriveAppTasks &app)
+{
+    const auto period = utils::io::get_optional<real_t>(task, "period").value_or(0.0);
+    if (std::abs(period - app.app().control_period()) > PERIOD_TOLERANCE)
+    {
+        throw std::invalid_argument("TaskRegistry: the step task of " + task.at("app").dump() +
+                                    " needs the application's control period, " +
+                                    std::to_string(app.app().control_period()) + " s");
+    }
+}
+
+std::shared_ptr<TaskBase> build_app_sensors(const json &task, const StackContext &context)
+{
+    std::vector<AppSensorTopic> topics;
+    for (const auto &[topic, sensor] : task.at("sensors").items())
+    {
+        topics.push_back({topic, sensor.get<std::string>()});
+    }
+    return app_of(task, context).sensor_task(topics);
+}
+
+std::shared_ptr<TaskBase> build_app_step(const json &task, const StackContext &context)
+{
+    auto &app = app_of(task, context);
+    check_step_period(task, app);
+    return app.step_task(
+        {task.at("odometry").get<std::string>(), task.at("command").get<std::string>()});
+}
+
 // The types by name, the library's first
 std::unordered_map<std::string, TaskRegistry::TaskType> &types()
 {
@@ -103,7 +148,9 @@ std::unordered_map<std::string, TaskRegistry::TaskType> &types()
         {"diff_drive_command", {build_command, {"subscribes"}}},
         {"clock_sync_request", {build_clock_sync_request, {"request", "client"}}},
         {"clock_sync_client", {build_clock_sync_client, {"response", "client", "correct_rate"}}},
-        {"clock_sync_server", {build_clock_sync_server, {"request", "response"}}}};
+        {"clock_sync_server", {build_clock_sync_server, {"request", "response"}}},
+        {"diff_drive_app_sensors", {build_app_sensors, {"app", "sensors"}}},
+        {"diff_drive_app_step", {build_app_step, {"app", "odometry", "command"}}}};
     return registered;
 }
 

@@ -171,6 +171,9 @@ The examples build on each other; read them in order:
    is, with the controller sampling, phased and woken by every pose.
 9. \ref bitsim_example_clock_sync. A camera on a computer of its own, whose clock is behind the
    robot's and drifts: what it does to data paired by stamp, and NTP over topics to put it right.
+10. \ref bitsim_example_navigation_stack. A navigation application, written for a Runner, on the
+    stack as tasks: a mission across the warehouse on the ideal computer, on one core, with a slow
+    scan, and in threads, the four runs at once.
 
 ## The robotics course {#bitsim_examples_course}
 

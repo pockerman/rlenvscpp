@@ -29,6 +29,11 @@
  *
  * A stack can be built in C++, or read from a stack file, StackSimulation::from_file(): the
  * entries stack_file.h describes, and tasks built by their "type" from the TaskRegistry.
+ *
+ * A DiffDriveApp written for a Runner runs on a stack unchanged, as tasks, DiffDriveAppTasks:
+ * sensor tasks hand it the readings that arrived on their topics, and a step task calls its step
+ * with the robot over topics, the odometry that arrived and commands published, so that it can be
+ * given execution times, threads and a process.
  */
 
 namespace bitsim
