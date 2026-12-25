@@ -38,7 +38,8 @@ void SensorTask::setup(TaskContextBase &context)
 
 void SensorTask::run(TaskContextBase &context)
 {
-    context.publish(reading_, sensors::SensorReading{sensor_->read_values()});
+    context.publish(reading_,
+                    sensors::SensorReading{sensor_->sensor_name(), sensor_->read_values()});
 }
 
 } // namespace runtime

@@ -1,0 +1,29 @@
+{
+  "seed": 11,
+  "time_limit": 120.0,
+  "sample_step": 0.1,
+  "app": {
+    "start": [0.6, 0.6],
+    "start_yaw": 1.5708,
+    "goals": [[2.75, 4.4], [7.4, 4.4], [7.4, 0.6], [4.3, 0.8]],
+    "control_period": 0.05,
+    "speed": 0.35,
+    "lookahead": 0.35,
+    "turn_in_place": 0.9,
+    "turn_rate": 1.2,
+    "goal_tolerance": 0.15,
+    "clearance": 0.33,
+    "plan_cell": 0.1,
+    "map_cell": 0.05,
+    "map_margin": 0.4,
+    "n_range_beams": 16
+  },
+  "runs": [
+    {"title": "The ideal computer: nothing takes time", "stack": "navigation_stack_ideal.json"},
+    {"title": "One core, the application in one thread, a scan taking 12 ms",
+     "stack": "navigation_stack_one_thread.json"},
+    {"title": "As 2, with a scan taking 60 ms", "stack": "navigation_stack_slow_scan.json"},
+    {"title": "As 3, each task of the application in a thread of its own, the step's above the scan's",
+     "stack": "navigation_stack_threads.json"}
+  ]
+}

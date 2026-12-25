@@ -119,6 +119,19 @@ class SensorBase
      */
     const std::vector<real_t> &last_read_values() const noexcept { return values_; }
 
+    ///
+    /// @brief Take values as if the sensor had read them, so that last_read_values() and the
+    /// sensor's own getters return them
+    ///
+    /// @details For a reading that arrived in a message: in a StackSimulation, a SensorTask reads
+    /// the sensor and publishes the values, and runtime::DiffDriveAppTasks puts them back in the
+    /// sensor before the application sees it. The sensor's next read replaces them, as a read does;
+    /// a sensor whose read builds on its last values would build on these.
+    ///
+    /// @throws std::invalid_argument if the sensor has values and these are not as many
+    ///
+    void set_values(std::vector<real_t> values);
+
     /**
      * @return An instance of std::string with the name of the sensor
      */

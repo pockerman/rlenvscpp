@@ -9,3 +9,6 @@ BITSIM_ADD_EXAMPLE(end_to_end_latency FILES end_to_end_latency.json end_to_end_l
 	end_to_end_latency_aligned.json end_to_end_latency_triggered.json SMOKE_TEST)
 BITSIM_ADD_EXAMPLE(clock_sync FILES clock_sync.json clock_sync_none.json clock_sync_steps.json
 	clock_sync_rate.json clock_sync_asymmetric.json SMOKE_TEST)
+BITSIM_ADD_EXAMPLE(navigation_stack REQUIRES CHRONO FILES navigation_stack.json
+	navigation_stack_ideal.json navigation_stack_one_thread.json navigation_stack_slow_scan.json
+	navigation_stack_threads.json SMOKE_TEST SMOKE_ARGS --time-limit 1)

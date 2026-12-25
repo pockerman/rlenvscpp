@@ -25,6 +25,8 @@ namespace runtime
 ///
 /// When the run ends the runner calls teardown(), which stops the robot unless overridden.
 ///
+/// A DiffDriveApp also runs on a StackSimulation, as tasks, through DiffDriveAppTasks.
+///
 /// The application sees the robot only through its interface, RobotInterface, which derives from
 /// RobotInterfaceBase, such as DiffDriveInterfaceBase, and time only through the times it is given,
 /// so it never knows whether it runs in a simulation.
