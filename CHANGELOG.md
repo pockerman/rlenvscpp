@@ -1,5 +1,12 @@
 # Changelog
 
+## [22.1.0](https://github.com/pockerman/bitsim/compare/v22.0.0...v22.1.0) (2026-12-25)
+
+
+### Features
+
+* **runtime:** a DiffDriveApp on the stack as tasks, and the navigation_stack example ([#431](https://github.com/pockerman/bitsim/issues/431)) ([5efea23](https://github.com/pockerman/bitsim/commit/5efea23c5b37da38ea5b08440d38b9c8967a760e))
+
 ## [22.0.0](https://github.com/pockerman/bitsim/compare/v21.2.0...v22.0.0) (2026-12-24)
 
 
